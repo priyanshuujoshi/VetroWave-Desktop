@@ -20,6 +20,7 @@
     <a href="#installation--personal-build"><strong>Download</strong></a> &nbsp;·&nbsp;
     <a href="#faq"><strong>FAQ</strong></a> &nbsp;·&nbsp;
     <a href="#support--sponsorship"><strong>Support</strong></a> &nbsp;·&nbsp;
+    <a href="#contact"><strong>Contact</strong></a> &nbsp;·&nbsp;
     <a href="#credits--license"><strong>License</strong></a>
   </p>
 </div>
@@ -215,6 +216,34 @@ If **VetroWave Desktop** brings joy to your music setup, consider supporting ong
   <br />
   <sub>Scan cleanly with Google Pay or any supported UPI app.</sub>
 </div>
+
+---
+
+## Contact
+
+Have feedback, bug reports, or questions about **VetroWave Desktop**? Reach out directly:
+
+<div align="center">
+  <p>
+    <a href="mailto:zeusliveff@gmail.com">
+      <img src="https://img.shields.io/badge/Email-zeusliveff%40gmail.com-ea4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Email zeusliveff@gmail.com" />
+    </a>
+    <a href="https://www.reddit.com/user/zeusliveff/">
+      <img src="https://img.shields.io/badge/Reddit-u%2Fzeusliveff-ff4500?style=for-the-badge&logo=reddit&logoColor=white" alt="Reddit u/zeusliveff" />
+    </a>
+    <a href="https://discord.com/users/998245249530990633">
+      <img src="https://img.shields.io/badge/Discord-Connect-5865f2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord Profile" />
+    </a>
+    <a href="https://x.com/Priyanshu210808">
+      <img src="https://img.shields.io/badge/X-%40Priyanshu210808-000000?style=for-the-badge&logo=x&logoColor=white" alt="X @Priyanshu210808" />
+    </a>
+  </p>
+</div>
+
+- **Email:** [zeusliveff@gmail.com](mailto:zeusliveff@gmail.com)
+- **Reddit:** [reddit.com/user/zeusliveff](https://www.reddit.com/user/zeusliveff/)
+- **Discord:** [discord.com/users/998245249530990633](https://discord.com/users/998245249530990633)
+- **X (Twitter):** [x.com/Priyanshu210808](https://x.com/Priyanshu210808)
 
 ---
 
