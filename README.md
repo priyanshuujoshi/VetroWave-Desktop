@@ -200,7 +200,7 @@ If **VetroWave Desktop** brings joy to your music setup, consider supporting ong
     </a>
   </p>
   <p>
-    <sub>Supports international cards &amp; PayPal via GitHub Sponsors, or click the <strong>Sponsor</strong> button at the top of this repository (Buy Me a Coffee / Ko-fi can also be linked in <a href=".github/FUNDING.yml"><code>.github/FUNDING.yml</code></a>).</sub>
+    <sub>Supports international cards &amp; PayPal via GitHub Sponsors, or click the <strong>Sponsor</strong> button at the top of this repository (Ko-fi can also be linked in <a href=".github/FUNDING.yml"><code>.github/FUNDING.yml</code></a>).</sub>
   </p>
 </div>
 

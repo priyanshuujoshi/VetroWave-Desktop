@@ -2,8 +2,7 @@
 # Automatically activates the "Sponsor" button on https://github.com/priyanshuujoshi/VetroWave-Desktop
 
 github: [priyanshuujoshi]
-# Uncomment after claiming your international tipping handle:
-# buy_me_a_coffee: your_handle
+# Optional personal Ko-fi tip link (uncomment once created):
 # ko_fi: your_handle
 custom:
   - "https://github.com/priyanshuujoshi/VetroWave-Desktop#support--sponsorship"
