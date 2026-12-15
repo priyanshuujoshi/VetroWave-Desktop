@@ -1,0 +1,43 @@
+# Build outputs & Rust target
+target/
+**/target/
+src-tauri/gen/
+dist/
+build/
+
+# Dependencies & lock caches
+node_modules/
+.pnpm-store/
+
+# Bundles, installers & debug symbols
+*.exe
+*.msi
+*.nsis
+*.apk
+*.aab
+*.pdb
+*.dmg
+*.appimage
+*.deb
+
+# Secrets, signing keys & environment files
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+google-services.json
+local.properties
+session.json
+cookies.txt
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

@@ -1,0 +1,44 @@
+VetroWave Desktop Source-Available Personal-Use License
+
+Copyright (c) 2026 Priyanshu
+Project Contributors: Priyanshu & Antigravity
+
+Permission is hereby granted, without fee, to any person obtaining a copy of
+the VetroWave Desktop source code and accompanying documentation files (the
+"Software"), solely to view the source code and compile/build the Software for
+your own personal, non-commercial use on devices you own or control, subject
+to the following conditions:
+
+1. No Distribution or Redistribution:
+   You may NOT distribute, redistribute, publish, host, mirror, sublicense,
+   sell, rent, lease, or otherwise make available the Software, modified
+   versions, or any compiled binaries/installers built from it to any third
+   party, whether free of charge or for commercial gain, without prior express
+   written permission from the copyright holder (Priyanshu).
+
+2. No Commercial Use:
+   You may NOT use the Software or derivative builds for any commercial,
+   enterprise, or revenue-generating purpose.
+
+3. Preservation of Notices & Third-Party Licenses:
+   The copyright notice above, this license notice, and THIRD_PARTY_LICENSES.md
+   must be retained in all copies or substantial portions of the Software.
+
+4. Third-Party Open-Source Components & Inspirations:
+   VetroWave Desktop incorporates and builds upon open-source components and
+   prior art under their respective licenses, as documented in
+   THIRD_PARTY_LICENSES.md:
+   - kasvith/ytms (https://github.com/kasvith/ytms) — MIT License
+   - binimum/am-lyrics (https://github.com/binimum/am-lyrics) — MPL-2.0 License
+   - yt-dlp/ejs (https://github.com/yt-dlp/ejs) — Unlicense / ISC / MIT
+   Nothing in this License restricts rights granted to you by those upstream
+   open-source licenses for those respective components in isolation.
+
+5. Disclaimer of Warranty:
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+   THE SOFTWARE.
