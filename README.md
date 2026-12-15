@@ -1,134 +1,227 @@
 <div align="center">
   <br />
-  <img src="src-tauri/icons/128x128@2x.png" alt="VetroWave Desktop Logo" width="112" />
+  <img src="src-tauri/icons/128x128@2x.png" alt="VetroWave Desktop" width="108" />
   <h1>VetroWave Desktop</h1>
   <p>
-    <strong>Liquid Glass YouTube Music &amp; Hi-Res Local Audio Client for Windows</strong>
+    <strong>Music Streaming &amp; Hi-Res Local Audio — Reimagined in Liquid Glass for Windows</strong>
   </p>
   <p>
-    <sub>Native Rust DSP • 3D Morphing Glass UI • Word-Synced Motion Lyrics • Offline Vault &amp; Pluggable Sources</sub>
+    <sub>Native Rust Audio Engine &nbsp;·&nbsp; Word-Synced Motion Lyrics &nbsp;·&nbsp; AMOLED Dark &amp; Pure Light &nbsp;·&nbsp; 0–12s Crossfade &amp; Automix DJ</sub>
   </p>
   <br />
   <p>
-    <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"><img src="https://img.shields.io/badge/Windows%2010%20%2F%2011-x64%20Native-0ea5e9?style=for-the-badge&logo=windows" alt="Platform: Windows x64" /></a>
-    <a href="https://tauri.app/"><img src="https://img.shields.io/badge/Engine-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20React%2019-2563eb?style=for-the-badge" alt="Tauri v2 · Rust · React 19" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Source--Available%20(Personal%20Build)-f59e0b?style=for-the-badge" alt="License: Personal Build Only" /></a>
-    <a href="https://github.com/joshipriyanshu91-ai/VetroWave"><img src="https://img.shields.io/badge/Android-VetroWave%20Mobile-10b981?style=for-the-badge&logo=android" alt="Companion: VetroWave Android" /></a>
+    <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"><img src="https://img.shields.io/badge/Release-v1.0.0%20Windows%20x64-0ea5e9?style=for-the-badge&logo=windows" alt="Release v1.0.0 Windows x64" /></a>
+    <a href="https://tauri.app/"><img src="https://img.shields.io/badge/Built%20With-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20React%2019-2563eb?style=for-the-badge" alt="Tauri v2 · Rust · React 19" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Source--Available%20(Personal%20Build)-f59e0b?style=for-the-badge" alt="Source-Available Personal-Use License" /></a>
+    <a href="https://github.com/joshipriyanshu91-ai/VetroWave"><img src="https://img.shields.io/badge/Companion-VetroWave%20Android-10b981?style=for-the-badge&logo=android" alt="VetroWave Android" /></a>
   </p>
   <p>
-    <a href="#download--personal-build"><strong>Download Installer</strong></a> &nbsp;·&nbsp;
-    <a href="#live-motion-lyrics-showcase"><strong>Live Animation</strong></a> &nbsp;·&nbsp;
-    <a href="#desktop-gallery"><strong>Screenshots</strong></a> &nbsp;·&nbsp;
-    <a href="#architecture--features"><strong>Features</strong></a> &nbsp;·&nbsp;
+    <a href="#installation--personal-build"><strong>Download &amp; Install</strong></a> &nbsp;·&nbsp;
+    <a href="#feature-spotlights"><strong>Feature Spotlights</strong></a> &nbsp;·&nbsp;
+    <a href="#hd-screen-gallery"><strong>Gallery</strong></a> &nbsp;·&nbsp;
+    <a href="#faq"><strong>FAQ</strong></a> &nbsp;·&nbsp;
     <a href="#credits--license"><strong>Credits &amp; License</strong></a>
   </p>
   <br />
+  <img src="screenshots/desktop-home.png" alt="VetroWave Desktop Home Overview" width="920" />
+  <br />
+  <sub><em>Personalized Home greeting, mood filter pills, Liquid Glass sidebar &amp; compact transport bar running natively on Windows 11.</em></sub>
 </div>
 
 ---
 
-<div align="center">
-  <h2>Live Motion Lyrics Showcase</h2>
-  <p><sub>Real-time word-by-word animated glow over a frosted translucent Now Playing canvas (1280×720 · 24 fps)</sub></p>
-  <img src="screenshots/lyrics-demo.gif" alt="VetroWave Desktop Word-Synced Lyrics Animation" width="900" />
-</div>
-
----
-
-## About the Project
-
-**VetroWave Desktop** reimagines a flagship streaming and Hi-Res local audio player natively for **Windows 10/11**. Powered by a zero-stall **Rust** audio backend (`symphonia` + `rubato` + `cpal`) and a layered **Liquid Glass UI** in **Tauri v2 + React 19**, every interaction feels tactile — from flush spring-physics capsule tabs and adaptive album-art backdrops to drag-to-reorder queues, true pixel-pure **AMOLED Dark**, and studio **Pure Light** modes.
-
-> Mobile listener? Also check out the companion **[VetroWave Android Edition](https://github.com/joshipriyanshu91-ai/VetroWave)**.
-
----
-
-## Desktop Gallery
+## Feature Spotlights
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="screenshots/desktop-home.png" alt="Home Screen with Greeting & Liquid Glass UI" />
-      <br />
-      <strong>Home &amp; Time-of-Day Greeting</strong>
-      <br />
-      <sub>Dynamic greeting, mood filters, adaptive Liquid Glass sidebar &amp; compact transport cluster</sub>
+    <td width="45%" valign="middle">
+      <h3>Now Playing &amp; Drag-to-Reorder Up Next</h3>
+      <p>
+        Immerse yourself over a frosted translucent backdrop (<code>blur(48px)</code>) that softly carries your ambient colors without distracting text bleed-through.
+      </p>
+      <ul>
+        <li>Flush spring-physics capsule tabs across <strong>Up Next · Lyrics · Comments · Related</strong></li>
+        <li>Clean <strong>Like 👍</strong> &amp; <strong>More ⋯</strong> menu housing Sleep Timer, Download, Dislike, Playlist Picker &amp; Share</li>
+        <li>Drag any track upward in <strong>Up Next</strong> (<code>≡</code>) or click Play Next to queue it right after the active song</li>
+        <li>Keyboard ready: <kbd>Space</kbd> play/pause · <kbd>Esc</kbd> collapse · <kbd>F11</kbd> fullscreen</li>
+      </ul>
     </td>
+    <td width="55%" align="center" valign="middle">
+      <img src="screenshots/desktop-now-playing.png" alt="Now Playing & Draggable Up Next Queue" />
+    </td>
+  </tr>
+  <tr>
+    <td width="55%" align="center" valign="middle">
+      <img src="screenshots/lyrics-demo.gif" alt="Live Word-Synced Lyrics Animation (1280x720 24fps)" />
+    </td>
+    <td width="45%" valign="middle">
+      <h3>Word-Synced Motion Lyrics &amp; Classic Sync</h3>
+      <p>
+        Follow every syllable in real time with Apple Music-style staggered glow and blur depth powered by <code>binimum/am-lyrics</code>, or switch cleanly to <strong>Classic Sync</strong>.
+      </p>
+      <ul>
+        <li>Live syllable illumination with <strong>Click any lyric to seek</strong> playback instantly</li>
+        <li>Seamless fallback across YouTube Music timed lyrics &amp; LRCLib without stalling during playback</li>
+        <li>Fullscreen bars auto-hide while reading and slide back smoothly on hover</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="45%" valign="middle">
+      <h3>AMOLED Dark, Pure Light &amp; Liquid Glass Themes</h3>
+      <p>
+        Craft the exact window atmosphere you want — from pitch-black OLED minimalism to shimmering glass surfaces driven by live album art.
+      </p>
+      <ul>
+        <li><strong>AMOLED Dark</strong> (true pixel-pure <code>#000000</code> canvas) &amp; neutral studio <strong>Pure Light</strong></li>
+        <li>18+ curated presets plus custom Primary, Secondary &amp; Deep color pickers</li>
+        <li><strong>Clear Glass</strong>, <strong>Frosted</strong>, or <strong>Solid</strong> surface finishes &amp; 4 mini-player docks (<em>Auto · Toolbar · Floating · Sidebar</em>)</li>
+      </ul>
+    </td>
+    <td width="55%" align="center" valign="middle">
+      <img src="screenshots/desktop-appearance.png" alt="AMOLED Dark, Pure Light & Curated Glass Themes" height="440" />
+    </td>
+  </tr>
+  <tr>
+    <td width="55%" align="center" valign="middle">
+      <img src="screenshots/desktop-audio-mix.png" alt="Rust Audio Engine & Crossfade Mixer" height="440" />
+    </td>
+    <td width="45%" valign="middle">
+      <h3>Native Rust Hi-Res Audio &amp; DJ Crossfade</h3>
+      <p>
+        Built around a dedicated Rust mixer (<code>symphonia</code> · <code>rubato</code> · <code>cpal</code>) engineered for instant playback and seamless transitions.
+      </p>
+      <ul>
+        <li>Streaming HLS startup prefetches <code>init</code> + 2 segments (~1s playback start, zero whole-song waits)</li>
+        <li><strong>0–12s Crossfade</strong> with <em>Smart Silence</em> trim &amp; <em>Equal Power / Linear / S-Curve</em> blends</li>
+        <li><strong>Gapless Albums</strong>, <strong>Automix DJ (Beta)</strong> 7s blends &amp; <code>-14 LUFS</code> loudness matching</li>
+        <li>Decodes local <strong>FLAC, ALAC, WAV, AIFF, Opus, Vorbis, AAC &amp; MP3</strong> natively</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="45%" valign="middle">
+      <h3>Instant Glass Search &amp; Continuous Discovery</h3>
+      <p>
+        Jump straight to any song, artist, album, or playlist with zero page reloads and infinite scroll loading.
+      </p>
+      <ul>
+        <li>Hit <kbd>Ctrl</kbd>+<kbd>F</kbd> anywhere to focus search with instant suggestions &amp; artist avatars</li>
+        <li><strong>Auto-load on scroll</strong> across Home, Search, Playlists, Library &amp; Comments</li>
+        <li>Universal <strong>⋯ Track Menu</strong> on every song row &amp; card: <em>Play Next, Add to queue, Liked songs, Playlist, Download, Artist &amp; Share</em></li>
+        <li><strong>Endless Continuation:</strong> automatically spins up related tracks &amp; shelves once albums finish</li>
+      </ul>
+    </td>
+    <td width="55%" align="center" valign="middle">
+      <img src="screenshots/desktop-search-bar.png" alt="Frosted Instant Search Suggestions & Hits" height="440" />
+    </td>
+  </tr>
+</table>
+
+---
+
+## HD Screen Gallery
+
+<table>
+  <tr>
     <td align="center" width="50%">
       <img src="screenshots/desktop-explore.png" alt="Explore New Releases & Moods" />
       <br />
       <strong>Explore, Charts &amp; Moods</strong>
       <br />
-      <sub>New releases, top shelves, genre hubs &amp; continuous scroll auto-pagination</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="screenshots/desktop-now-playing.png" alt="Now Playing Screen & Up Next Drag Queue" />
-      <br />
-      <strong>Now Playing &amp; Drag-to-Reorder Up Next</strong>
-      <br />
-      <sub>Frosted translucent backdrop, flush glass tabs, <code>👍 / ⋯</code> menu &amp; draggable queue</sub>
+      <sub>New releases, regional shelves, charts &amp; clickable artist profiles</sub>
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/desktop-lyrics.png" alt="Fullscreen Word-Synced Motion Lyrics" />
+      <img src="screenshots/desktop-lyrics.png" alt="Fullscreen Motion Lyrics View" />
       <br />
-      <strong>Distraction-Free Motion Lyrics</strong>
+      <strong>Fullscreen Motion Lyrics</strong>
       <br />
-      <sub>Syllable-synced glow with hover-revealed top bar &amp; instant engine switching</sub>
-    </td>
-  </tr>
-</table>
-
-### UI & Audio Spotlights
-
-<table>
-  <tr>
-    <td align="center" width="33.3%">
-      <img src="screenshots/desktop-search-bar.png" alt="Search Suggestions & Instant Results" height="430" />
-      <br />
-      <strong>Instant Glass Search</strong>
-      <br />
-      <sub>Frosted popover with live suggestions, artists, tracks &amp; albums (<code>Ctrl+F</code>)</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="screenshots/desktop-appearance.png" alt="Appearance & Curated Glass Themes" height="430" />
-      <br />
-      <strong>AMOLED Dark, Pure Light &amp; Themes</strong>
-      <br />
-      <sub>True <code>#000000</code> OLED black, Pure Light, Album Art sync &amp; Clear/Frosted/Solid glass</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="screenshots/desktop-audio-mix.png" alt="Audio & Crossfade Mixer Controls" height="430" />
-      <br />
-      <strong>Audio &amp; Mix Studio</strong>
-      <br />
-      <sub>0–12s crossfade curves, Smart Silence trim, Automix DJ (Beta), Gapless &amp; Tray mode</sub>
+      <sub>Word-synced illumination against translucent album artwork</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## Architecture & Features
+## Native All the Way Down
 
-| Category | Capabilities |
-| :--- | :--- |
-| **Liquid Glass & Themes** | • **Two-step onboarding** (`Welcome to VetroWave` → Google Sign-In or skip) & live **Home time greeting**<br />• **AMOLED Dark** (`#000000`), **Pure Light**, 18+ curated glass presets, **Album Art** color extraction, & **Custom** pickers<br />• **Clear Glass / Frosted / Solid** finishes + **Auto / Toolbar / Floating / Sidebar** mini-player docks<br />• Flush spring-morphing **3D glass capsule tabs** (`MorphGlassTabs`) with pointer drag & hover polish |
-| **Word-Synced Lyrics** | • **Apple Music Motion** syllable-level glow & staggered depth (`binimum/am-lyrics`)<br />• **Classic Sync** timed & plain fallback sourced from YouTube Music + LRCLib (`Click any line to seek`)<br />• Auto-hide fullscreen top navigation & lyrics mode bars that reveal cleanly on hover |
-| **Rust Hi-Res Audio** | • Zero-stall **streaming HLS** (`init` + 2-segment prefetch) over pooled HTTP/2 keep-alive connections<br />• **FLAC, ALAC, WAV, AIFF, Opus, Vorbis, AAC & MP3** decoding (`symphonia`, `symphonia-opus`, `rubato`, `cpal`)<br />• **0–12s Crossfade** (`Smart Silence` / `Fixed Time`, `Equal Power` / `Linear` / `S-Curve`), **Gapless Albums**, **Automix DJ (Beta)** & **`-14 LUFS`** normalization |
-| **Queue & Discovery** | • **Drag-to-reorder Up Next** + universal **`⋯` context menu** (**Play Next**, **Add to queue**, **Liked songs**, **Playlists**, **Download**, **Go to artist**, **Dislike**, **Share**)<br />• **Endless continuation** auto-queues related tracks & next shelves when any playlist or album ends, plus **Shuffle / Repeat (`Off / All / One`)**<br />• **Auto-load on scroll** (`IntersectionObserver`) across Home, Search, Collections, Library & Comments<br />• **Sleep Timer** (`Off`, `15m–60m`, `End of song`, and Custom `1–720 min`) |
-| **Local, Offline & System** | • **Offline Downloads Vault** saving M4A/audio with embedded cover art & tags via `lofty`<br />• **Local Hi-Res Scanner** for Windows Music & custom folders + **Pluggable M3U / M3U8 / JSON Sources**<br />• **Windows System Tray** (`Show`, `Play/Pause`, `Next`, `Previous`, `Quit`) + close-to-tray background playback<br />• Local Google cookies encrypted at rest using Windows **DPAPI** (`CryptProtectData`) |
+<table>
+  <tr>
+    <td width="25%" valign="top">
+      <strong>Welcome &amp; Greeting</strong><br />
+      <sub>Two-step Liquid Glass setup flow with Google Sign-In or skip, plus dynamic <em>Good morning / afternoon / evening</em> Home headers.</sub>
+    </td>
+    <td width="25%" valign="top">
+      <strong>Offline Vault</strong><br />
+      <sub>Downloads audio streams with embedded cover art &amp; ID3/MP4 metadata tags via <code>lofty</code> for offline listening.</sub>
+    </td>
+    <td width="25%" valign="top">
+      <strong>Local Hi-Res &amp; Sources</strong><br />
+      <sub>Scans local lossless folders plus pluggable <code>M3U</code>, <code>M3U8</code> &amp; <code>JSON Feed</code> external audio sources.</sub>
+    </td>
+    <td width="25%" valign="top">
+      <strong>Tray &amp; Sleep Timer</strong><br />
+      <sub>Close-to-tray background playback with media controls, plus <code>15–60m</code>, <em>End of song</em>, and custom minute timers.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top">
+      <strong>DPAPI Auth Vault</strong><br />
+      <sub>YouTube Music &amp; Brand Channel cookies stay encrypted locally using Windows <code>CryptProtectData</code>.</sub>
+    </td>
+    <td width="25%" valign="top">
+      <strong>Pooled HTTP/2</strong><br />
+      <sub>Fast <code>reqwest</code> TLS keep-alive pools, async playback pings &amp; instant track switching.</sub>
+    </td>
+    <td width="25%" valign="top">
+      <strong>Compact Responsive UI</strong><br />
+      <sub>CSS container queries adapt the toolbar cleanly so icons never overlap on small windows.</sub>
+    </td>
+    <td width="25%" valign="top">
+      <strong>43 Native Unit Tests</strong><br />
+      <sub>Verified parsers, Opus/PCM decoder, EJS challenge solver, crossfade curves &amp; DPAPI roundtrip.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Installation & Personal Build
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Option A — Windows Releases</h3>
+      <p>Download prebuilt Windows x64 packages directly from GitHub Releases:</p>
+      <ul>
+        <li><strong>NSIS Setup:</strong> <code>VetroWave_1.0.0_x64-setup.exe</code></li>
+        <li><strong>MSI Installer:</strong> <code>VetroWave_1.0.0_x64_en-US.msi</code></li>
+      </ul>
+      <p>
+        <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"><strong>Go to Releases →</strong></a>
+      </p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Option B — Build From Source (Personal Use)</h3>
+      <p>Requires <strong>Windows 10/11 (x64)</strong>, <a href="https://rustup.rs/">Rust + MSVC Build Tools</a>, <strong>Node.js 20+</strong>, and WebView2 Runtime:</p>
+<pre><code>git clone https://github.com/priyanshuujoshi/VetroWave-Desktop.git
+cd VetroWave-Desktop
+npm install
+npm run tauri dev    # run locally
+npm run tauri build  # build release exe + setup</code></pre>
+    </td>
+  </tr>
+</table>
 
 <details>
-<summary><strong>Tech Stack & Under the Hood Details</strong></summary>
+<summary><strong>Tech Stack &amp; Crate Architecture</strong></summary>
 <br />
 
 | Layer | Technologies |
 | :--- | :--- |
 | **Desktop Shell** | Tauri `2` (`tray-icon`), Windows System Tray, Native WinForms Folder Picker |
 | **Frontend UI** | React `19.1`, TypeScript `5.8`, Vite `6`, CSS Container Queries & Custom Glass Shaders |
-| **Lyrics Engine** | `@uimaxbai/am-lyrics` (`1.11.2`, Web Component) + InnerTube / LRCLib Fallback |
+| **Lyrics Motion** | `@uimaxbai/am-lyrics` (`1.11.2`, Web Component) + InnerTube / LRCLib Fallback |
 | **Audio & Tags** | `cpal 0.18`, `symphonia 0.6`, `symphonia-opus 0.1`, `rubato 5`, `lofty 0.26` |
 | **Core & Crypto** | `ytm_core` (Rust), `tokio`, `reqwest 0.13` (`native-tls`, HTTP/2), `boa_engine 0.22` (`yt-dlp/ejs`), Windows DPAPI (`windows-sys 0.61`) |
 
@@ -136,47 +229,34 @@
 
 ---
 
-## Download & Personal Build
+## FAQ
 
-### Option 1 — Prebuilt Windows Releases
-Download the latest Windows x64 installer (**`VetroWave_1.0.0_x64-setup.exe`** or **`VetroWave_1.0.0_x64_en-US.msi`**) directly from the **[Releases](https://github.com/priyanshuujoshi/VetroWave-Desktop/releases)** page.
+<details>
+<summary><strong>Do I need to sign in with Google to use VetroWave Desktop?</strong></summary>
+<p>No. You can choose <strong>Continue without signing in</strong> during onboarding to browse Explore, stream music, play local Hi-Res files, and view synced lyrics immediately. Signing in with Google unlocks your YouTube Music Liked Songs, Library, Playlists, History, and Brand Channels.</p>
+</details>
 
-### Option 2 — Build Locally From Source (Personal Use)
+<details>
+<summary><strong>Does it play local lossless audio alongside YouTube Music?</strong></summary>
+<p>Yes. Add your music folders in <strong>Local Hi-Res</strong> to scan and play <code>FLAC</code>, <code>ALAC</code>, <code>WAV</code>, <code>AIFF</code>, <code>Opus</code>, <code>Vorbis</code>, <code>AAC</code>, and <code>MP3</code> files with embedded cover art, sample-rate/bit-depth metadata, and full crossfade/loudness support.</p>
+</details>
 
-1. **Install prerequisites (Windows 10 / 11 x64):**
-   - [Rust & Cargo](https://rustup.rs/) (MSVC toolchain) + Visual Studio C++ Build Tools
-   - [Node.js 20+](https://nodejs.org/) & Microsoft Edge WebView2 Runtime
-2. **Clone & build:**
-   ```powershell
-   git clone https://github.com/priyanshuujoshi/VetroWave-Desktop.git
-   cd VetroWave-Desktop
-   npm install
+<details>
+<summary><strong>How are my Google session cookies stored?</strong></summary>
+<p>Session cookies are encrypted at rest on your PC using Windows Data Protection API (<strong>DPAPI</strong> / <code>CryptProtectData</code>) — no plaintext session tokens are saved to disk or included in source control.</p>
+</details>
 
-   # Run in dev mode
-   npm run tauri dev
-
-   # Or compile your own release binary & Windows installers
-   npm run tauri build
-   ```
-3. Compiled outputs appear under:
-   - `target/release/vetrowave-desktop.exe`
-   - `target/release/bundle/nsis/VetroWave_1.0.0_x64-setup.exe`
-   - `target/release/bundle/msi/VetroWave_1.0.0_x64_en-US.msi`
-
----
-
-## Roadmap
-
-- Handoff sync between VetroWave Desktop and VetroWave Android
-- Dedicated macOS & Linux desktop packages
-- Hardware WASAPI Exclusive / ASIO output support
+<details>
+<summary><strong>Can I keep music playing when closing the window?</strong></summary>
+<p>Yes. Keep <strong>Background tray playback</strong> enabled in <strong>Audio &amp; Mix</strong> and closing the window minimizes VetroWave cleanly to the Windows System Tray with Play/Pause, Next, Previous, Show, and Quit controls.</p>
+</details>
 
 ---
 
 ## Credits & License
 
-- **Creators:** Designed & engineered by **Priyanshu & Antigravity** (`Copyright (c) 2026 Priyanshu`).
-- **License ([`LICENSE`](LICENSE)):** Published under the **VetroWave Desktop Source-Available Personal-Use License** — you are welcome to view the source code and build **VetroWave Desktop** for your own **personal, non-commercial use**. **Redistribution, republishing, hosting, or commercial distribution of source modifications or compiled binaries is strictly prohibited without prior written permission.**
+- **Creators:** Designed &amp; engineered by **Priyanshu &amp; Antigravity** (`Copyright (c) 2026 Priyanshu`).
+- **License ([`LICENSE`](LICENSE)):** Released under the **VetroWave Desktop Source-Available Personal-Use License** — you are welcome to view the source code and build **VetroWave Desktop** for your own **personal, non-commercial use**. **Redistribution, republishing, hosting, or commercial distribution of source modifications or compiled binaries is strictly prohibited without prior written permission.**
 - **Third-Party Open-Source Acknowledgements ([`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)):**
   - **[kasvith/ytms](https://github.com/kasvith/ytms)** — Original macOS reference client (`MIT License`, Copyright (c) 2026 Kasun Vithanage).
   - **[binimum/am-lyrics](https://github.com/binimum/am-lyrics)** — Apple Music-style synced lyrics web component (`@uimaxbai/am-lyrics`, `MPL-2.0 License`).
