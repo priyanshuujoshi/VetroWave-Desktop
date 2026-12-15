@@ -14,12 +14,14 @@
     <a href="https://tauri.app/"><img src="https://img.shields.io/badge/Built%20With-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20React%2019-2563eb?style=for-the-badge" alt="Tauri v2 · Rust · React 19" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Source--Available%20(Personal%20Build)-f59e0b?style=for-the-badge" alt="Source-Available Personal-Use License" /></a>
     <a href="https://github.com/joshipriyanshu91-ai/VetroWave"><img src="https://img.shields.io/badge/Companion-VetroWave%20Android-10b981?style=for-the-badge&logo=android" alt="VetroWave Android" /></a>
+    <a href="#support--sponsorship"><img src="https://img.shields.io/badge/Sponsor-Support%20VetroWave-ec4899?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor & Support VetroWave" /></a>
   </p>
   <p>
     <a href="#installation--personal-build"><strong>Download &amp; Install</strong></a> &nbsp;·&nbsp;
     <a href="#feature-spotlights"><strong>Feature Spotlights</strong></a> &nbsp;·&nbsp;
     <a href="#hd-screen-gallery"><strong>Gallery</strong></a> &nbsp;·&nbsp;
     <a href="#faq"><strong>FAQ</strong></a> &nbsp;·&nbsp;
+    <a href="#support--sponsorship"><strong>Support</strong></a> &nbsp;·&nbsp;
     <a href="#credits--license"><strong>Credits &amp; License</strong></a>
   </p>
   <br />
@@ -250,6 +252,42 @@ npm run tauri build  # build release exe + setup</code></pre>
 <summary><strong>Can I keep music playing when closing the window?</strong></summary>
 <p>Yes. Keep <strong>Background tray playback</strong> enabled in <strong>Audio &amp; Mix</strong> and closing the window minimizes VetroWave cleanly to the Windows System Tray with Play/Pause, Next, Previous, Show, and Quit controls.</p>
 </details>
+
+---
+
+## Support & Sponsorship
+
+If **VetroWave Desktop** improves your daily listening, you can support ongoing development using **GitHub Sponsors / International Cards** or **Indian UPI**:
+
+<table>
+  <tr>
+    <td width="50%" valign="middle" align="center">
+      <h3>India — Google Pay &amp; Any UPI App</h3>
+      <img src="assets/support-upi-qr.png" alt="Priyanshu Joshi GPay UPI QR Code" width="230" />
+      <br /><br />
+      <strong>UPI ID:</strong> <code>priyanshujoshi1521@okhdfcbank</code>
+      <br />
+      <sub>Scan using Google Pay, PhonePe, Paytm, BHIM, or any Indian UPI app.</sub>
+    </td>
+    <td width="50%" valign="middle" align="center">
+      <h3>International Support</h3>
+      <p>
+        Support globally via GitHub Sponsors, Buy Me a Coffee, or Ko-fi using international cards or PayPal:
+      </p>
+      <p>
+        <a href="https://github.com/sponsors/priyanshuujoshi">
+          <img src="https://img.shields.io/badge/GitHub%20Sponsors-priyanshuujoshi-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" />
+        </a>
+      </p>
+      <p>
+        <sub>Click the <strong>Sponsor</strong> button at the top of the repository anytime to choose a funding option.</sub>
+      </p>
+      <p>
+        <sub><em>Note: Buy Me a Coffee &amp; Ko-fi quick-tip links can be activated directly in <a href=".github/FUNDING.yml"><code>.github/FUNDING.yml</code></a>.</em></sub>
+      </p>
+    </td>
+  </tr>
+</table>
 
 ---
 
