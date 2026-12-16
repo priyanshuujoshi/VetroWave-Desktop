@@ -61,13 +61,13 @@
 Dynamic time-of-day **Home** greeting, mood pills, featured playlists paired with balanced song grids, smooth inertial feed scrolling, full-artwork **Explore** tiles, and **`[V] radio`** live On Air stations.
 
 <p align="center">
-  <img src="screenshots/browse-scroll-demo.gif" alt="Smooth Scrolling VetroWave Desktop Home Showcase" width="848" />
+  <img src="screenshots/browse-scroll-demo.gif" alt="Smooth Scrolling VetroWave Desktop Home Showcase" width="812" />
 </p>
 
 <p align="center">
-  <img src="screenshots/desktop-explore.png" alt="Explore Moods and Genres in White Theme" width="416" />
+  <img src="screenshots/desktop-explore.png" alt="Explore Moods and Genres in White Theme" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-radio.png" alt="VetroWave Radio in White Theme" width="416" />
+  <img src="screenshots/desktop-radio.png" alt="VetroWave Radio in White Theme" width="400" />
 </p>
 
 ---
@@ -77,13 +77,13 @@ Dynamic time-of-day **Home** greeting, mood pills, featured playlists paired wit
 Browse full-bleed **Artist** hero pages (**The Marías · *Submarine***), press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere for instant catalog search, and control playback cleanly from **Liquid Glass overlays** (the Now Playing `⋯` menu, **Sleep Timer**, and frosted search suggestions).
 
 <p align="center">
-  <img src="screenshots/desktop-artist.png" alt="The Marias Artist Hero Playing Sienna" width="416" />
+  <img src="screenshots/desktop-artist.png" alt="The Marias Artist Hero Playing Sienna" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-search.png" alt="Instant Search Results for Sienna The Marías" width="416" />
+  <img src="screenshots/desktop-search.png" alt="Instant Search Results for Sienna The Marías" width="400" />
 </p>
 
 <p align="center">
-  <img src="screenshots/desktop-overlays-showcase.png" alt="Liquid Glass 3-Dot Menu, Frosted Sleep Timer & Search Suggestions" width="848" />
+  <img src="screenshots/desktop-overlays-showcase.png" alt="Liquid Glass 3-Dot Menu, Frosted Sleep Timer & Search Suggestions" width="812" />
 </p>
 
 ---
@@ -93,17 +93,17 @@ Browse full-bleed **Artist** hero pages (**The Marías · *Submarine***), press 
 Real-time **Apple Music-style syllable-by-syllable illumination** and smooth multi-line upward scrolling during **"Sienna" by The Marías** (*Submarine*), paired with borderless **1080p Fullscreen** (`Esc`/`F11`), hover-only top controls, and a minimalist **Album Art & Title Only** cover mode inside `⋯`.
 
 <p align="center">
-  <img src="screenshots/lyrics-demo.gif" alt="Live Animated Synced Lyrics — Sienna by The Marías" width="848" />
+  <img src="screenshots/lyrics-demo.gif" alt="Live Animated Synced Lyrics — Sienna by The Marías" width="812" />
 </p>
 
 <p align="center">
-  <img src="screenshots/desktop-now-playing.png" alt="Windowed Now Playing — Sienna by The Marías" width="416" />
+  <img src="screenshots/desktop-now-playing.png" alt="Windowed Now Playing — Sienna by The Marías" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-clean-cover.png" alt="Minimal Album Art and Title Only Mode — Sienna" width="416" />
+  <img src="screenshots/desktop-clean-cover.png" alt="Minimal Album Art and Title Only Mode — Sienna" width="400" />
 </p>
 
 <p align="center">
-  <img src="screenshots/desktop-lyrics.png" alt="Windowed Synced Motion Lyrics — Sienna" width="848" />
+  <img src="screenshots/desktop-lyrics.png" alt="Windowed Synced Motion Lyrics — Sienna" width="812" />
 </p>
 
 <p align="center">
@@ -117,21 +117,21 @@ Real-time **Apple Music-style syllable-by-syllable illumination** and smooth mul
 Left-attached Settings with sub-page search, **Google YouTube Music**, **Spotify Account Connect**, **Paste Playlist Link** importer, **Listen Together** rooms, **0–12s Crossfade**, **Smart AutoMix**, **10-Band EQ**, and direct **GitHub Release Updates**.
 
 <p align="center">
-  <img src="screenshots/desktop-settings.png" alt="Left-Attached Settings Overview in White Theme" width="416" />
+  <img src="screenshots/desktop-settings.png" alt="Left-Attached Settings Overview in White Theme" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-appearance.png" alt="Appearance Studio, Glass Styles and 5 VetroWave Logos" width="416" />
+  <img src="screenshots/desktop-appearance.png" alt="Appearance Studio, Glass Styles and 5 VetroWave Logos" width="400" />
 </p>
 
 <p align="center">
-  <img src="screenshots/desktop-integrations.png" alt="Account Sync, Spotify and Playlist Link Importer" width="416" />
+  <img src="screenshots/desktop-integrations.png" alt="Account Sync, Spotify and Playlist Link Importer" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-listen-together.png" alt="Listen Together Synced Parties" width="416" />
+  <img src="screenshots/desktop-listen-together.png" alt="Listen Together Synced Parties" width="400" />
 </p>
 
 <p align="center">
-  <img src="screenshots/desktop-playback-eq.png" alt="Playback Crossfade, AutoMix and Audio Settings" width="416" />
+  <img src="screenshots/desktop-playback-eq.png" alt="Playback Crossfade, AutoMix and Audio Settings" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-updates.png" alt="VetroWave Desktop v2.0.1 Direct GitHub Updater" width="416" />
+  <img src="screenshots/desktop-updates.png" alt="VetroWave Desktop v2.0.1 Direct GitHub Updater" width="400" />
 </p>
 
 ---
@@ -145,15 +145,15 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 - **Glass Materials, Accents & Logos:** Switch surfaces between **Clear Glass**, **Frosted**, and **Opaque / Solid**, customize your **Accent Color**, toggle **Progressive Blur**, and choose from **5 VetroWave Logos** (**Minimal V**, **OG Gradient**, **Nothing Matrix**, **Monochrome**, **Crimson Glass**).
 
 <p align="center">
-  <img src="screenshots/theme-amoled-dark.png" alt="AMOLED Dark Frosted Theme" width="416" />
+  <img src="screenshots/theme-amoled-dark.png" alt="AMOLED Dark Frosted Theme" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/theme-cobalt-sky.png" alt="Cobalt Sky Clear Theme" width="416" />
+  <img src="screenshots/theme-cobalt-sky.png" alt="Cobalt Sky Clear Theme" width="400" />
 </p>
 
 <p align="center">
-  <img src="screenshots/theme-rose-quartz.png" alt="Rose Quartz Light Frosted Theme" width="416" />
+  <img src="screenshots/theme-rose-quartz.png" alt="Rose Quartz Light Frosted Theme" width="400" />
   &nbsp;&nbsp;
-  <img src="screenshots/theme-emerald-night.png" alt="Emerald Night Clear Theme" width="416" />
+  <img src="screenshots/theme-emerald-night.png" alt="Emerald Night Clear Theme" width="400" />
 </p>
 
 ---
