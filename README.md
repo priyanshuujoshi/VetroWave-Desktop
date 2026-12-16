@@ -54,112 +54,84 @@
 
 ## Visual Showcase
 
-*(Every screenshot below is captured live from **VetroWave Desktop v2.0.1** in the **AMOLED White · Clear Glass** theme featuring **"Sienna" by The Marías**, tightly cropped edge-to-edge, upscaled & sharpened, and arranged responsively so every layout stays balanced on both phones and wide desktop monitors.)*
+*(Every screenshot below is captured live from **VetroWave Desktop v2.0.1** in the **AMOLED White · Clear Glass** theme featuring **"Sienna" by The Marías**, tightly cropped edge-to-edge, upscaled & sharpened, and sized responsively so 2-column grids align side-by-side on PC while automatically expanding to full screen width on mobile.)*
 
-### 1 · Live Feed Scrolling, Home & Full-Artwork Explore
+### 1 · Live Feed Scrolling, Explore & `[V] radio`
 
-Dynamic time-of-day **Home** greeting, mood pills, featured playlists paired with balanced song grids, smooth inertial feed scrolling, and **Explore** mood & genre tiles with complete artwork coverage.
+Dynamic time-of-day **Home** greeting, mood pills, featured playlists paired with balanced song grids, smooth inertial feed scrolling, full-artwork **Explore** tiles, and **`[V] radio`** live On Air stations.
 
 <p align="center">
-  <img src="screenshots/browse-scroll-demo.gif" alt="Smooth Scrolling VetroWave Desktop Home Showcase" width="88%" />
+  <img src="screenshots/browse-scroll-demo.gif" alt="Smooth Scrolling VetroWave Desktop Home Showcase" width="848" />
 </p>
 
-<br />
-
 <p align="center">
-  <img src="screenshots/desktop-home.png" alt="VetroWave Desktop Home in White Theme" width="48%" />
+  <img src="screenshots/desktop-explore.png" alt="Explore Moods and Genres in White Theme" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-explore.png" alt="Explore Moods and Genres in White Theme" width="48%" />
+  <img src="screenshots/desktop-radio.png" alt="VetroWave Radio in White Theme" width="416" />
 </p>
 
 ---
 
-### 2 · `[V] radio`, Full-Bleed Artist Profiles & Instant Glass Search
+### 2 · Full-Bleed Artist Profiles, Search & Liquid Glass Popups
 
-Stream live On Air stations, Episodes, and Artist Takeovers in **`[V] radio`**, explore full-bleed **Artist** hero pages (**The Marías · *Submarine***), or press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere for frosted instant suggestions and structured search hits.
+Browse full-bleed **Artist** hero pages (**The Marías · *Submarine***), press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere for instant catalog search, and control playback cleanly from **Liquid Glass overlays** (the Now Playing `⋯` menu, **Sleep Timer**, and frosted search suggestions).
 
 <p align="center">
-  <img src="screenshots/desktop-radio.png" alt="VetroWave Radio in White Theme" width="48%" />
+  <img src="screenshots/desktop-artist.png" alt="The Marias Artist Hero Playing Sienna" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-artist.png" alt="The Marias Artist Hero Playing Sienna" width="48%" />
+  <img src="screenshots/desktop-search.png" alt="Instant Search Results for Sienna The Marías" width="416" />
 </p>
 
-<br />
-
 <p align="center">
-  <img src="screenshots/desktop-search-dropdown.png" alt="Cropped Frosted Search Suggestions Dropdown" width="32%" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="screenshots/desktop-search.png" alt="Instant Search Results for Sienna The Marías" width="58%" />
+  <img src="screenshots/desktop-overlays-showcase.png" alt="Liquid Glass 3-Dot Menu, Frosted Sleep Timer & Search Suggestions" width="848" />
 </p>
 
 ---
 
-### 3 · Clean Cover Mode, Live Word-Synced Motion Lyrics & Fullscreen (`"Sienna" by The Marías`)
+### 3 · Live Motion Lyrics, Clean Cover Mode & Fullscreen (`"Sienna" by The Marías`)
 
-Real-time **Apple Music-style syllable-by-syllable illumination** and smooth multi-line upward scrolling during **"Sienna" by The Marías** (*Submarine*), aligned cleanly beside the album artwork alongside hover-only top controls (back, fullscreen, close reveal strictly on mouse hover) and a one-tap **Album Art & Title Only** minimalist mode inside `⋯`.
+Real-time **Apple Music-style syllable-by-syllable illumination** and smooth multi-line upward scrolling during **"Sienna" by The Marías** (*Submarine*), paired with borderless **1080p Fullscreen** (`Esc`/`F11`), hover-only top controls, and a minimalist **Album Art & Title Only** cover mode inside `⋯`.
 
 <p align="center">
-  <img src="screenshots/lyrics-demo.gif" alt="Live Animated Synced Lyrics — Sienna by The Marías" width="48%" />
+  <img src="screenshots/lyrics-demo.gif" alt="Live Animated Synced Lyrics — Sienna by The Marías" width="848" />
+</p>
+
+<p align="center">
+  <img src="screenshots/desktop-now-playing.png" alt="Windowed Now Playing — Sienna by The Marías" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-fullscreen-lyrics.png" alt="1080p Borderless Fullscreen Synced Lyrics — Sienna" width="48%" />
-</p>
-
-<br />
-
-<p align="center">
-  <img src="screenshots/desktop-now-playing.png" alt="Windowed Now Playing — Sienna by The Marías" width="48%" />
-  &nbsp;&nbsp;
-  <img src="screenshots/desktop-clean-cover.png" alt="Minimal Album Art and Title Only Mode — Sienna" width="48%" />
-</p>
-
-<br />
-
-<p align="center">
-  <img src="screenshots/desktop-lyrics.png" alt="Synced Motion Lyrics Windowed Mode — Sienna" width="66%" />
+  <img src="screenshots/desktop-clean-cover.png" alt="Minimal Album Art and Title Only Mode — Sienna" width="416" />
 </p>
 
 <p align="center">
-  <sub><em>Top-left animated capture shows live Chorus word-synced illumination &amp; upward scrolling for <strong>"Sienna" by The Marías</strong>. Full 1080p MP4 clip available in the <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">v2.0.1 Release assets</a>.</em></sub>
+  <img src="screenshots/desktop-lyrics.png" alt="Windowed Synced Motion Lyrics — Sienna" width="848" />
+</p>
+
+<p align="center">
+  <sub><em>Animated GIF captures live Chorus word-synced illumination &amp; upward scrolling for <strong>"Sienna" by The Marías</strong>. Download the full 1080p MP4 clip in <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">v2.0.1 Release assets</a>.</em></sub>
 </p>
 
 ---
 
-### 4 · Liquid Glass `⋯` Menu & Frosted Sleep Timer
-
-Tight edge-to-edge **Liquid Glass `⋯` Menu** (`Like ♥`, `Dislike`, `Apple Share`, `Convert to video`, `Hide volume bar`, `True Shuffle`, `Loop mode`, `Autoplay`, `Sleep timer`, `Lyrics offset`, `Play next / Queue / Playlist / Radio`) and in-menu **Frosted Sleep Timer** (`15m–1h`, **After this song**, **Fade out before pausing**, and **Custom** minutes).
-
-<p align="center">
-  <img src="screenshots/desktop-player-menu.png" alt="Cropped Now Playing Liquid Glass 3-Dot Menu" width="34%" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="screenshots/desktop-sleep-timer.png" alt="Cropped In-Menu Frosted Sleep Timer" width="42%" />
-</p>
-
----
-
-### 5 · Grouped Settings, Integrations, Listen Together, Playback & Direct Updates
+### 4 · Settings, Account Sync, Listen Together & Direct Updates
 
 Left-attached Settings with sub-page search, **Google YouTube Music**, **Spotify Account Connect**, **Paste Playlist Link** importer, **Listen Together** rooms, **0–12s Crossfade**, **Smart AutoMix**, **10-Band EQ**, and direct **GitHub Release Updates**.
 
 <p align="center">
-  <img src="screenshots/desktop-settings.png" alt="Left-Attached Settings Overview in White Theme" width="48%" />
+  <img src="screenshots/desktop-settings.png" alt="Left-Attached Settings Overview in White Theme" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-appearance.png" alt="Appearance Studio, Glass Styles and 5 VetroWave Logos" width="48%" />
+  <img src="screenshots/desktop-appearance.png" alt="Appearance Studio, Glass Styles and 5 VetroWave Logos" width="416" />
 </p>
 
-<br />
-
 <p align="center">
-  <img src="screenshots/desktop-integrations.png" alt="Account Sync, Spotify and Playlist Link Importer" width="48%" />
+  <img src="screenshots/desktop-integrations.png" alt="Account Sync, Spotify and Playlist Link Importer" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-listen-together.png" alt="Listen Together Synced Parties" width="48%" />
+  <img src="screenshots/desktop-listen-together.png" alt="Listen Together Synced Parties" width="416" />
 </p>
 
-<br />
-
 <p align="center">
-  <img src="screenshots/desktop-playback-eq.png" alt="Playback Crossfade, AutoMix and Audio Settings" width="48%" />
+  <img src="screenshots/desktop-playback-eq.png" alt="Playback Crossfade, AutoMix and Audio Settings" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/desktop-updates.png" alt="VetroWave Desktop v2.0.1 Direct GitHub Updater" width="48%" />
+  <img src="screenshots/desktop-updates.png" alt="VetroWave Desktop v2.0.1 Direct GitHub Updater" width="416" />
 </p>
 
 ---
@@ -173,17 +145,15 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 - **Glass Materials, Accents & Logos:** Switch surfaces between **Clear Glass**, **Frosted**, and **Opaque / Solid**, customize your **Accent Color**, toggle **Progressive Blur**, and choose from **5 VetroWave Logos** (**Minimal V**, **OG Gradient**, **Nothing Matrix**, **Monochrome**, **Crimson Glass**).
 
 <p align="center">
-  <img src="screenshots/theme-amoled-dark.png" alt="AMOLED Dark Frosted Theme" width="48%" />
+  <img src="screenshots/theme-amoled-dark.png" alt="AMOLED Dark Frosted Theme" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/theme-cobalt-sky.png" alt="Cobalt Sky Clear Theme" width="48%" />
+  <img src="screenshots/theme-cobalt-sky.png" alt="Cobalt Sky Clear Theme" width="416" />
 </p>
 
-<br />
-
 <p align="center">
-  <img src="screenshots/theme-rose-quartz.png" alt="Rose Quartz Light Frosted Theme" width="48%" />
+  <img src="screenshots/theme-rose-quartz.png" alt="Rose Quartz Light Frosted Theme" width="416" />
   &nbsp;&nbsp;
-  <img src="screenshots/theme-emerald-night.png" alt="Emerald Night Clear Theme" width="48%" />
+  <img src="screenshots/theme-emerald-night.png" alt="Emerald Night Clear Theme" width="416" />
 </p>
 
 ---
