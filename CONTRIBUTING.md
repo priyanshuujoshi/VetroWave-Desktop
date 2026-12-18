@@ -1,6 +1,5 @@
-# Contributing to BitChord
-
-Thank you for contributing to BitChord. Follow these guidelines to ensure an efficient development and review process.
+# Contributing to VetroWave
+Thank you for contributing to VetroWave. Follow these guidelines to ensure an efficient development and review process.
 
 ## Proposing Contributions
 - Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on GitHub to outline your proposal.
