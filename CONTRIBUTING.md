@@ -1,74 +1,38 @@
-# Contributing to VetroWave
-Thank you for contributing to VetroWave. Follow these guidelines to ensure an efficient development and review process.
+# Contributing to VetroWave Desktop
 
-## Proposing Contributions
-- Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on GitHub to outline your proposal.
-- Straightforward bug fixes, documentation improvements, or minor corrections can be submitted directly as a Pull Request.
+Thank you for contributing to **VetroWave Desktop**! Follow these guidelines to keep contributions clean and consistent across the Windows Desktop app and shared KMP UI modules.
 
-## Branch and Pull Request Workflow
-Always check the repository for the current active version or development branch before starting work.
+## Proposing Changes
+- For significant layout, theme, or cross-device protocol changes, open a GitHub Issue first to discuss design details.
+- Bug fixes, UI polish, documentation updates, and focused tests can be opened directly as Pull Requests.
 
-New work should normally be based on the latest active version or development branch rather than `main`, unless maintainers explicitly instruct otherwise. For example, during the `v1.6.x` release cycle, contributions branch from `v1.6.1`. As new release cycles begin, the target branch will advance accordingly.
-
-When contributing:
-- Fork the repository and create a descriptive branch (e.g., `fix/streaming-buffer`, `docs/translation-guide`).
-- Keep pull requests focused on a single change or bug fix. Avoid mixing unrelated refactors, cosmetic tweaks, or mass reformatting with functional changes.
-- Keep your branch reasonably synchronized with the target base branch.
-- Provide a clear PR description explaining what was changed and why.
-- Include relevant testing and validation details with your PR.
-- Address review feedback promptly and keep discussions focused on technical merits.
+## Pull Request Workflow
+1. Fork **priyanshuujoshi/VetroWave-Desktop** and branch from `main` (e.g., `fix/mini-player-corners` or `feat/tray-control`).
+2. Keep pull requests scoped to one change and include screenshots or test verification where relevant.
 
 ## Development Setup
-The project requires the following tools:
-- **JDK**: Java Development Kit 17 (Eclipse Temurin 17 recommended).
-- **Android SDK**: `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`.
-- **C/C++ NDK & CMake**: CMake 3.22.1+ and Android NDK (for native audio DSP components configured under `app/src/main/cpp`).
-- **Listen Together Backend (Optional)**: Go 1.22+ if developing or testing the party server (`backend/`).
+- **JDK**: Java 17 (Eclipse Temurin 17 recommended).
+- **OS**: Windows 10/11 (`x64`).
+- **Audio & Video Backend**: `ffmpeg` / `ffprobe` available on `PATH` for desktop stream playback.
 
-## Build and Test Commands
-Run Gradle commands from the repository root.
+## Build & Test Commands
+From the repository root:
 
-Build:
-```bash
-./gradlew assembleDevDebug
-```
-
-Windows:
 ```powershell
-.\gradlew.bat assembleDevDebug
-```
+# Run VetroWave Desktop directly
+.\gradlew.bat :desktop:run
 
-Tests:
-```bash
-./gradlew testDevDebugUnitTest
-```
+# Run all shared and desktop unit tests
+.\gradlew.bat :shared:jvmTest :sharedUi:jvmTest :desktop:test
 
-Windows:
-```powershell
-.\gradlew.bat testDevDebugUnitTest
-```
-
-Run a specific test:
-```bash
-./gradlew testDevDebugUnitTest --tests "com.music.bitchord.playback.audio.DirectAudioStreamingRegressionTest"
+# Build Windows installers (.exe / .msi) and portable bundle
+.\gradlew.bat :desktop:createDistributable :desktop:packageExe :desktop:packageMsi
 ```
 
 ## Code Quality
-- Follow idiomatic Kotlin and Jetpack Compose conventions.
-- Maintain the project's existing architecture and separation of concerns (UI, domain logic, playback services, and data repositories).
-- Write unit tests for new logic, fixes, and edge cases.
-- Contributors should run relevant tests, must not introduce new failures, and should document known pre-existing failures when applicable.
-- Keep diffs focused and minimal. Avoid unnecessary third-party dependencies.
+- Follow idiomatic Kotlin and Jetpack Compose Desktop conventions (`DM Sans` typography, `desktopVetroGlass` modifiers, state-driven controllers).
+- Keep all window Chrome, Mini Player, Lyrics, and Settings surfaces consistent across Light, Dark, and System Default modes.
+- Verify `:shared:jvmTest`, `:sharedUi:jvmTest`, and `:desktop:test` pass before submitting.
 
-## Audio Changes and Telemetry
-For audio changes: application telemetry must not be presented as proof of physical hardware behavior unless that hardware behavior was actually verified.
-
-Distinguish clearly between source metadata, decoder format, internal DSP format, AudioTrack output, AudioFlinger/HAL state, advertised device capability, and external physical endpoint behavior.
-
-## Review Process
-All pull requests require review and approval by repository maintainers before merging. Maintainers review changes for correctness, architecture fit, and maintainability.
-
-## Dependencies and Licensing
-BitChord is licensed under the **GNU General Public License v3.0 (GPLv3)**.
-
-All contributed code and dependencies must be strictly compatible with GPLv3. Avoid introducing external dependencies unless strictly necessary; any new dependency must be evaluated for necessity, binary size, and license compliance.
+## License
+**VetroWave Desktop** is free software licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [`LICENSE`](LICENSE). All contributions must be compatible with **GPL-3.0**.

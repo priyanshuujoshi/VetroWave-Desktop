@@ -26,7 +26,8 @@
     </a>
   </p>
   <p>
-    <a href="#update-highlights--whats-new-in-v202"><strong>What's New in v2.0.2</strong></a> &nbsp;·&nbsp;
+    <a href="#update-highlights--whats-new-in-v202"><strong>What's New</strong></a> &nbsp;·&nbsp;
+    <a href="#feature-comparison-v201--v202"><strong>v2.0.1 vs v2.0.2</strong></a> &nbsp;·&nbsp;
     <a href="#visual-showcase"><strong>Showcase</strong></a> &nbsp;·&nbsp;
     <a href="#themes--appearance-options"><strong>Themes</strong></a> &nbsp;·&nbsp;
     <a href="#download--installation"><strong>Download</strong></a> &nbsp;·&nbsp;
@@ -45,7 +46,7 @@
 ## Update Highlights & What's New in v2.0.2
 
 <div align="center">
-  <img src="screenshots/release-highlights.png" alt="VetroWave Mobile v2.0.3 & Desktop v2.0.2 Feature Highlights" width="100%" />
+  <img src="screenshots/release-highlights.png" alt="VetroWave Desktop v2.0.2 Feature Highlights" width="100%" />
 </div>
 
 <br />
@@ -57,16 +58,15 @@
 
 ---
 
-## v1.0.0 → v2.0.2 — Feature Comparison
+## Feature Comparison (`v2.0.1 → v2.0.2`)
 
-| Area | Previous (`v1.0.0`) | New (`v2.0.2`) |
+| Feature Area | Previous (`v2.0.1`) | New (`v2.0.2`) |
 | :--- | :--- | :--- |
-| **Desktop Engine & UI** | Tauri v2 + WebView2 React shell | Native **Kotlin Compose Multiplatform** UI with **DM Sans** & Clear Liquid Glass |
-| **Navigation & Player Bars** | Fixed left rail with basic tiles | Collapsible sidebar (`V` header), **Top / Floating Pill / Bottom Docked** bars, seamless instant startup |
-| **Now Playing & Lyrics** | Windowed player + basic lyrics | **Centered** default player (`480dp` art), **Best Part** chorus pill, **Album Art Only** in Main & Lyrics, borderless Video mode & Mini Player |
-| **Quick Controls & Timers** | Minimal overflow sheet | **Liquid Glass `⋯` menu** with Like (`♥`), Dislike, Share, Video mode, Mini Player & frosted **Sleep Timer** |
-| **Themes & Branding** | Preset palette toggles | **System Default / Light / Dark**, **27+ Themes**, **Custom Studio**, accent-colored **iOS Switches**, **Clear / Frosted / Solid Glass** & **5 Logos** |
-| **Sync, Audio & Updates** | Basic YouTube session | **Phone-to-PC Connect**, **Offline Wi-Fi File Transfer**, Windows **SMTC / WacOS**, **VetroPerfect Output**, **Spotify Sync**, **Listen Together** & self-updater (<kbd>F1</kbd>) |
+| **Player Layout & Proportions** | Side-by-side split view only | **Centered** default player (`480–490dp` large art, compact controls) + Classic split option & **Best Part** chorus pill |
+| **Album Art & Minimal Modes** | Only in main player | **Album Art & Title Only** in both **Main & Lyrics** views + centered grouping when hiding controls |
+| **Controller Bar & Video Mode** | Fixed Top bar & card-sized video | Switch between **Top Bar**, **Floating Glass Pill** & **Bottom Docked Bar** + adaptive **Borderless Video** with corner Lyrics/Queue drawers |
+| **Glass Material, Typography & Switches** | Mixed fonts, green switches & basic mica glass | **DM Sans** everywhere, refined `18dp` progressive blur, Clear/Frosted/Solid parity, **Accent-colored iOS Toggles**, scrollable phone-style Appearance & **Hearts (`♥`)** on Artist pages |
+| **Cross-Device Sync & Offline Wi-Fi** | Standalone Windows player | **Phone-to-Desktop Connect** (LAN discovery/handoff), two-way **Offline Wi-Fi Transfer** (`http://<ip>:8787` + QR), **VetroPerfect Output**, **SMTC / WacOS** & auto-updater |
 
 ---
 
