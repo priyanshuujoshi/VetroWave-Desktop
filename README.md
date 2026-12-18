@@ -190,9 +190,9 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 
 1. Click **Download for Windows** above to open the latest **`v2.0.2`** release on GitHub.
 2. Pick your preferred Windows x64 package:
-   - **`VetroWave-Desktop-v2.0.2-win-x64-setup.exe`** *(Recommended — standard Windows installer)*
+   - **`VetroWave-Desktop-v2.0.2-win-x64-setup.exe`** *(Recommended — compact ~140 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
    - **`VetroWave-Desktop-v2.0.2-win-x64.msi`** *(Enterprise / standard MSI package)*
-   - **`VetroWave-Desktop-v2.0.2-win-x64-portable.zip`** *(Zero-install portable archive)*
+   - **`VetroWave-Desktop-v2.0.2-win-x64-portable.zip`** *(Zero-install offline portable archive)*
 3. Future releases can be checked, downloaded, and installed directly inside **Settings → Updates** (<kbd>F1</kbd>).
 
 ### Option B — Build From Source
@@ -203,7 +203,8 @@ Requires **Windows 10/11 (x64)**, **JDK 17**, and `ffmpeg` on `PATH` (for media 
 git clone https://github.com/priyanshuujoshi/VetroWave-Desktop.git
 cd VetroWave-Desktop
 .\gradlew.bat :desktop:run         # launch VetroWave Desktop locally
-.\gradlew.bat :desktop:packageExe  # package Windows .exe installer
+.\installer\build_setup.ps1        # build compact dark-glass Setup Wizard (~140 KB)
+.\gradlew.bat :desktop:packageMsi  # build Windows .msi package
 .\gradlew.bat :desktop:test        # run desktop unit tests
 ```
 
