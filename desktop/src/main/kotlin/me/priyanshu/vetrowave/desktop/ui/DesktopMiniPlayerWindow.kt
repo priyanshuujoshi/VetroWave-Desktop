@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -157,10 +158,16 @@ fun ApplicationScope.DesktopMiniPlayerWindow(
         title = "VetroWave Mini Player",
         icon = windowIcon,
         undecorated = true,
-        transparent = true,
+        transparent = false,
         resizable = false,
         alwaysOnTop = alwaysOnTop,
     ) {
+        LaunchedEffect(window) {
+            runCatching {
+                window.background = java.awt.Color(0x14, 0x16, 0x1D)
+                WindowsFullscreenHelper.setWindowCornerPreference(window, 2)
+            }
+        }
         val artPalette = rememberArtworkPalette(
             imageUrl = activeSong.thumbnailUrl.artworkAt(CARD_ART_PX),
             dark = true,
@@ -224,11 +231,10 @@ fun ApplicationScope.DesktopMiniPlayerWindow(
                 val tintBottom by animateColorAsState(artPalette.wash.copy(alpha = 0.72f), tween(600))
 
                 Surface(
-                    color = Color(0xFF1A1C24).copy(alpha = 0.90f),
+                    color = Color(0xFF14161D),
                     contentColor = Color.White,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                    shadowElevation = 24.dp,
+                    shape = RoundedCornerShape(0.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Box(
@@ -298,6 +304,17 @@ fun ApplicationScope.DesktopMiniPlayerWindow(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.align(Alignment.Top),
                                     ) {
+                                        IconButton(
+                                            onClick = { DesktopSettings.setMiniPlayerAlwaysOnTop(!alwaysOnTop) },
+                                            modifier = Modifier.size(28.dp),
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.PushPin,
+                                                contentDescription = if (alwaysOnTop) "Unpin Always on Top" else "Pin Always on Top",
+                                                tint = if (alwaysOnTop) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.56f),
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
                                         IconButton(
                                             onClick = {
                                                 onFocusMainWindow()
@@ -602,53 +619,56 @@ fun ApplicationScope.DesktopMiniPlayerWindow(
                                                 expanded = showMoreMenu,
                                                 onDismissRequest = { showMoreMenu = false },
                                             ) {
-                                                DropdownMenuItem(
-                                                    text = { Text(if (isLiked) "Remove from Liked Songs" else "Like Song") },
-                                                    leadingIcon = {
-                                                        Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = null)
-                                                    },
-                                                    onClick = {
-                                                        controller.toggleLike(activeSong)
-                                                        showMoreMenu = false
-                                                    },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(if (preferMusicOnly) "Convert to video" else "Convert to audio") },
-                                                    leadingIcon = {
-                                                        Icon(if (preferMusicOnly) Icons.Rounded.Videocam else Icons.Rounded.MusicNote, contentDescription = null)
-                                                    },
-                                                    onClick = {
-                                                        controller.togglePreferAudioVideo()
-                                                        showMoreMenu = false
-                                                    },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Add to Playlist") },
-                                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
-                                                    onClick = {
-                                                        showMoreMenu = false
-                                                        onFocusMainWindow()
-                                                        controller.songForPlaylistPicker.value = activeSong
-                                                    },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(if (volume > 0.01f) "Mute Audio" else "Unmute Audio") },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            if (volume > 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                                            contentDescription = null,
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        if (volume > 0.01f) {
-                                                            savedVolumeBeforeMute = volume
-                                                            controller.playerHost.volume.set(0f)
-                                                        } else {
-                                                            controller.playerHost.volume.set(savedVolumeBeforeMute.coerceAtLeast(0.4f))
-                                                        }
-                                                        showMoreMenu = false
-                                                    },
-                                                )
+                                                val itemStyle = MaterialTheme.typography.bodyMedium
+                                                androidx.compose.material3.ProvideTextStyle(itemStyle) {
+                                                    DropdownMenuItem(
+                                                        text = { Text(if (isLiked) "Remove from Liked Songs" else "Like Song", style = itemStyle) },
+                                                        leadingIcon = {
+                                                            Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = null)
+                                                        },
+                                                        onClick = {
+                                                            controller.toggleLike(activeSong)
+                                                            showMoreMenu = false
+                                                        },
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text(if (preferMusicOnly) "Convert to video" else "Convert to audio", style = itemStyle) },
+                                                        leadingIcon = {
+                                                            Icon(if (preferMusicOnly) Icons.Rounded.Videocam else Icons.Rounded.MusicNote, contentDescription = null)
+                                                        },
+                                                        onClick = {
+                                                            controller.togglePreferAudioVideo()
+                                                            showMoreMenu = false
+                                                        },
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("Add to Playlist", style = itemStyle) },
+                                                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
+                                                        onClick = {
+                                                            showMoreMenu = false
+                                                            onFocusMainWindow()
+                                                            controller.songForPlaylistPicker.value = activeSong
+                                                        },
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text(if (volume > 0.01f) "Mute Audio" else "Unmute Audio", style = itemStyle) },
+                                                        leadingIcon = {
+                                                            Icon(
+                                                                if (volume > 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                                                                contentDescription = null,
+                                                            )
+                                                        },
+                                                        onClick = {
+                                                            if (volume > 0.01f) {
+                                                                savedVolumeBeforeMute = volume
+                                                                controller.playerHost.volume.set(0f)
+                                                            } else {
+                                                                controller.playerHost.volume.set(savedVolumeBeforeMute.coerceAtLeast(0.4f))
+                                                            }
+                                                            showMoreMenu = false
+                                                        },
+                                                    )
+                                                }
                                             }
                                         }
                                     }

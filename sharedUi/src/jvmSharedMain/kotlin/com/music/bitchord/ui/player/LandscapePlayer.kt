@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -159,6 +160,8 @@ internal fun LandscapePlayerLayout(
     lyricsLeftDeck: (@Composable () -> Unit)? = null,
     lyricsPane: @Composable (artTopInset: Dp) -> Unit,
     queuePane: @Composable () -> Unit,
+    centeredLayout: Boolean = false,
+    albumArtOnly: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -175,8 +178,70 @@ internal fun LandscapePlayerLayout(
             val compact = maxHeight < LANDSCAPE_COMPACT_HEIGHT
             val gutter = if (compact) LANDSCAPE_GUTTER_COMPACT else PLAYER_GUTTER
 
-            var artTopInset by remember { mutableStateOf(0.dp) }
-            Row(
+            if (centeredLayout && pane == PlayerPane.Main && albumArtOnly) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val artSize = minOf(maxWidth, (maxHeight - 108.dp).coerceAtLeast(180.dp), 490.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        artwork(Modifier.size(artSize))
+                        Spacer(Modifier.height(22.dp))
+                        Box(
+                            modifier = Modifier.width(artSize),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            mainPane(compact)
+                        }
+                    }
+                }
+            } else if (centeredLayout && pane == PlayerPane.Main) {
+                // Balanced single-column layout: large artwork centerpiece with compact proportional controls.
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxSize()
+                        .padding(
+                            top = if (compact) 8.dp else 14.dp,
+                            bottom = if (compact) 8.dp else 16.dp,
+                            start = 24.dp,
+                            end = 24.dp,
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val artSize = minOf(maxWidth, maxHeight, 480.dp)
+                        artwork(Modifier.size(artSize))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        mainPane(true)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        actions()
+                    }
+                }
+            } else {
+                var artTopInset by remember { mutableStateOf(0.dp) }
+                Row(
                 modifier = Modifier
                     .widthIn(max = LANDSCAPE_PLAYER_MAX_WIDTH)
                     .fillMaxSize()
@@ -210,10 +275,16 @@ internal fun LandscapePlayerLayout(
                     }
                     if (!compact && pane == PlayerPane.Lyrics && lyricsLeftDeck != null) {
                         Spacer(Modifier.height(18.dp))
-                        lyricsLeftDeck()
-                    } else {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            lyricsLeftDeck()
+                        }
+                    } else if (!albumArtOnly) {
                         Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
                         actions()
+                    } else if (pane == PlayerPane.Lyrics) {
+                        // Compact window in lyrics + album-art-only: keep title & artist below art cleanly.
+                        Spacer(Modifier.height(14.dp))
+                        lyricsLeftDeck?.invoke()
                     }
                 }
 
@@ -263,6 +334,7 @@ internal fun LandscapePlayerLayout(
                         }
                     }
                 }
+            }
             }
 
             // The sheet closes from a downward drag anywhere nothing else
@@ -491,9 +563,71 @@ internal fun LandscapeCredits(
     modifier: Modifier = Modifier,
     iconSize: androidx.compose.ui.unit.Dp = 19.dp,
     cleanCoverOnly: Boolean = false,
+    centered: Boolean = false,
 ) {
     val rowInteraction = remember { MutableInteractionSource() }
     val rowHovered by rowInteraction.collectIsHoveredAsState()
+    if (centered && cleanCoverOnly) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .hoverable(rowInteraction),
+            contentAlignment = Alignment.Center,
+        ) {
+            SlidingSongInfo(
+                song = song,
+                transition = infoTransition,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp)
+                    .additiveChrome(LocalPlayerChrome.current),
+            ) { infoSong ->
+                val song = infoSong
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    var titleOverflowing by remember { mutableStateOf(false) }
+                    val artistColor = chromeWhite(0.55f)
+                    MarqueeText(
+                        text = song.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        onOverflowChange = { titleOverflowing = it },
+                        leading = if (song.isExplicit == true) {
+                            { ExplicitBadge(artistColor) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.opensPage(song.albumId, onOpenAlbum),
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    ArtistCreditsMarquee(
+                        text = song.artist,
+                        credits = remember(song.artist, song.artists, song.artistId) {
+                            artistCredits(song.artist, song.artists, song.artistId)
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.W500),
+                        color = artistColor,
+                        startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
+                        onOpenArtist = onOpenArtist,
+                    )
+                }
+            }
+            CircleGlyph(
+                icon = if (showRevertCue) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.MoreHoriz,
+                contentDescription = stringResource(Res.string.more),
+                onClick = onOpenMenu,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .menuAnchor()
+                    .alpha(if (rowHovered) 1f else 0f),
+                showDisc = false,
+                iconSize = iconSize,
+            )
+        }
+        return
+    }
     Row(
         modifier = modifier.then(if (cleanCoverOnly) Modifier.hoverable(rowInteraction) else Modifier),
         verticalAlignment = Alignment.CenterVertically,

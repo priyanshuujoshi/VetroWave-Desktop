@@ -46,10 +46,33 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import com.music.bitchord.data.Http
+import okhttp3.Request
 import me.priyanshu.vetrowave.desktop.audio.DesktopAudioEngine
 import me.priyanshu.vetrowave.desktop.audio.ShuffleDeck
+import me.priyanshu.vetrowave.desktop.connect.DesktopLanConnect
+import me.priyanshu.vetrowave.desktop.connect.DesktopWifiAndConnect
+import me.priyanshu.vetrowave.desktop.ui.DesktopWindowsMedia
+import java.awt.Desktop
+import java.io.File
 import java.util.Calendar
 import java.util.UUID
+
+data class DesktopReleaseInfo(
+    val version: String,
+    val releaseUrl: String,
+    val assetName: String?,
+    val assetUrl: String?,
+    val assetSize: Long?,
+    val notes: String,
+)
 
 enum class DesktopRoute(val label: String) {
     HOME("Home"),
@@ -57,6 +80,7 @@ enum class DesktopRoute(val label: String) {
     RADIO("Radio"),
     SEARCH("Search"),
     LIBRARY("Library"),
+    TRANSFER("Wi-Fi & Connect"),
     SETTINGS("Settings"),
 }
 
@@ -154,6 +178,120 @@ class DesktopAppController {
     val sleepTimerAfterTrack = MutableStateFlow(false)
     val searchFocusTrigger = MutableStateFlow(0)
 
+    val currentAppVersion = "2.0.2"
+    val availableUpdate = MutableStateFlow<DesktopReleaseInfo?>(null)
+    val updatePopupVisible = MutableStateFlow(false)
+    val updateDownloading = MutableStateFlow(false)
+    val updateDownloadProgress = MutableStateFlow(0f)
+    val downloadedUpdateFile = MutableStateFlow<File?>(null)
+
+    fun checkUpdatesQuietlyOnStartup() {
+        scope.launch {
+            delay(2_200L)
+            val rel = fetchLatestDesktopRelease().getOrNull() ?: return@launch
+            availableUpdate.value = rel
+            if (compareSemverVersion(rel.version, currentAppVersion) > 0) {
+                updatePopupVisible.value = true
+            }
+        }
+    }
+
+    suspend fun fetchLatestDesktopRelease(): Result<DesktopReleaseInfo?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/priyanshuujoshi/VetroWave-Desktop/releases?per_page=15")
+                .header("Accept", "application/vnd.github+json")
+                .build()
+            val body = Http.client.newCall(req).execute().use { resp ->
+                check(resp.isSuccessful) { "GitHub returned HTTP ${resp.code}" }
+                resp.body?.string() ?: error("Empty response")
+            }
+            val parser = Json { ignoreUnknownKeys = true }
+            val releases = parser.parseToJsonElement(body).jsonArray.map { it.jsonObject }
+            val desktopRelease = releases.firstOrNull { relObj ->
+                relObj["assets"]?.jsonArray.orEmpty().any { assetEl ->
+                    val n = assetEl.jsonObject["name"]?.jsonPrimitive?.contentOrNull?.lowercase().orEmpty()
+                    !n.endsWith(".apk") && (n.endsWith(".msi") || n.endsWith(".exe") || (n.endsWith(".zip") && (n.contains("win") || n.contains("desktop") || n.contains("vetrowave"))))
+                }
+            } ?: return@runCatching null
+
+            val tag = desktopRelease["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val htmlUrl = desktopRelease["html_url"]?.jsonPrimitive?.contentOrNull
+                ?: "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"
+            val notes = desktopRelease["body"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val assets = desktopRelease["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
+            val picked = assets.firstOrNull { a ->
+                val n = a["name"]?.jsonPrimitive?.contentOrNull?.lowercase().orEmpty()
+                !n.endsWith(".apk") && (n.endsWith(".msi") || n.endsWith(".exe") || n.endsWith(".zip"))
+            } ?: return@runCatching null
+
+            DesktopReleaseInfo(
+                version = tag.ifBlank { currentAppVersion },
+                releaseUrl = htmlUrl,
+                assetName = picked["name"]?.jsonPrimitive?.contentOrNull,
+                assetUrl = picked["browser_download_url"]?.jsonPrimitive?.contentOrNull,
+                assetSize = picked["size"]?.jsonPrimitive?.longOrNull,
+                notes = notes.ifBlank { "Latest VetroWave Desktop release on GitHub." },
+            )
+        }
+    }
+
+    fun compareSemverVersion(a: String, b: String): Int {
+        val pa = a.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+        val pb = b.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+        val len = maxOf(pa.size, pb.size)
+        for (i in 0 until len) {
+            val diff = pa.getOrElse(i) { 0 }.compareTo(pb.getOrElse(i) { 0 })
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
+    fun downloadAndOpenUpdate(rel: DesktopReleaseInfo) {
+        val url = rel.assetUrl ?: return
+        if (updateDownloading.value) return
+        updateDownloading.value = true
+        updateDownloadProgress.value = 0f
+        scope.launch {
+            val dlResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(DesktopSettings.homeDir, "updates").apply { mkdirs() }
+                    val outFile = File(dir, rel.assetName ?: "VetroWave-${rel.version}.bin")
+                    val dlReq = Request.Builder().url(url).build()
+                    Http.client.newCall(dlReq).execute().use { resp ->
+                        check(resp.isSuccessful) { "Download HTTP ${resp.code}" }
+                        val body = resp.body ?: error("Empty download body")
+                        val total = (body.contentLength().takeIf { it > 0 } ?: rel.assetSize ?: 0L)
+                        body.byteStream().use { input ->
+                            outFile.outputStream().use { output ->
+                                val buf = ByteArray(16 * 1024)
+                                var readTotal = 0L
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n <= 0) break
+                                    output.write(buf, 0, n)
+                                    readTotal += n
+                                    if (total > 0L) {
+                                        updateDownloadProgress.value = (readTotal.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    outFile
+                }
+            }
+            updateDownloading.value = false
+            dlResult.onSuccess { file ->
+                downloadedUpdateFile.value = file
+                showToast("Downloaded ${file.name}")
+                runCatching { Desktop.getDesktop().open(file) }
+            }.onFailure { err ->
+                showToast("Update download failed: ${err.message}")
+            }
+        }
+    }
+
     private fun monotonicMs(): Long = System.nanoTime() / 1_000_000L
 
     fun startSleepTimer(minutes: Int) {
@@ -191,6 +329,16 @@ class DesktopAppController {
     fun dismissSongMenu() {
         songMenuTarget.value = null
         songMenuAnchor.value = null
+    }
+
+    val appMenuOpen = MutableStateFlow(false)
+    val profileMenuOpen = MutableStateFlow(false)
+    val devicesMenuOpen = MutableStateFlow(false)
+
+    fun dismissChromeMenus() {
+        appMenuOpen.value = false
+        profileMenuOpen.value = false
+        devicesMenuOpen.value = false
     }
 
     // Session & Account
@@ -274,18 +422,46 @@ class DesktopAppController {
         }
 
         restoreLastPlaybackSession()
+        startupReady.value = true
+        DesktopWifiAndConnect.attachController(this)
+        DesktopLanConnect.init(this)
 
+        DesktopWindowsMedia.start(
+            DesktopWindowsMedia.Controller(
+                onPlay = {
+                    scope.launch {
+                        if (!audioEngine.isPlaying.value) togglePlayPause()
+                    }
+                },
+                onPause = {
+                    scope.launch {
+                        if (audioEngine.isPlaying.value) togglePlayPause()
+                    }
+                },
+                onNext = { scope.launch { nextTrack() } },
+                onPrevious = { scope.launch { previousTrack() } },
+                onStop = {
+                    scope.launch {
+                        if (audioEngine.isPlaying.value) togglePlayPause()
+                    }
+                },
+            ),
+        )
+        publishWindowsMediaNow()
         scope.launch {
-            delay(1_150L)
-            startupReady.value = true
+            kotlinx.coroutines.flow.combine(currentSong, audioEngine.isPlaying, audioEngine.durationMs) { _, _, _ -> }
+                .collect { publishWindowsMediaNow() }
         }
 
-        // Periodically checkpoint playback position and service the Sleep Timer countdown/fade-out.
+        // Periodically checkpoint playback position, update Windows SMTC timeline, and service Sleep Timer.
         scope.launch {
             var tick = 0
             while (true) {
                 delay(500L)
                 tick++
+                if (tick % 2 == 0) {
+                    publishWindowsMediaNow()
+                }
                 val deadline = sleepTimerDeadlineMs.value
                 if (deadline != null) {
                     val remaining = (deadline - monotonicMs()).coerceAtLeast(0L)
@@ -319,6 +495,7 @@ class DesktopAppController {
             if (DesktopIntegrationsStore.spotifyConnected.value) {
                 loadSpotifyPlaylists()
             }
+            checkUpdatesQuietlyOnStartup()
         }
 
         // Keep Listen Together party playback synchronized & update Discord Rich Presence.
@@ -365,7 +542,22 @@ class DesktopAppController {
         persistPlaybackSession()
         signInJob?.cancel()
         playerHost.videoEngine.stop()
+        DesktopLanConnect.shutdown()
+        DesktopWifiAndConnect.stop()
+        DesktopWindowsMedia.stop()
         audioEngine.close()
+    }
+
+    private fun publishWindowsMediaNow() {
+        val song = currentSong.value
+        val dur = audioEngine.durationMs.value.takeIf { it > 0L } ?: song?.durationMillis() ?: 0L
+        val pos = if (audioEngine.hasActiveStream()) audioEngine.playbackPosition.positionMs else restoredPendingPositionMs
+        DesktopWindowsMedia.publish(
+            song = song,
+            isPlaying = audioEngine.isPlaying.value,
+            positionMs = pos,
+            durationMs = dur,
+        )
     }
 
     fun startGoogleSignIn(onCompleted: (() -> Unit)? = null) {
@@ -488,9 +680,9 @@ class DesktopAppController {
     fun greetingPeriod(): String {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return when (hour) {
-            in 5..11 -> "Good Morning"
-            in 12..16 -> "Good Afternoon"
-            else -> "Good Evening"
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            else -> "Good evening"
         }
     }
 
@@ -1187,6 +1379,8 @@ class DesktopAppController {
         }
         audioEngine.togglePlayPause()
         persistPlaybackSession()
+        publishWindowsMediaNow()
+        DesktopLanConnect.notifyPlaybackStateChanged()
         val nowPlaying = audioEngine.isPlaying.value
         val cur = currentSong.value
         if (!suppressPartyBroadcast && DesktopListenTogether.state.value.let { it.inParty && !it.controlsLocked }) {
@@ -1208,6 +1402,8 @@ class DesktopAppController {
         }
         audioEngine.seekTo(ms)
         persistPlaybackSession()
+        publishWindowsMediaNow()
+        DesktopLanConnect.notifyPlaybackStateChanged()
         if (!suppressPartyBroadcast && DesktopListenTogether.state.value.let { it.inParty && !it.controlsLocked }) {
             DesktopListenTogether.seek(ms)
         }
@@ -1273,6 +1469,47 @@ class DesktopAppController {
     fun cycleRepeat() {
         val next = (repeatMode.value + 1) % 3
         DesktopSettings.setRepeatMode(next)
+        DesktopLanConnect.notifyPlaybackStateChanged()
+    }
+
+    fun setRepeatModeFromConnect(mode: Int) {
+        DesktopSettings.setRepeatMode(mode.coerceIn(0, 2))
+    }
+
+    fun playQueueFromConnect(
+        songs: List<Song>,
+        startIndex: Int,
+        positionMs: Long,
+        playNow: Boolean,
+        repeatMode: Int,
+        shuffle: Boolean,
+    ) {
+        if (songs.isEmpty()) return
+        DesktopSettings.setRepeatMode(repeatMode.coerceIn(0, 2))
+        if (DesktopSettings.shuffleEnabled.value != shuffle) {
+            DesktopSettings.setShuffleEnabled(shuffle)
+        }
+        val idx = startIndex.coerceIn(0, songs.lastIndex)
+        val stamped = songs.map { s ->
+            if (s.queueEntryId != null) s else s.copy(queueEntryId = UUID.randomUUID().toString())
+        }
+        queue.value = stamped
+        queueIndex.value = idx
+        if (shuffle) {
+            shuffleDeck.reshuffle(stamped.size, idx)
+        }
+        val rawSong = stamped[idx]
+        restoredPendingPositionMs = positionMs.coerceAtLeast(0L)
+        currentSong.value = rawSong
+        playHistory.value = (listOf(rawSong) + playHistory.value.filterNot { it.videoId == rawSong.videoId }).take(60)
+        persistPlaybackSession()
+        loadLyricsFor(rawSong)
+        resolveAndStartStream(rawSong, startPosMs = positionMs.coerceAtLeast(0L), playOnReady = playNow)
+        DesktopLanConnect.notifyPlaybackStateChanged()
+    }
+
+    fun applyRemoteLikeState(videoId: String, status: LikeStatus) {
+        likeStatusMap.value = likeStatusMap.value + (videoId to status)
     }
 
     fun toggleAutoplay() {
@@ -1329,6 +1566,9 @@ class DesktopAppController {
                 resolveAndStartStream(updated, resumeMs)
             } else {
                 currentSong.value = updated
+            }
+            if (!nextMusicOnly) {
+                openBasicPreviewDirect()
             }
             audioVersionSwitching.value = false
         }
@@ -1477,6 +1717,7 @@ class DesktopAppController {
         val currentStatus = likeStatusMap.value[song.videoId] ?: LikeStatus.INDIFFERENT
         val target = if (currentStatus == LikeStatus.LIKE) LikeStatus.INDIFFERENT else LikeStatus.LIKE
         likeStatusMap.value = likeStatusMap.value + (song.videoId to target)
+        DesktopLanConnect.notifyLikeChanged(song.videoId, target == LikeStatus.LIKE)
         scope.launch {
             YtMusicRepository.rate(song.videoId, target).onFailure {
                 likeStatusMap.value = likeStatusMap.value + (song.videoId to currentStatus)
@@ -1687,6 +1928,7 @@ class DesktopAppController {
         persistPlaybackSession()
         loadLyricsFor(rawSong)
         resolveAndStartStream(rawSong, startPosMs = 0L)
+        DesktopLanConnect.notifyPlaybackStateChanged()
         if (!suppressPartyBroadcast && DesktopListenTogether.state.value.let { it.inParty && !it.controlsLocked }) {
             DesktopListenTogether.setTrack(rawSong, positionMs = 0L, isPlaying = true)
         }
@@ -1696,7 +1938,7 @@ class DesktopAppController {
         }
     }
 
-    private fun resolveAndStartStream(song: Song, startPosMs: Long) {
+    private fun resolveAndStartStream(song: Song, startPosMs: Long, playOnReady: Boolean = true) {
         playbackJob?.cancel()
         playbackJob = scope.launch {
             audioEngine.isLoading.value = true
@@ -1716,18 +1958,19 @@ class DesktopAppController {
                     song
                 }
 
-                // Refresh metadata duration & album/artists silently if needed.
-                val enriched = runCatching { YtMusicRepository.trackLinks(resolvedSong.videoId).getOrNull() }.getOrNull()
-                val activeSong = if (enriched != null) {
-                    resolvedSong.copy(
-                        artistId = resolvedSong.artistId ?: enriched.artistId,
-                        artists = resolvedSong.artists.ifEmpty { enriched.artists },
-                        albumId = resolvedSong.albumId ?: enriched.albumId,
-                        albumName = resolvedSong.albumName ?: enriched.albumName,
-                        durationText = resolvedSong.durationText ?: enriched.durationText,
-                    ).also { currentSong.value = it }
-                } else {
-                    resolvedSong
+                val activeSong = resolvedSong
+                // Resolve playable audio stream immediately without waiting on metadata enrichment (fast song start)
+                scope.launch {
+                    val enriched = runCatching { YtMusicRepository.trackLinks(resolvedSong.videoId).getOrNull() }.getOrNull()
+                    if (enriched != null && currentSong.value?.videoId == resolvedSong.videoId) {
+                        currentSong.value = resolvedSong.copy(
+                            artistId = resolvedSong.artistId ?: enriched.artistId,
+                            artists = resolvedSong.artists.ifEmpty { enriched.artists },
+                            albumId = resolvedSong.albumId ?: enriched.albumId,
+                            albumName = resolvedSong.albumName ?: enriched.albumName,
+                            durationText = resolvedSong.durationText ?: enriched.durationText,
+                        )
+                    }
                 }
 
                 val streamUrl = StreamResolver.resolve(activeSong.videoId)
@@ -1741,6 +1984,9 @@ class DesktopAppController {
                     loudnessDb = loudness,
                     startPositionMs = startPosMs,
                 )
+                if (!playOnReady) {
+                    audioEngine.pause()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -339,6 +339,7 @@ interface PlayerSettingsSource {
     val karaokeStatus: StateFlow<KaraokeStatus>
     /** This device can't run Karaoke: too little memory, or timed too slow for it. */
     val karaokeUnsupported: StateFlow<Boolean>
+    val centeredPlayerLayout: StateFlow<Boolean> get() = defaultCenteredPlayerLayout
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
@@ -353,6 +354,7 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
+private val defaultCenteredPlayerLayout: StateFlow<Boolean> = MutableStateFlow(false)
 private val defaultSeekbarStyle: StateFlow<SeekbarStyle> = MutableStateFlow(SeekbarStyle.STANDARD)
 private val defaultArtworkStyle: StateFlow<ArtworkStyle> = MutableStateFlow(ArtworkStyle.IMMERSIVE)
 private val defaultAlbumArtOnlyMode: StateFlow<Boolean> = MutableStateFlow(false)

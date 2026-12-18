@@ -34,6 +34,7 @@ dependencies {
 
     implementation("net.java.dev.jna:jna:5.14.0")
     implementation("net.java.dev.jna:jna-platform:5.14.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
@@ -44,6 +45,7 @@ compose.desktop {
         mainClass = "me.priyanshu.vetrowave.desktop.MainKt"
         jvmArgs(
             "-Djava.net.preferIPv4Stack=true",
+            "-Dskiko.renderApi=OPENGL",
             "-Dapp.dir=${'$'}APPDIR",
         )
         nativeDistributions {

@@ -30,6 +30,7 @@ import java.util.Properties
 enum class DesktopThemeMode { DARK, LIGHT, SYSTEM }
 
 enum class DesktopAppFont(val label: String, val subtitle: String) {
+    DM_SANS("DM Sans", "Uniform geometric sans across all screens"),
     SF_PRO("SF Pro Display", "Crisp weight-calibrated Apple Music typography"),
     LEGACY("SF Pro Legacy", "Tight heavy original display cut"),
 }
@@ -74,12 +75,12 @@ data class PersistedDesktopConfig(
     val onboardingComplete: Boolean = false,
     val signInBannerDismissed: Boolean = false,
     val cookie: String? = null,
-    val themeMode: String = DesktopThemeMode.DARK.name,
-    val vetroThemePreset: String = VetroThemePreset.EMBER_SPECTRUM.name,
+    val themeMode: String = DesktopThemeMode.SYSTEM.name,
+    val vetroThemePreset: String = VetroThemePreset.NORMAL_DARK.name,
     val glassStyle: String = GlassStyle.CLEAR.name,
     val desktopLogo: String = DesktopLogo.MINIMAL.name,
-    val appFont: String = DesktopAppFont.SF_PRO.name,
-    val accentColorArgb: Long = 0xFF0A84FFL,
+    val appFont: String = DesktopAppFont.DM_SANS.name,
+    val accentColorArgb: Long = 0L,
     val liquidGlass: Boolean = true,
     val glassPerformance: Boolean = false,
     val progressiveBlur: Boolean = true,
@@ -139,7 +140,22 @@ data class PersistedDesktopConfig(
     val proxyPort: Int = 8080,
     val appLanguage: String = "System Default",
     val localMusicFolders: List<String> = emptyList(),
+    val playerLayout: String = DesktopPlayerLayout.CENTERED.name,
+    val barStyle: String = DesktopBarStyle.TOP_BAR.name,
+    val minimizeToTray: Boolean = true,
+    val vetroPerfectOutput: Boolean = false,
 )
+
+enum class DesktopPlayerLayout(val label: String, val subtitle: String) {
+    CENTERED("Centered", "Balanced single-column artwork and controls centered on screen"),
+    CLASSIC("Classic", "Traditional side-by-side artwork and right controls"),
+}
+
+enum class DesktopBarStyle(val label: String, val subtitle: String) {
+    TOP_BAR("Top Bar", "Apple Music desktop bar anchored cleanly along the top"),
+    FLOATING_BOTTOM_PILL("Floating Glass Pill", "Translucent floating glass pill docked above the bottom edge"),
+    BOTTOM_DOCKED("Bottom Docked Bar", "Full-width docked bar at the bottom with centered transport & scrub bar"),
+}
 
 /**
  * Persistent preferences store under `%USERPROFILE%\.vetrowave\` and bridge into
@@ -157,11 +173,11 @@ object DesktopSettings {
     val userName = MutableStateFlow(persisted.userName)
     val onboardingComplete = MutableStateFlow(persisted.onboardingComplete)
     val signInBannerDismissed = MutableStateFlow(persisted.signInBannerDismissed)
-    val themeMode = MutableStateFlow(parseEnum(persisted.themeMode, DesktopThemeMode.DARK))
-    val vetroThemePreset = MutableStateFlow(parseEnum(persisted.vetroThemePreset, VetroThemePreset.EMBER_SPECTRUM))
+    val themeMode = MutableStateFlow(parseEnum(persisted.themeMode, DesktopThemeMode.SYSTEM))
+    val vetroThemePreset = MutableStateFlow(parseEnum(persisted.vetroThemePreset, VetroThemePreset.NORMAL_DARK))
     val glassStyle = MutableStateFlow(parseEnum(persisted.glassStyle, GlassStyle.CLEAR))
     val desktopLogo = MutableStateFlow(parseEnum(persisted.desktopLogo, DesktopLogo.MINIMAL))
-    val appFont = MutableStateFlow(parseEnum(persisted.appFont, DesktopAppFont.SF_PRO))
+    val appFont = MutableStateFlow(parseEnum(persisted.appFont, DesktopAppFont.DM_SANS))
     val accentColorArgb = MutableStateFlow(persisted.accentColorArgb)
     val liquidGlass = MutableStateFlow(persisted.liquidGlass)
     val glassPerformance = MutableStateFlow(persisted.glassPerformance)
@@ -230,6 +246,11 @@ object DesktopSettings {
     val proxyPort = MutableStateFlow(persisted.proxyPort)
     val appLanguage = MutableStateFlow(persisted.appLanguage)
     val localMusicFolders = MutableStateFlow(persisted.localMusicFolders)
+    val playerLayout = MutableStateFlow(parseEnum(persisted.playerLayout, DesktopPlayerLayout.CENTERED))
+    val centeredPlayerLayout = MutableStateFlow(playerLayout.value == DesktopPlayerLayout.CENTERED)
+    val barStyle = MutableStateFlow(parseEnum(persisted.barStyle, DesktopBarStyle.TOP_BAR))
+    val minimizeToTray = MutableStateFlow(persisted.minimizeToTray)
+    val vetroPerfectOutput = MutableStateFlow(persisted.vetroPerfectOutput)
 
     fun savedCookie(): String? = persisted.cookie?.takeIf { it.isNotBlank() }
 
@@ -258,8 +279,9 @@ object DesktopSettings {
     }
 
     fun setVetroThemePreset(preset: VetroThemePreset) = update {
+        accentColorArgb.value = 0L
         vetroThemePreset.value = preset
-        it.copy(vetroThemePreset = preset.name)
+        it.copy(vetroThemePreset = preset.name, accentColorArgb = 0L)
     }
 
     fun setGlassStyle(style: GlassStyle) = update {
@@ -312,6 +334,27 @@ object DesktopSettings {
         it.copy(disableArtistVideo = disabled)
     }
 
+    fun setPlayerLayout(layout: DesktopPlayerLayout) = update {
+        playerLayout.value = layout
+        centeredPlayerLayout.value = layout == DesktopPlayerLayout.CENTERED
+        it.copy(playerLayout = layout.name)
+    }
+
+    fun setBarStyle(style: DesktopBarStyle) = update {
+        barStyle.value = style
+        it.copy(barStyle = style.name)
+    }
+
+    fun setMinimizeToTray(enabled: Boolean) = update {
+        minimizeToTray.value = enabled
+        it.copy(minimizeToTray = enabled)
+    }
+
+    fun setVetroPerfectOutput(enabled: Boolean) = update {
+        vetroPerfectOutput.value = enabled
+        it.copy(vetroPerfectOutput = enabled)
+    }
+
     fun setSignatureApiEnabled(enabled: Boolean) = update {
         signatureApiEnabled.value = enabled
         it.copy(signatureApiEnabled = enabled)
@@ -323,6 +366,7 @@ object DesktopSettings {
     }
 
     fun setCustomTheme(isDark: Boolean, primary: Long, secondary: Long, backdrop: Long) = update {
+        accentColorArgb.value = 0L
         customThemeIsDark.value = isDark
         customPrimaryArgb.value = primary
         customSecondaryArgb.value = secondary
@@ -332,6 +376,7 @@ object DesktopSettings {
         it.copy(
             vetroThemePreset = VetroThemePreset.CUSTOM.name,
             themeMode = themeMode.value.name,
+            accentColorArgb = 0L,
             customThemeIsDark = isDark,
             customPrimaryArgb = primary,
             customSecondaryArgb = secondary,
@@ -577,11 +622,11 @@ object DesktopSettings {
         persisted = parsed
         runCatching { configFile.writeText(json.encodeToString(parsed)) }
         userName.value = parsed.userName
-        themeMode.value = parseEnum(parsed.themeMode, DesktopThemeMode.DARK)
-        vetroThemePreset.value = parseEnum(parsed.vetroThemePreset, VetroThemePreset.EMBER_SPECTRUM)
+        themeMode.value = parseEnum(parsed.themeMode, DesktopThemeMode.SYSTEM)
+        vetroThemePreset.value = parseEnum(parsed.vetroThemePreset, VetroThemePreset.NORMAL_DARK)
         glassStyle.value = parseEnum(parsed.glassStyle, GlassStyle.CLEAR)
         desktopLogo.value = parseEnum(parsed.desktopLogo, DesktopLogo.MINIMAL)
-        appFont.value = parseEnum(parsed.appFont, DesktopAppFont.SF_PRO)
+        appFont.value = parseEnum(parsed.appFont, DesktopAppFont.DM_SANS)
         accentColorArgb.value = parsed.accentColorArgb
         liquidGlass.value = parsed.liquidGlass
         glassPerformance.value = parsed.glassPerformance
@@ -699,6 +744,7 @@ object DesktopSettings {
         override val disableBlendEffects = DesktopSettings.disableBlendEffects
         override val showNerdStats = DesktopSettings.showNerdStats
         override val showBestPart = DesktopSettings.showBestPart
+        override val centeredPlayerLayout = DesktopSettings.centeredPlayerLayout
         override val showListenTogetherButton = MutableStateFlow(false)
         override val smartAnalysis = MutableStateFlow(SmartAnalysis())
         override val automixDetail = MutableStateFlow<String?>(null)

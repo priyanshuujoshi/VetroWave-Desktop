@@ -582,46 +582,54 @@ internal fun BestPartPill(
         val label = stringResource(Res.string.best_part)
         val description = stringResource(Res.string.best_part_description)
         val chrome = LocalPlayerChrome.current
-        Box(
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .clip(shape)
-                .glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold())
-                .clickable(role = Role.Button) {
-                    val target = at ?: return@clickable
-                    haptics.play(Haptic.Tap)
-                    heard = true
-                    onSeek(target)
-                }
-                .semantics { contentDescription = description },
-        ) {
-            // The star and ⋯ discs' own fill over the frost, so the three
-            // read as one material, then the rim over both.
+        Box(modifier = Modifier.padding(top = 8.dp)) {
             Box(
-                Modifier
-                    .matchParentSize()
-                    .vibrantChrome(chrome)
-                    .background(discFill(chrome)),
-            )
-            Box(Modifier.matchParentSize().glassRim(shape))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
+                modifier = Modifier
+                    .graphicsLayer {
+                        this.shape = shape
+                        clip = true
+                    }
+                    .clip(shape)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color(0xFF20222A).copy(alpha = 0.72f),
+                            1f to Color(0xFF121318).copy(alpha = 0.80f),
+                        ),
+                    )
+                    .clickable(role = Role.Button) {
+                        val target = at ?: return@clickable
+                        haptics.play(Haptic.Tap)
+                        heard = true
+                        onSeek(target)
+                    }
+                    .semantics { contentDescription = description },
             ) {
-                Icon(
-                    imageVector = BitChordIcons.MusicNote,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp),
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .vibrantChrome(chrome)
+                        .background(discFill(chrome)),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.W700,
-                    color = Color.White,
-                    maxLines = 1,
-                )
+                Box(Modifier.matchParentSize().glassRim(shape))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.MusicNote,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.W700,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

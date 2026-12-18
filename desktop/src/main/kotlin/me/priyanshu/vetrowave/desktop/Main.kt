@@ -15,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -105,8 +107,11 @@ import com.music.bitchord.ui.screens.LibraryGridPage
 import com.music.bitchord.ui.screens.LibraryScreen
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import me.priyanshu.vetrowave.desktop.state.DesktopAppController
 import me.priyanshu.vetrowave.desktop.state.DesktopAppUiHost
+import me.priyanshu.vetrowave.desktop.state.DesktopBarStyle
 import me.priyanshu.vetrowave.desktop.state.DesktopLibrarySection
 import me.priyanshu.vetrowave.desktop.state.DesktopRoute
 import me.priyanshu.vetrowave.desktop.state.DesktopSettings
@@ -115,26 +120,45 @@ import me.priyanshu.vetrowave.desktop.state.MainRightDrawer
 import me.priyanshu.vetrowave.desktop.theme.VetroAnimatedBackdrop
 import me.priyanshu.vetrowave.desktop.theme.VetroDesktopTheme
 import me.priyanshu.vetrowave.desktop.theme.resolveDesktopThemeSpec
+import me.priyanshu.vetrowave.desktop.tray.DesktopTrayManager
+import me.priyanshu.vetrowave.desktop.ui.DesktopAppMenuCard
 import me.priyanshu.vetrowave.desktop.ui.DesktopAppleHomeContent
 import me.priyanshu.vetrowave.desktop.ui.DesktopAppleSearchContent
+import me.priyanshu.vetrowave.desktop.ui.DesktopBottomDockedBar
 import me.priyanshu.vetrowave.desktop.ui.DesktopDetailView
+import me.priyanshu.vetrowave.desktop.ui.DesktopDevicesPopover
+import me.priyanshu.vetrowave.desktop.ui.DesktopFloatingBottomPill
 import me.priyanshu.vetrowave.desktop.ui.DesktopLibrarySectionView
 import me.priyanshu.vetrowave.desktop.ui.DesktopLogoAssets
 import me.priyanshu.vetrowave.desktop.ui.DesktopMainSideDrawer
 import me.priyanshu.vetrowave.desktop.ui.DesktopMiniPlayerWindow
 import me.priyanshu.vetrowave.desktop.ui.DesktopModals
+import me.priyanshu.vetrowave.desktop.ui.DesktopProfileMenuCard
 import me.priyanshu.vetrowave.desktop.ui.DesktopRadioScreen
 import me.priyanshu.vetrowave.desktop.ui.DesktopSettingsScreen
 import me.priyanshu.vetrowave.desktop.ui.DesktopSidebar
 import me.priyanshu.vetrowave.desktop.ui.DesktopTopPlayerBar
+import me.priyanshu.vetrowave.desktop.ui.DesktopTopProgressiveBlur
+import me.priyanshu.vetrowave.desktop.ui.DesktopTransferAndConnectScreen
+import me.priyanshu.vetrowave.desktop.ui.DesktopTrayPopupWindow
+import me.priyanshu.vetrowave.desktop.ui.LocalDesktopGlassPerf
+import me.priyanshu.vetrowave.desktop.ui.LocalDesktopReduceBlur
+import me.priyanshu.vetrowave.desktop.ui.LocalDesktopWorkspaceHaze
 import me.priyanshu.vetrowave.desktop.ui.VetroLaunchSplashScreen
 import me.priyanshu.vetrowave.desktop.ui.VetroOnboardingFlow
+import me.priyanshu.vetrowave.desktop.ui.VetroStartupReveal
 import me.priyanshu.vetrowave.desktop.ui.WindowsFullscreenHelper
 import me.priyanshu.vetrowave.desktop.ui.WindowsTaskbarControls
 import me.priyanshu.vetrowave.desktop.ui.glassContainerColor
 import me.priyanshu.vetrowave.desktop.ui.glassSpecularBorder
 
 fun main() {
+    System.setProperty("skiko.renderApi", "OPENGL")
+    Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
+        System.err.println("[VetroWave-Uncaught] ${thread.name}: ${ex.message}")
+        ex.printStackTrace(System.err)
+    }
+    WindowsTaskbarControls.setProcessAppUserModelId("me.priyanshu.vetrowave.desktop")
     AppUi.install(DesktopAppUiHost())
     val controller = DesktopAppController()
     PlayerPlatform.install(controller.playerHost)
@@ -147,8 +171,22 @@ fun main() {
             runCatching { BitmapPainter(DesktopLogoAssets.bitmapFor(logo)) }.getOrNull()
         }
         val composeWindowRef = remember { arrayOfNulls<androidx.compose.ui.awt.ComposeWindow>(1) }
+        var windowVisible by remember { mutableStateOf(true) }
+        var trayPopupAnchor by remember { mutableStateOf<Pair<Int, Int>?>(null) }
         var fullscreenMode by remember { mutableStateOf(false) }
         var fullscreenMonitorBounds by remember { mutableStateOf(java.awt.Rectangle(0, 0, 1536, 864)) }
+
+        fun restoreMainWindow() {
+            windowVisible = true
+            composeWindowRef[0]?.let { win ->
+                javax.swing.SwingUtilities.invokeLater {
+                    win.extendedState = win.extendedState and java.awt.Frame.ICONIFIED.inv()
+                    win.isVisible = true
+                    win.toFront()
+                    win.requestFocus()
+                }
+            }
+        }
 
         fun applyFullscreen(enable: Boolean) {
             if (enable) {
@@ -174,14 +212,53 @@ fun main() {
             }
         }
 
+        val traySong by controller.currentSong.collectAsState()
+        val trayPlaying by controller.audioEngine.isPlaying.collectAsState()
+        LaunchedEffect(traySong?.videoId, trayPlaying) {
+            DesktopTrayManager.update(traySong?.title, trayPlaying)
+        }
+        LaunchedEffect(logo) {
+            DesktopTrayManager.updateLogo(logo.resourceName)
+        }
+
         DisposableEffect(Unit) {
-            onDispose { controller.shutdown() }
+            DesktopTrayManager.start(
+                logoResource = logo.resourceName,
+                onRestore = { restoreMainWindow() },
+                onRequestTrayPopup = { x, y ->
+                    trayPopupAnchor = x to y
+                },
+                onPlayPause = controller::togglePlayPause,
+                onNext = controller::nextTrack,
+                onPrevious = controller::previousTrack,
+                onOpenSettings = {
+                    restoreMainWindow()
+                    controller.nowPlayingOpen.value = false
+                    controller.navigate(DesktopRoute.SETTINGS)
+                },
+                onQuit = {
+                    DesktopTrayManager.stop()
+                    controller.shutdown()
+                    exitApplication()
+                },
+            )
+            onDispose {
+                DesktopTrayManager.stop()
+                controller.shutdown()
+            }
         }
 
         Window(
+            visible = windowVisible,
             onCloseRequest = {
-                controller.shutdown()
-                exitApplication()
+                if (DesktopSettings.minimizeToTray.value && DesktopTrayManager.isSupported()) {
+                    windowVisible = false
+                    DesktopTrayManager.notifyMinimizedToTray()
+                } else {
+                    DesktopTrayManager.stop()
+                    controller.shutdown()
+                    exitApplication()
+                }
             },
             state = windowState,
             title = "VetroWave",
@@ -325,6 +402,56 @@ fun main() {
                 }
             },
         )
+
+        trayPopupAnchor?.let { (tx, ty) ->
+            val trayAppFont by DesktopSettings.appFont.collectAsState()
+            val trayPreset by DesktopSettings.vetroThemePreset.collectAsState()
+            val trayThemeMode by DesktopSettings.themeMode.collectAsState()
+            val trayGlass by DesktopSettings.glassStyle.collectAsState()
+            val trayDark = when (trayThemeMode) {
+                DesktopThemeMode.DARK -> true
+                DesktopThemeMode.LIGHT -> false
+                DesktopThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            VetroDesktopTheme(
+                darkTheme = trayDark,
+                spec = resolveDesktopThemeSpec(
+                    preset = trayPreset,
+                    darkTheme = trayDark,
+                    customIsDark = true,
+                    customPrimaryArgb = DesktopSettings.customPrimaryArgb.value,
+                    customSecondaryArgb = DesktopSettings.customSecondaryArgb.value,
+                    customBackdropArgb = DesktopSettings.customBackdropArgb.value,
+                    followAlbumArt = false,
+                    albumPalette = null,
+                ),
+                glassStyle = trayGlass,
+                accentColorArgb = DesktopSettings.accentColorArgb.value,
+                appFont = trayAppFont,
+            ) {
+                DesktopTrayPopupWindow(
+                    controller = controller,
+                    anchorScreenX = tx,
+                    anchorScreenY = ty,
+                    mainWindowVisible = windowVisible,
+                    onShowMainWindow = { restoreMainWindow() },
+                    onToggleMinimizeToTray = {
+                        if (windowVisible) {
+                            windowVisible = false
+                        } else {
+                            restoreMainWindow()
+                        }
+                    },
+                    onQuit = {
+                        trayPopupAnchor = null
+                        DesktopTrayManager.stop()
+                        controller.shutdown()
+                        exitApplication()
+                    },
+                    onDismiss = { trayPopupAnchor = null },
+                )
+            }
+        }
     }
 }
 
@@ -352,6 +479,9 @@ private fun VetroWaveDesktopRoot(
     val customBackdrop by DesktopSettings.customBackdropArgb.collectAsState()
     val reduceAnimation by DesktopSettings.reduceAnimation.collectAsState()
     val disableBlendEffects by DesktopSettings.disableBlendEffects.collectAsState()
+    val reduceDynamicBlur by DesktopSettings.reduceDynamicBlur.collectAsState()
+    val glassPerformance by DesktopSettings.glassPerformance.collectAsState()
+    val workspaceHaze = remember { HazeState() }
 
     val currentSong by controller.currentSong.collectAsState()
     val systemDark = isSystemInDarkTheme()
@@ -395,48 +525,51 @@ private fun VetroWaveDesktopRoot(
             liquidGlass = liquidGlass,
             progressiveBlur = progressiveBlur,
         ) {
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                LocalDesktopWorkspaceHaze provides workspaceHaze,
+                LocalDesktopReduceBlur provides reduceDynamicBlur,
+                LocalDesktopGlassPerf provides glassPerformance,
+            ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (!startupReady) {
-                        VetroLaunchSplashScreen(
-                            logo = logo,
-                            hasRestoredTrack = currentSong != null,
-                        )
-                    } else if (!onboardingComplete) {
+                    if (!onboardingComplete) {
                         VetroOnboardingFlow(logo = logo, controller = controller) { name ->
                             DesktopSettings.setUserName(name)
                             DesktopSettings.setOnboardingComplete(true)
                         }
                     } else {
-                        VetroAnimatedBackdrop(
-                            spec = themeSpec,
-                            darkTheme = darkTheme,
-                            reduceMotion = reduceAnimation,
-                            disableBlendEffects = disableBlendEffects,
-                            paused = nowPlayingOpen,
-                        )
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            VetroAnimatedBackdrop(
+                                spec = themeSpec,
+                                darkTheme = darkTheme,
+                                reduceMotion = reduceAnimation,
+                                disableBlendEffects = disableBlendEffects,
+                                paused = nowPlayingOpen,
+                                modifier = Modifier.hazeSource(state = workspaceHaze, zIndex = 0f),
+                            )
 
-                        MainDesktopWorkspace(
-                            controller = controller,
-                            overlayCovering = nowPlayingOpen,
-                            onOpenBasicWindowedPreview = {
-                                if (controller.currentSong.value != null) {
-                                    controller.openBasicPreviewDirect()
-                                }
-                            },
-                            onEnterFullscreenPlayer = {
-                                if (controller.currentSong.value != null) {
-                                    controller.openBasicPreviewDirect()
-                                    onToggleFullscreen(true)
-                                }
-                            },
-                            onEnterFullscreenLyrics = {
-                                if (controller.currentSong.value != null) {
-                                    controller.openLyricsDirect()
-                                    onToggleFullscreen(true)
-                                }
-                            },
-                        )
+                            MainDesktopWorkspace(
+                                controller = controller,
+                                overlayCovering = nowPlayingOpen,
+                                onOpenBasicWindowedPreview = {
+                                    if (controller.currentSong.value != null) {
+                                        controller.openBasicPreviewDirect()
+                                    }
+                                },
+                                onEnterFullscreenPlayer = {
+                                    if (controller.currentSong.value != null) {
+                                        controller.openBasicPreviewDirect()
+                                        onToggleFullscreen(true)
+                                    }
+                                },
+                                onEnterFullscreenLyrics = {
+                                    if (controller.currentSong.value != null) {
+                                        controller.openLyricsDirect()
+                                        onToggleFullscreen(true)
+                                    }
+                                },
+                            )
+                        }
 
                         if (!isFullscreen) {
                             NowPlayingOverlay(
@@ -512,9 +645,15 @@ private fun MainDesktopWorkspace(
     val libraryPull = rememberPullToRefreshState()
 
     val rightDrawer by controller.mainRightDrawer.collectAsState()
+    val appMenuOpen by controller.appMenuOpen.collectAsState()
+    val profileMenuOpen by controller.profileMenuOpen.collectAsState()
+    val devicesMenuOpen by controller.devicesMenuOpen.collectAsState()
+    val barStyle by DesktopSettings.barStyle.collectAsState()
+    val workspacePageHaze = LocalDesktopWorkspaceHaze.current
     val userName by DesktopSettings.userName.collectAsState()
     val listenerDisplay = userName.ifBlank { account?.name.orEmpty() }.ifBlank { null }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Row(modifier = Modifier.fillMaxSize()) {
         DesktopSidebar(
             controller = controller,
@@ -529,30 +668,39 @@ private fun MainDesktopWorkspace(
         )
 
         // Boxless flush Apple Music Desktop right workspace over VetroWave glass canvas
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
-                .background(glassContainerColor(0.24f)),
+                .fillMaxHeight(),
         ) {
-            DesktopTopPlayerBar(
-                controller = controller,
-                overlayCovering = overlayCovering,
-                onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
-                onOpenFullScreenPlayer = onEnterFullscreenPlayer,
-            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (barStyle == DesktopBarStyle.TOP_BAR) {
+                    DesktopTopPlayerBar(
+                        controller = controller,
+                        overlayCovering = overlayCovering,
+                        onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
+                        onOpenFullScreenPlayer = onEnterFullscreenPlayer,
+                    )
+                }
 
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
-                Box(
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxWidth(),
                 ) {
-                when (val sub = subPage) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) {
+                        val contentBoxModifier = if (workspacePageHaze != null) {
+                            Modifier.fillMaxSize().hazeSource(state = workspacePageHaze, zIndex = 1f)
+                        } else {
+                            Modifier.fillMaxSize()
+                        }
+                        val bottomInset = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 24.dp
+                        Box(modifier = contentBoxModifier) {
+                            when (val sub = subPage) {
                     is DesktopSubPage.Detail -> {
                         DesktopDetailView(
                             state = detailState,
@@ -584,7 +732,7 @@ private fun MainDesktopWorkspace(
                                 listState = moodListState,
                                 onItemClick = { item -> controller.openShelfItem(item) },
                                 onRetry = { controller.openMoodGenre(sub.genre) },
-                                contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                                contentPadding = PaddingValues(top = 12.dp, bottom = bottomInset),
                             )
                         }
                     }
@@ -595,7 +743,7 @@ private fun MainDesktopWorkspace(
                             gridState = shelfGridState,
                             onItemClick = { item -> controller.openShelfItem(item) },
                             onItemLongPress = { item -> controller.openShelfItem(item) },
-                            contentPadding = PaddingValues(top = 18.dp, bottom = 24.dp),
+                            contentPadding = PaddingValues(top = 24.dp, bottom = bottomInset),
                         )
                     }
 
@@ -610,7 +758,7 @@ private fun MainDesktopWorkspace(
                             refreshing = exploreRefreshing,
                             onRefresh = controller::loadExplore,
                             pullState = explorePull,
-                            contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                            contentPadding = PaddingValues(top = 24.dp, bottom = bottomInset),
                             showTitle = true,
                         )
 
@@ -634,7 +782,7 @@ private fun MainDesktopWorkspace(
                                     refreshing = libraryRefreshing,
                                     onRefresh = controller::loadLibrary,
                                     pullState = libraryPull,
-                                    contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                                    contentPadding = PaddingValues(top = 24.dp, bottom = bottomInset),
                                     links = emptyList(),
                                     deviceItems = emptyList(),
                                     showTitle = true,
@@ -644,24 +792,110 @@ private fun MainDesktopWorkspace(
                             }
                         }
 
+                        DesktopRoute.TRANSFER -> DesktopTransferAndConnectScreen(controller = controller)
+
                         DesktopRoute.SETTINGS -> DesktopSettingsScreen(controller)
+                            }
+                        }
+                        }
+
+                        DesktopTopProgressiveBlur(
+                            pageColor = MaterialTheme.colorScheme.background,
+                            height = 16.dp,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = rightDrawer != MainRightDrawer.NONE && currentSong != null,
+                        enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+                        exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+                    ) {
+                        DesktopMainSideDrawer(
+                            controller = controller,
+                            drawer = rightDrawer,
+                            onOpenFullScreenLyrics = onEnterFullscreenLyrics,
+                        )
                     }
                 }
-                }
 
-                AnimatedVisibility(
-                    visible = rightDrawer != MainRightDrawer.NONE && currentSong != null,
-                    enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
-                    exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
-                ) {
-                    DesktopMainSideDrawer(
+                if (barStyle == DesktopBarStyle.BOTTOM_DOCKED) {
+                    CompositionLocalProvider(LocalDesktopWorkspaceHaze provides workspacePageHaze) {
+                        DesktopBottomDockedBar(
+                            controller = controller,
+                            overlayCovering = overlayCovering,
+                            onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
+                            onOpenFullScreenPlayer = onEnterFullscreenPlayer,
+                        )
+                    }
+                }
+            }
+
+            if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) {
+                CompositionLocalProvider(LocalDesktopWorkspaceHaze provides workspacePageHaze) {
+                    DesktopFloatingBottomPill(
                         controller = controller,
-                        drawer = rightDrawer,
-                        onOpenFullScreenLyrics = onEnterFullscreenLyrics,
+                        overlayCovering = overlayCovering,
+                        onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
+                        onOpenFullScreenPlayer = onEnterFullscreenPlayer,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 24.dp, vertical = 18.dp),
                     )
                 }
             }
         }
+    }
+
+    if (appMenuOpen || profileMenuOpen || devicesMenuOpen) {
+        val scrimInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(28f)
+                .clickable(interactionSource = scrimInteraction, indication = null) {
+                    controller.dismissChromeMenus()
+                },
+        )
+        if (appMenuOpen) {
+            DesktopAppMenuCard(
+                controller = controller,
+                onToggleFullscreenPlayer = {
+                    controller.dismissChromeMenus()
+                    onEnterFullscreenPlayer()
+                },
+                onDismiss = { controller.appMenuOpen.value = false },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .zIndex(30f)
+                    .padding(start = 14.dp, top = 52.dp),
+            )
+        }
+        if (profileMenuOpen) {
+            DesktopProfileMenuCard(
+                controller = controller,
+                onDismiss = { controller.profileMenuOpen.value = false },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .zIndex(30f)
+                    .padding(start = 12.dp, bottom = 58.dp),
+            )
+        }
+        if (devicesMenuOpen) {
+            DesktopDevicesPopover(
+                controller = controller,
+                onClose = { controller.devicesMenuOpen.value = false },
+                modifier = Modifier
+                    .align(if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) Alignment.BottomEnd else Alignment.TopEnd)
+                    .zIndex(30f)
+                    .padding(
+                        end = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 36.dp else 44.dp,
+                        top = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 0.dp else 62.dp,
+                        bottom = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 92.dp else 0.dp,
+                    ),
+            )
+        }
+    }
     }
 }
 
@@ -706,7 +940,16 @@ private fun NowPlayingOverlay(
     var lyricsOpenNow by remember { mutableStateOf(false) }
     var paneNonce by remember { mutableIntStateOf(0) }
     val paneBridge = remember {
-        NowPlayingPaneBridge(onLyricsOpenChanged = { lyricsOpenNow = it })
+        NowPlayingPaneBridge(
+            onLyricsOpenChanged = { lyricsOpenNow = it },
+            onBackRequested = {
+                if (isFullscreen) onToggleFullscreen(false)
+                controller.nowPlayingOpen.value = false
+            },
+            onToggleWindowFullscreen = {
+                onToggleFullscreen(!isFullscreen)
+            },
+        )
     }
     LaunchedEffect(lyricsFocusRequest, open) {
         if (lyricsFocusRequest > 0 && open) {
@@ -825,8 +1068,12 @@ private fun NowPlayingOverlay(
                 )
 
                 // Top bar (back dropdown, fullscreen, close): hidden cleanly until the cursor hovers near the top edge.
+                // In video mode, FullscreenVideoPlayer already renders VideoCornerControls (HD + Fullscreen) at TopEnd,
+                // so omit Main's TopEnd PiP/Fullscreen buttons to prevent overlapping top-right icons.
+                val preferMusicOnly by controller.preferMusicOnly.collectAsState()
+                val videoModeNow = !preferMusicOnly && activeSong.isVideo
                 val topControlsAlpha by animateFloatAsState(
-                    targetValue = if (hoverTop) 1f else 0f,
+                    targetValue = if ((hoverTop || introRevealTop) && !videoModeNow) 1f else 0f,
                     animationSpec = tween(200),
                     label = "overlayTopControlsAlpha",
                 )
@@ -852,25 +1099,28 @@ private fun NowPlayingOverlay(
                                     controller.nowPlayingOpen.value = false
                                 },
                             )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                GlassOverlayIconButton(
-                                    icon = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                                    contentDescription = if (isFullscreen) "Exit Full Screen" else "Full Screen",
-                                    onClick = {
-                                        onToggleFullscreen(!isFullscreen)
-                                    },
-                                )
-                                GlassOverlayIconButton(
-                                    icon = Icons.Rounded.Close,
-                                    contentDescription = "Close Player Preview",
-                                    onClick = {
-                                        if (isFullscreen) onToggleFullscreen(false)
-                                        controller.nowPlayingOpen.value = false
-                                    },
-                                )
+                            if (!videoModeNow) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    GlassOverlayIconButton(
+                                        icon = Icons.Rounded.PictureInPictureAlt,
+                                        contentDescription = "Mini Player (PiP)",
+                                        onClick = {
+                                            if (isFullscreen) onToggleFullscreen(false)
+                                            controller.nowPlayingOpen.value = false
+                                            controller.miniPlayerOpen.value = true
+                                        },
+                                    )
+                                    GlassOverlayIconButton(
+                                        icon = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                        contentDescription = if (isFullscreen) "Exit Full Screen" else "Full Screen",
+                                        onClick = {
+                                            onToggleFullscreen(!isFullscreen)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -878,7 +1128,7 @@ private fun NowPlayingOverlay(
 
                 // Bottom-left hover pills: ONLY shown when hovering bottom-left on the Lyrics page.
                 AnimatedVisibility(
-                    visible = lyricsOpenNow && hoverBottomLeft,
+                    visible = lyricsOpenNow && hoverBottomLeft && !videoModeNow,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
@@ -923,27 +1173,19 @@ private fun GlassOverlayIconButton(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    Surface(
-        color = Color(0xFF14161D).copy(alpha = 0.54f),
-        contentColor = Color.White,
-        shape = CircleShape,
-        border = BorderStroke(
-            0.75.dp,
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.28f),
-                    Color.White.copy(alpha = 0.08f),
-                ),
-            ),
-        ),
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(38.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = contentDescription, tint = Color.White, modifier = Modifier.size(20.dp))
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 
@@ -953,31 +1195,16 @@ private fun GlassOverlayActionButton(
     label: String,
     onClick: () -> Unit,
 ) {
-    Surface(
-        color = Color(0xFF14161D).copy(alpha = 0.58f),
-        contentColor = Color.White,
-        shape = CircleShape,
-        border = BorderStroke(
-            1.dp,
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.28f),
-                    Color.White.copy(alpha = 0.08f),
-                ),
-            ),
-        ),
+    Row(
         modifier = Modifier
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White)
-        }
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(18.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White)
     }
 }
 

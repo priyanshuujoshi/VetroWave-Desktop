@@ -236,10 +236,10 @@ private fun Embossed(text: String, size: TextUnit) {
     Text(
         text = text,
         style = TextStyle(
-            fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.W600,
             fontSize = size,
             letterSpacing = 1.6.sp,
+            fontFeatureSettings = "tnum",
             brush = PolishedInk,
             shadow = EmbossShadow,
         ),

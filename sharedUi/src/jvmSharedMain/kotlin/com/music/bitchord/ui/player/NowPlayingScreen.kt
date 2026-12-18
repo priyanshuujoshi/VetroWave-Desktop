@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.alpha
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -862,6 +863,8 @@ private fun SlidingPlayerDeck(
  */
 class NowPlayingPaneBridge(
     val onLyricsOpenChanged: (Boolean) -> Unit = {},
+    val onBackRequested: (() -> Unit)? = null,
+    val onToggleWindowFullscreen: (() -> Unit)? = null,
 ) {
     var lyricsFocusRequest by mutableIntStateOf(0)
     var paneSelectionRequest by mutableStateOf<Pair<Int, String>?>(null)
@@ -1141,9 +1144,8 @@ fun NowPlayingScreen(
     val fullscreenInPlace = videoFullscreenInPlace(windowWidth, windowHeight)
     var inPlaceFullscreen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(fullscreenInPlace, videoMode) {
-        if (!fullscreenInPlace || !videoMode) inPlaceFullscreen = false
+        inPlaceFullscreen = fullscreenInPlace && videoMode
     }
-    val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else sideways
     val enterFullscreen = {
         if (fullscreenInPlace) {
             inPlaceFullscreen = true
@@ -1226,6 +1228,7 @@ fun NowPlayingScreen(
     var lyricsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
+    val videoFullscreen = videoMode && if (fullscreenInPlace) (inPlaceFullscreen && !queueOpen) else sideways
     LaunchedEffect(isPlaying, isVinylArtwork, lyricsOpen, queueOpen) {
         if (!isPlaying || !isVinylArtwork || lyricsOpen || queueOpen) return@LaunchedEffect
         var lastNanos = androidx.compose.runtime.withFrameNanos { it }
@@ -2365,14 +2368,89 @@ fun NowPlayingScreen(
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             Box(modifier = Modifier.fillMaxSize().then(dockHost)) {
+                val volLevel = volume.level.value
                 FullscreenVideoPlayer(
                     song = song,
                     isPlaying = isPlaying,
                     artRequest = art.request,
                     rendered = videoRendered,
                     onRenderedChanged = { videoRendered = it },
-                    onExitFullscreen = exitFullscreen,
+                    onExitFullscreen = paneBridge?.onToggleWindowFullscreen ?: exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
+                    isWindowFullscreen = paneBridge?.isFullscreen == true,
+                    onBack = paneBridge?.onBackRequested,
+                    onToggleLike = onToggleLike,
+                    isLiked = likeStatus == LikeStatus.LIKE,
+                    onOpenMenu = onOpenMenu,
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatMode,
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat,
+                    lyricsOpen = lyricsOpen,
+                    queueOpen = queueOpen,
+                    onToggleLyrics = if (fullscreenInPlace) toggleLyrics else null,
+                    onToggleQueue = if (fullscreenInPlace) toggleQueue else null,
+                    volume = if (hideVolumeBar) null else volLevel,
+                    onVolumeChange = onVolumeChange,
+                    lyricsDrawerContent = if (fullscreenInPlace) {
+                        {
+                            val hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty()
+                            LandscapeLyricsPane(
+                                hasLyrics = hasLyrics,
+                                placeholder = if (lyricsUnavailable) {
+                                    stringResource(Res.string.lyrics_not_available)
+                                } else {
+                                    lyricsLoadingText
+                                },
+                                status = lyricsTranslation.status,
+                                onStatusClick = { showLyricsProviders = true },
+                                picking = lyricPicker.picking,
+                                pickBar = {
+                                    LyricsPickBar(
+                                        shareEnabled = lyricPicker.picks.isNotEmpty() && !lyricPicker.overBudget,
+                                        onCancel = lyricPicker.cancel,
+                                        onShare = lyricPicker.share,
+                                        hazeState = queueHaze,
+                                    )
+                                },
+                                romanizationToggle = { LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = true) },
+                                translationToggle = { LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = false) },
+                                controlsAtTop = false,
+                                hideBottomControls = true,
+                                topInset = 0.dp,
+                            ) { panelModifier ->
+                                LyricsTranslationMotion(
+                                    trigger = lyricsTranslation.transition,
+                                    reduceMotion = lyricsTranslation.reduceMotion,
+                                    modifier = panelModifier,
+                                ) { particleProgress ->
+                                    LyricsPanel(
+                                        lines = lyrics.orEmpty(),
+                                        subLines = lyricsTranslation.subLines,
+                                        trackKey = song.videoId,
+                                        playhead = lyricsPlayhead,
+                                        looking = !lyricsUnavailable,
+                                        isPlaying = isPlaying && position.advancing,
+                                        onSeekToLine = seekToLyric,
+                                        controlsOpen = true,
+                                        onRevealControls = {},
+                                        onHideControls = {},
+                                        translationProgress = particleProgress,
+                                        canPick = lyricsShareEnabled,
+                                        picking = lyricPicker.picking,
+                                        picked = lyricPicker.picks,
+                                        onPickLine = lyricPicker.pick,
+                                        onTogglePick = lyricPicker.toggle,
+                                        centerFocus = false,
+                                        alignedTopOffset = 0.dp,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2572,9 +2650,14 @@ fun NowPlayingScreen(
                             // portrait card is: the cover in the bar is the still.
                             if (videoMode) {
                                 WhileShown({ !docking() }) {
+                                    val videoBoxMod = if (!squareVideo && queueOpen) {
+                                        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                    } else {
+                                        Modifier.fillMaxSize()
+                                    }
                                     Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
+                                        modifier = videoBoxMod
+                                            .align(Alignment.Center)
                                             .graphicsLayer {
                                                 shape = landscapeArtShape()
                                                 clip = true
@@ -2611,7 +2694,11 @@ fun NowPlayingScreen(
                                     // Faded with the player rather than flown with
                                     // the sleeve: the cover in the bar has none.
                                     .graphicsLayer { alpha = if (panelOpen) 0f else dockFade() },
-                                bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
+                                bestPart = {
+                                    if (!albumArtOnly) {
+                                        BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value })
+                                    }
+                                },
                             )
                         }
                     },
@@ -2619,7 +2706,7 @@ fun NowPlayingScreen(
                     mainPane = { compact ->
                         LandscapeMainPane(
                             compact = compact,
-                            caption = if (hideSongStatus || albumArtOnly) null else playbackOriginText(song, playedBy),
+                            caption = null,
                             onOpenCaption = openPlaybackOrigin,
                             credits = {
                                 LandscapeCredits(
@@ -2632,8 +2719,9 @@ fun NowPlayingScreen(
                                     onOpenMenu = onOpenMenu,
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
-                                    iconSize = 25.dp,
+                                    iconSize = 22.dp,
                                     cleanCoverOnly = albumArtOnly,
+                                    centered = PlayerSettings.centeredPlayerLayout.collectAsStateWithLifecycle().value,
                                 )
                             },
                             lyricStrip = if (syncedLyricsEnabled && !hideLyricsPreview && !albumArtOnly) {
@@ -2700,9 +2788,12 @@ fun NowPlayingScreen(
                             },
                         )
                     },
-                    lyricsLeftDeck = if (windowWidth >= TABLET_PLAYER_MIN_WIDTH && windowHeight >= 540.dp) {
+                    lyricsLeftDeck = if ((windowWidth >= TABLET_PLAYER_MIN_WIDTH && windowHeight >= 540.dp) || albumArtOnly) {
                         {
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = if (albumArtOnly) Alignment.CenterHorizontally else Alignment.Start,
+                            ) {
                                 LandscapeCredits(
                                     song = song,
                                     infoTransition = infoTransition,
@@ -2713,71 +2804,75 @@ fun NowPlayingScreen(
                                     onOpenMenu = onOpenMenu,
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
-                                    iconSize = 24.dp,
+                                    iconSize = 22.dp,
+                                    cleanCoverOnly = albumArtOnly,
+                                    centered = albumArtOnly,
                                 )
-                                Spacer(Modifier.height(10.dp))
-                                PlayerScrubber(
-                                    shown = shown,
-                                    durationMs = durationMs,
-                                    loading = versionAligning || audioVersionSwitching,
-                                    mixing = mixing && !scrub.scrubbing,
-                                    transitionWindow = transitionWindow
-                                        ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                                        ?.let { it.start..it.end },
-                                    onScrub = onScrub,
-                                    onScrubFinished = onScrubFinished,
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CircleGlyph(
-                                        icon = Icons.Rounded.Shuffle,
-                                        contentDescription = stringResource(
-                                            if (shuffleEnabled) Res.string.shuffle_off else Res.string.shuffle_on,
-                                        ),
-                                        onClick = { if (!controlsLocked) onToggleShuffle() },
-                                        active = shuffleEnabled,
-                                        showDisc = false,
-                                        iconSize = 18.dp,
+                                if (!albumArtOnly) {
+                                    Spacer(Modifier.height(10.dp))
+                                    PlayerScrubber(
+                                        shown = shown,
+                                        durationMs = durationMs,
+                                        loading = versionAligning || audioVersionSwitching,
+                                        mixing = mixing && !scrub.scrubbing,
+                                        transitionWindow = transitionWindow
+                                            ?.takeIf { !scrub.scrubbing && it.end > it.start }
+                                            ?.let { it.start..it.end },
+                                        onScrub = onScrub,
+                                        onScrubFinished = onScrubFinished,
                                     )
-                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                        TransportRow(
-                                            isPlaying = isPlaying,
-                                            isLoading = isLoading || audioVersionSwitching,
-                                            previousEnabled = !controlsLocked &&
-                                                (hasPrevious || pastRestartPoint),
-                                            nextEnabled = !controlsLocked && hasNext,
-                                            onPrevious = onPrevious,
-                                            onPlayPause = onPlayPause,
-                                            onNext = onNext,
-                                            compact = true,
-                                            animationsActive = !panelOpen,
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CircleGlyph(
+                                            icon = Icons.Rounded.Shuffle,
+                                            contentDescription = stringResource(
+                                                if (shuffleEnabled) Res.string.shuffle_off else Res.string.shuffle_on,
+                                            ),
+                                            onClick = { if (!controlsLocked) onToggleShuffle() },
+                                            active = shuffleEnabled,
+                                            showDisc = false,
+                                            iconSize = 18.dp,
+                                        )
+                                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                            TransportRow(
+                                                isPlaying = isPlaying,
+                                                isLoading = isLoading || audioVersionSwitching,
+                                                previousEnabled = !controlsLocked &&
+                                                    (hasPrevious || pastRestartPoint),
+                                                nextEnabled = !controlsLocked && hasNext,
+                                                onPrevious = onPrevious,
+                                                onPlayPause = onPlayPause,
+                                                onNext = onNext,
+                                                compact = true,
+                                                animationsActive = !panelOpen,
+                                            )
+                                        }
+                                        CircleGlyph(
+                                            icon = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                            contentDescription = stringResource(
+                                                when (repeatMode) {
+                                                    1 -> Res.string.repeat_all
+                                                    2 -> Res.string.repeat_one
+                                                    else -> Res.string.repeat_off
+                                                },
+                                            ),
+                                            onClick = { if (!controlsLocked) onCycleRepeat() },
+                                            active = repeatMode != 0,
+                                            showDisc = false,
+                                            iconSize = 18.dp,
                                         )
                                     }
-                                    CircleGlyph(
-                                        icon = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                        contentDescription = stringResource(
-                                            when (repeatMode) {
-                                                1 -> Res.string.repeat_all
-                                                2 -> Res.string.repeat_one
-                                                else -> Res.string.repeat_off
-                                            },
-                                        ),
-                                        onClick = { if (!controlsLocked) onCycleRepeat() },
-                                        active = repeatMode != 0,
-                                        showDisc = false,
-                                        iconSize = 18.dp,
-                                    )
-                                }
-                                if (!hideVolumeBar) {
-                                    Spacer(Modifier.height(8.dp))
-                                    VolumeRow(
-                                        value = { volume.level.value },
-                                        onValueChange = onVolumeChange,
-                                        onValueChangeFinished = onVolumeChangeFinished,
-                                    )
+                                    if (!hideVolumeBar) {
+                                        Spacer(Modifier.height(8.dp))
+                                        VolumeRow(
+                                            value = { volume.level.value },
+                                            onValueChange = onVolumeChange,
+                                            onValueChangeFinished = onVolumeChangeFinished,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2904,6 +2999,8 @@ fun NowPlayingScreen(
                             queueVisit = queueVisit,
                         )
                     },
+                    centeredLayout = PlayerSettings.centeredPlayerLayout.collectAsStateWithLifecycle().value,
+                    albumArtOnly = albumArtOnly,
                 )
             }
         } else {
@@ -3395,7 +3492,7 @@ fun NowPlayingScreen(
                         // composition until its final frame gives the caption a real
                         // fade on both entry and exit, but removes its click target
                         // entirely once lyrics or the queue owns the player.
-                        if (!hideSongStatus) {
+                        if (false) {
                             WhileShown({ !collapseAlmostDone }) {
                                 PlaybackOriginCaption(
                                     text = playbackOriginText(song, playedBy),
@@ -4338,7 +4435,11 @@ fun NowPlayingScreen(
                                             }
                                         },
                                     // Under the stats, or in their place with them off.
-                                    bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
+                                    bestPart = {
+                                    if (!albumArtOnly) {
+                                        BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value })
+                                    }
+                                },
                                 )
                             }
                         }

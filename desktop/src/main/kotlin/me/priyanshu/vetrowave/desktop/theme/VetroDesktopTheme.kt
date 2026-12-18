@@ -194,6 +194,14 @@ fun resolveDesktopThemeSpec(
     return base
 }
 
+val DesktopDMSans = FontFamily(
+    Font("fonts/DMSans-Regular.ttf", FontWeight.W400),
+    Font("fonts/DMSans-Medium.ttf", FontWeight.W500),
+    Font("fonts/DMSans-SemiBold.ttf", FontWeight.W600),
+    Font("fonts/DMSans-Bold.ttf", FontWeight.W700),
+    Font("fonts/DMSans-Bold.ttf", FontWeight.W800),
+)
+
 val DesktopSFProDisplay = FontFamily(
     Font("fonts/sf_pro_display_regular.otf", FontWeight.W400),
     Font("fonts/sf_pro_display_regular.otf", FontWeight.W500),
@@ -228,6 +236,22 @@ private fun Typography.withDesktopFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
+private val VetroDMDesktopTypography = Typography(
+    displayLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.25).sp),
+    headlineSmall = TextStyle(fontWeight = FontWeight.W700, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = (-0.15).sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 15.sp, lineHeight = 20.sp),
+    titleSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 14.sp, lineHeight = 18.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.5.sp, lineHeight = 20.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 13.5.sp, lineHeight = 18.sp),
+    bodySmall = TextStyle(fontWeight = FontWeight.W400, fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontWeight = FontWeight.W600, fontSize = 13.sp, lineHeight = 16.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.W500, fontSize = 12.sp, lineHeight = 15.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.W500, fontSize = 11.sp, lineHeight = 14.sp),
+).withDesktopFamily(DesktopDMSans)
+
 private val PhoneMatchedDesktopTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
@@ -261,7 +285,7 @@ fun VetroDesktopTheme(
     darkTheme: Boolean,
     spec: VetroThemeSpec,
     glassStyle: GlassStyle,
-    accentColorArgb: Long = 0xFF0A84FFL,
+    accentColorArgb: Long = 0L,
     appFont: DesktopAppFont = DesktopAppFont.SF_PRO,
     liquidGlass: Boolean = true,
     progressiveBlur: Boolean = true,
@@ -317,6 +341,7 @@ fun VetroDesktopTheme(
 
     val effectiveGlassStyle = if (liquidGlass) glassStyle else GlassStyle.SOLID
     val typography = when (appFont) {
+        DesktopAppFont.DM_SANS -> VetroDMDesktopTypography
         DesktopAppFont.SF_PRO -> PhoneMatchedDesktopTypography
         DesktopAppFont.LEGACY -> PhoneLegacyDesktopTypography
     }
@@ -330,8 +355,9 @@ fun VetroDesktopTheme(
         MaterialTheme(
             colorScheme = scheme,
             typography = typography,
-            content = content,
-        )
+        ) {
+            androidx.compose.material3.ProvideTextStyle(typography.bodyMedium, content)
+        }
     }
 }
 

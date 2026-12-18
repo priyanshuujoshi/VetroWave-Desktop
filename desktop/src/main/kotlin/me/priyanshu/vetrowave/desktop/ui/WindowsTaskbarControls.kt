@@ -61,6 +61,19 @@ class WindowsTaskbarControls(
         private const val CLSCTX_INPROC_SERVER = 0x1
         // 7 slots puts Heart at leftmost corner and Prev / Play / Next dead-center with transparent spacers
         private const val BUTTON_COUNT = 7
+
+        private interface Shell32AppIdExt : com.sun.jna.win32.StdCallLibrary {
+            fun SetCurrentProcessExplicitAppUserModelID(appID: com.sun.jna.WString): Int
+        }
+
+        fun setProcessAppUserModelId(appId: String) {
+            val osName = System.getProperty("os.name").orEmpty()
+            if (!osName.contains("Windows", ignoreCase = true)) return
+            runCatching {
+                val shell = Native.load("shell32", Shell32AppIdExt::class.java)
+                shell.SetCurrentProcessExplicitAppUserModelID(com.sun.jna.WString(appId))
+            }
+        }
     }
 
     @Structure.FieldOrder("dwMask", "iId", "iBitmap", "hIcon", "szTip", "dwFlags")
@@ -473,6 +486,19 @@ object WindowsFullscreenHelper {
             val hwnd = HWND(ptr)
             val valRef = com.sun.jna.ptr.IntByReference(if (dark) 1 else 0)
             DwmApiExt.INSTANCE?.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, valRef, 4)
+        }
+    }
+
+    /** Applies Windows 11 DWM rounded corners (2 = DWMWCP_ROUND) cleanly without transparent Swing corner artifacts. */
+    fun setWindowCornerPreference(awtWindow: Window, preference: Int = 2) {
+        val osName = System.getProperty("os.name").orEmpty()
+        if (!osName.contains("Windows", ignoreCase = true)) return
+        runCatching {
+            val ptr = Native.getWindowPointer(awtWindow) ?: return
+            val hwnd = HWND(ptr)
+            val valRef = com.sun.jna.ptr.IntByReference(preference)
+            // DWMWA_WINDOW_CORNER_PREFERENCE = 33
+            DwmApiExt.INSTANCE?.DwmSetWindowAttribute(hwnd, 33, valRef, 4)
         }
     }
 

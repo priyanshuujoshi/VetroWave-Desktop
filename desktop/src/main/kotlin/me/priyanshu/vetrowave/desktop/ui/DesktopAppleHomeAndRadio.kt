@@ -72,6 +72,7 @@ import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.player.sharedPlayerPlayPainter
 import me.priyanshu.vetrowave.desktop.state.DesktopAppController
+import me.priyanshu.vetrowave.desktop.state.DesktopBarStyle
 import me.priyanshu.vetrowave.desktop.state.DesktopSettings
 
 private val PosterGradients = listOf(
@@ -130,6 +131,7 @@ fun DesktopAppleHomeContent(
         )
 
         if (chips.isNotEmpty()) {
+            val darkChips = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -139,19 +141,35 @@ fun DesktopAppleHomeContent(
             ) {
                 chips.forEach { chip ->
                     val isSelected = selectedChip?.params == chip.params
-                    Surface(
-                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else glassContainerColor(0.30f),
-                        shape = RoundedCornerShape(9.dp),
-                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else glassSpecularBorder(),
+                    val chipShape = RoundedCornerShape(10.dp)
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(chipShape)
+                            .desktopVetroGlass(
+                                shape = chipShape,
+                                tintColor = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = if (darkChips) 0.24f else 0.16f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkChips) 0.08f else 0.055f)
+                                },
+                                border = BorderStroke(
+                                    0.65.dp,
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkChips) 0.11f else 0.08f)
+                                    },
+                                ),
+                                blurRadius = 18.dp,
+                            )
                             .clickable { controller.selectHomeChip(if (isSelected) null else chip) },
                     ) {
                         Text(
                             text = chip.title,
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                         )
                     }
                 }
@@ -191,9 +209,10 @@ fun DesktopAppleHomeContent(
                     val remainingShelves = shelves.filter { it !== featuredShelf }
                     val hasExplicitSongShelf = remainingShelves.any { it.isSongShelf() }
 
+                    val barStyleHome by DesktopSettings.barStyle.collectAsState()
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 36.dp),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = if (barStyleHome == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 36.dp),
                         verticalArrangement = Arrangement.spacedBy(26.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -876,8 +895,9 @@ fun DesktopRadioScreen(
         loaded.take(24)
     }
 
+    val barStyleRadio by DesktopSettings.barStyle.collectAsState()
     LazyColumn(
-        contentPadding = PaddingValues(top = 18.dp, bottom = 36.dp),
+        contentPadding = PaddingValues(top = 26.dp, bottom = if (barStyleRadio == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 36.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
         modifier = Modifier.fillMaxSize(),
     ) {

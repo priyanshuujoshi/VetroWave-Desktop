@@ -2,6 +2,8 @@ package me.priyanshu.vetrowave.desktop.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -85,6 +87,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -112,6 +115,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -119,6 +123,8 @@ import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WifiTethering
+import me.priyanshu.vetrowave.desktop.connect.DesktopLanConnect
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -131,6 +137,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -254,14 +261,29 @@ fun glassContainerColor(alphaOverride: Float? = null): Color {
     val style = LocalDesktopGlassStyle.current
     val bg = MaterialTheme.colorScheme.background
     val dark = (bg.red + bg.green + bg.blue) / 3f < 0.5f
-    // Pure neutral obsidian base tinted slightly toward active theme background (never forced blue).
-    val neutralDark = lerp(Color(0xFF121214), bg, 0.24f)
-    val neutralLight = lerp(Color(0xFFFCFDFF), bg, 0.22f)
+    // Pure neutral obsidian/frost glass base with true Clear optical refraction + readable contrast over bright covers.
+    val neutralDark = lerp(Color(0xFF101115), bg, 0.18f)
+    val neutralLight = lerp(Color(0xFFF9FAFC), bg, 0.16f)
     val base = if (dark) neutralDark else neutralLight
-    val alpha = alphaOverride ?: when (style) {
-        GlassStyle.CLEAR -> if (dark) 0.16f else 0.26f
-        GlassStyle.FROSTED -> if (dark) 0.54f else 0.72f
-        GlassStyle.SOLID -> 0.94f
+    val alpha = when (style) {
+        GlassStyle.CLEAR -> (alphaOverride?.times(0.45f) ?: if (dark) 0.28f else 0.44f).coerceIn(0.22f, 0.48f)
+        GlassStyle.FROSTED -> alphaOverride ?: if (dark) 0.64f else 0.76f
+        GlassStyle.SOLID -> if (dark) 0.96f else 0.98f
+    }
+    return base.copy(alpha = alpha)
+}
+
+/** In-window popup glass tint over live blurred workspaceHaze: clean uniform frost with crisp legibility. */
+@Composable
+fun inWindowPopupGlassTint(): Color {
+    val style = LocalDesktopGlassStyle.current
+    val bg = MaterialTheme.colorScheme.background
+    val dark = (bg.red + bg.green + bg.blue) / 3f < 0.5f
+    val base = if (dark) lerp(Color(0xFF1A1B20), bg, 0.16f) else lerp(Color(0xFFF7F8FA), bg, 0.14f)
+    val alpha = when (style) {
+        GlassStyle.CLEAR -> if (dark) 0.84f else 0.88f
+        GlassStyle.FROSTED -> if (dark) 0.90f else 0.93f
+        GlassStyle.SOLID -> if (dark) 0.97f else 0.99f
     }
     return base.copy(alpha = alpha)
 }
@@ -288,17 +310,17 @@ fun glassSpecularBorder(): BorderStroke {
     )
 }
 
-/** Phone-app liquid glass floating popup fill matching `IosMenu.kt` translucent frost. */
+/** High-legibility glass popup tint for external OS popups where Compose haze cannot cross window layers. */
 @Composable
 fun liquidPopupContainerColor(): Color {
     val style = LocalDesktopGlassStyle.current
     val bg = MaterialTheme.colorScheme.background
     val dark = (bg.red + bg.green + bg.blue) / 3f < 0.5f
-    val base = if (dark) lerp(Color(0xFF1C1C1E), bg, 0.18f) else lerp(Color(0xFFF6F6F7), bg, 0.16f)
+    val base = if (dark) lerp(Color(0xFF1B1C21), bg, 0.16f) else lerp(Color(0xFFF8F9FB), bg, 0.14f)
     val alpha = when (style) {
-        GlassStyle.CLEAR -> if (dark) 0.78f else 0.88f
-        GlassStyle.FROSTED -> if (dark) 0.86f else 0.94f
-        GlassStyle.SOLID -> if (dark) 0.94f else 0.98f
+        GlassStyle.CLEAR -> if (dark) 0.92f else 0.95f
+        GlassStyle.FROSTED -> if (dark) 0.95f else 0.97f
+        GlassStyle.SOLID -> if (dark) 0.98f else 0.99f
     }
     return base.copy(alpha = alpha)
 }
@@ -320,41 +342,9 @@ fun liquidPopupBorder(): BorderStroke {
     )
 }
 
-/** Apple-style Share glyph (`square.and.arrow.up`: rounded open-top tray + upward arrow). */
-val AppleShareIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "AppleShare",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.85f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            // Upward vertical stem & arrow head
-            moveTo(12f, 15.2f)
-            lineTo(12f, 3.6f)
-            moveTo(7.8f, 7.6f)
-            lineTo(12f, 3.4f)
-            lineTo(16.2f, 7.6f)
-            // Rounded open-top square tray
-            moveTo(8.2f, 9.6f)
-            lineTo(6.4f, 9.6f)
-            curveTo(5.0f, 9.6f, 4.0f, 10.6f, 4.0f, 12.0f)
-            lineTo(4.0f, 18.4f)
-            curveTo(4.0f, 19.8f, 5.0f, 20.8f, 6.4f, 20.8f)
-            lineTo(17.6f, 20.8f)
-            curveTo(19.0f, 20.8f, 20.0f, 19.8f, 20.0f, 18.4f)
-            lineTo(20.0f, 12.0f)
-            curveTo(20.0f, 10.6f, 19.0f, 9.6f, 17.6f, 9.6f)
-            lineTo(15.8f, 9.6f)
-        }
-    }.build()
-}
+/** Apple-style Share glyph (`Icons.Rounded.IosShare`, matching iOS/macOS `square.and.arrow.up`). */
+val AppleShareIcon: ImageVector
+    get() = Icons.Rounded.IosShare
 
 /** Rounded sidebar collapse/expand symbol matching Apple Music / user icon spec. */
 @Composable
@@ -409,15 +399,14 @@ private fun MenuPopupScrollbar(
 ) {
     if (scrollState.maxValue <= 0) return
     val scope = rememberCoroutineScope()
-    val trackColor = (if (dark) Color.White else Color.Black).copy(alpha = 0.06f)
-    val thumbColor = (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 0.28f else 0.24f)
+    val thumbColor = (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 0.24f else 0.20f)
     var heightPx by remember { mutableStateOf(0f) }
 
     Box(
         modifier = modifier
-            .width(12.dp)
+            .width(10.dp)
             .fillMaxHeight()
-            .padding(vertical = 10.dp, horizontal = 4.dp)
+            .padding(top = 20.dp, bottom = 20.dp, start = 2.dp, end = 5.dp)
             .onSizeChanged { heightPx = it.height.toFloat() }
             .pointerInput(scrollState, scrollState.maxValue, heightPx) {
                 detectVerticalDragGestures { _, dragAmount ->
@@ -434,15 +423,9 @@ private fun MenuPopupScrollbar(
             val h = size.height
             val w = size.width
             val total = (h + scrollState.maxValue.toFloat()).coerceAtLeast(1f)
-            val thumbH = (h * (h / total)).coerceIn(28.dp.toPx(), h)
+            val thumbH = (h * (h / total)).coerceIn(24.dp.toPx(), h)
             val frac = scrollState.value.toFloat() / scrollState.maxValue.toFloat().coerceAtLeast(1f)
             val thumbY = frac * (h - thumbH)
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset.Zero,
-                size = Size(w, h),
-                cornerRadius = CornerRadius(w / 2f, w / 2f),
-            )
             drawRoundRect(
                 color = thumbColor,
                 topLeft = Offset(0f, thumbY),
@@ -566,7 +549,7 @@ fun VetroLaunchSplashScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = if (hasRestoredTrack) "Restoring your last session..." else "Preparing your desktop workspace...",
+                    text = if (hasRestoredTrack) "VetroWave" else "Preparing workspace...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.72f),
                 )
@@ -646,9 +629,30 @@ fun VetroOnboardingFlow(
         )
 
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
+            val boxShape = RoundedCornerShape(28.dp)
+            Surface(
+                color = Color(0xBA121318),
+                contentColor = Color.White,
+                shape = boxShape,
+                shadowElevation = 0.dp,
+                border = BorderStroke(
+                    width = 0.85.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.White.copy(alpha = 0.14f),
+                        ),
+                    ),
+                ),
+                modifier = Modifier
+                    .width(440.dp)
+                    .heightIn(max = 580.dp)
+                    .clip(boxShape),
+            ) {
             AnimatedContent(
                 targetState = page,
                 transitionSpec = {
@@ -660,54 +664,52 @@ fun VetroOnboardingFlow(
                         )
                 },
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 540.dp)
-                    .padding(horizontal = 32.dp, vertical = 40.dp),
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp, vertical = 26.dp),
             ) { shownPage ->
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     if (shownPage == 0) {
-                        Spacer(Modifier.height(24.dp))
-                        VetroDesktopLogoBadge(logo = logo, modifier = Modifier.size(52.dp), cornerRadius = 15.dp)
-                        Spacer(Modifier.height(22.dp))
+                        VetroWaveSymbolV(tint = Color.White, modifier = Modifier.size(34.dp))
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             text = "Welcome to\nVetroWave",
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = 44.sp,
-                                lineHeight = 48.sp,
+                                fontSize = 30.sp,
+                                lineHeight = 34.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-1.2).sp,
+                                letterSpacing = (-0.8).sp,
                             ),
                             color = Color.White,
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Apple-inspired spatial glass meets YouTube Music on Windows.",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
                             color = Color.White.copy(alpha = 0.72f),
                         )
 
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(24.dp))
 
                         Text(
                             text = "What should we call you?",
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp),
                             color = Color.White.copy(alpha = 0.80f),
                             modifier = Modifier.padding(start = 6.dp),
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
 
                         val nameStyle = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = 24.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(62.dp)
+                                .height(52.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.14f))
-                                .padding(horizontal = 24.dp),
+                                .padding(horizontal = 20.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             if (name.isEmpty()) {
@@ -733,14 +735,14 @@ fun VetroOnboardingFlow(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = "This appears in your personalized Home greeting.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.56f),
                             modifier = Modifier.padding(start = 6.dp),
                         )
-                        Spacer(Modifier.height(26.dp))
+                        Spacer(Modifier.height(16.dp))
 
                         Button(
                             onClick = {
@@ -752,17 +754,17 @@ fun VetroOnboardingFlow(
                                 containerColor = Color.White,
                                 contentColor = Color(0xFF0E1016),
                             ),
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
                         ) {
                             Text(
                                 text = "Continue",
-                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
                             )
                         }
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.16f))
                                 .clickable {
@@ -775,28 +777,28 @@ fun VetroOnboardingFlow(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Back",
                                 tint = Color.White,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             text = "Connect Your\nMusic Library",
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = 42.sp,
-                                lineHeight = 46.sp,
+                                fontSize = 30.sp,
+                                lineHeight = 34.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-1.1).sp,
+                                letterSpacing = (-0.8).sp,
                             ),
                             color = Color.White,
                         )
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = "Sign in with Google to sync Liked Songs, Playlists, Recently Played, and personalized mixes.",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 23.sp),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
                             color = Color.White.copy(alpha = 0.74f),
                         )
 
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(24.dp))
 
                         if (!googleStatus.isNullOrBlank()) {
                             Row(
@@ -851,17 +853,17 @@ fun VetroOnboardingFlow(
                             enabled = !googleInProgress,
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0E1016)),
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
                         ) {
                             if (googleInProgress) {
                                 CircularProgressIndicator(color = Color(0xFF0E1016), modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Text("Waiting for Google Sign-In...", fontWeight = FontWeight.Bold)
                             } else {
-                                Text("Sign in with Google", style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                                Text("Sign in with Google", style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                         Button(
                             onClick = {
                                 controller.cancelGoogleSignIn()
@@ -872,9 +874,9 @@ fun VetroOnboardingFlow(
                                 containerColor = Color.White.copy(alpha = 0.16f),
                                 contentColor = Color.White,
                             ),
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
                         ) {
-                            Text("Skip for now", style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+                            Text("Skip for now", style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -887,6 +889,7 @@ fun VetroOnboardingFlow(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -922,8 +925,8 @@ fun DesktopSidebar(
     var sidebarCollapsed by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
     var dismissDropdown by remember { mutableStateOf(false) }
-    var showAppMenu by remember { mutableStateOf(false) }
-    var showProfileMenu by remember { mutableStateOf(false) }
+    val showAppMenu by controller.appMenuOpen.collectAsState()
+    val showProfileMenu by controller.profileMenuOpen.collectAsState()
     val searchFocusRequester = remember { FocusRequester() }
     val sidebarWidth by animateDpAsState(
         targetValue = if (sidebarCollapsed) 62.dp else 244.dp,
@@ -940,7 +943,7 @@ fun DesktopSidebar(
     }
 
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    val searchFill = glassContainerColor(if (dark) 0.44f else 0.58f)
+    val searchFill = glassContainerColor()
     val searchBorderColor = if (searchFocused) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
     } else {
@@ -956,7 +959,9 @@ fun DesktopSidebar(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .background(glassContainerColor(if (dark) 0.52f else 0.68f))
+                .desktopVetroGlass(
+                    tintColor = glassContainerColor(),
+                )
                 .background(
                     Brush.verticalGradient(
                         listOf(
@@ -1038,6 +1043,12 @@ fun DesktopSidebar(
                         contentDescription = "Playlists",
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.PLAYLISTS,
                     ) { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) }
+
+                    CollapsedSidebarIconBtn(
+                        icon = Icons.Rounded.WifiTethering,
+                        contentDescription = "Wi-Fi & Connect",
+                        selected = activeRoute == DesktopRoute.TRANSFER && !hasSubPage,
+                    ) { controller.navigate(DesktopRoute.TRANSFER) }
                 }
                 Box(
                     modifier = Modifier
@@ -1077,7 +1088,10 @@ fun DesktopSidebar(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                VetroDesktopLogoBadge(logo = logo, modifier = Modifier.size(24.dp), cornerRadius = 6.dp)
+                VetroWaveSymbolV(
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp),
+                )
                 Text(
                     text = "VetroWave",
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
@@ -1088,7 +1102,11 @@ fun DesktopSidebar(
                 )
                 Box {
                     IconButton(
-                        onClick = { showAppMenu = true },
+                        onClick = {
+                            val next = !showAppMenu
+                            controller.dismissChromeMenus()
+                            controller.appMenuOpen.value = next
+                        },
                         modifier = Modifier.size(28.dp),
                     ) {
                         Icon(
@@ -1097,160 +1115,6 @@ fun DesktopSidebar(
                             tint = if (showAppMenu) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
-                    }
-
-                    if (showAppMenu) {
-                        val appMenuPosition = remember {
-                            object : PopupPositionProvider {
-                                override fun calculatePosition(
-                                    anchorBounds: IntRect,
-                                    windowSize: IntSize,
-                                    layoutDirection: LayoutDirection,
-                                    popupContentSize: IntSize,
-                                ): IntOffset {
-                                    val x = (anchorBounds.left - 8).coerceIn(8, (windowSize.width - popupContentSize.width - 8).coerceAtLeast(8))
-                                    val y = (anchorBounds.bottom + 6).coerceIn(8, (windowSize.height - popupContentSize.height - 8).coerceAtLeast(8))
-                                    return IntOffset(x, y)
-                                }
-                            }
-                        }
-                        Popup(
-                            popupPositionProvider = appMenuPosition,
-                            onDismissRequest = { showAppMenu = false },
-                            properties = PopupProperties(focusable = true),
-                        ) {
-                            Surface(
-                                color = liquidPopupContainerColor(),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                shape = RoundedCornerShape(22.dp),
-                                shadowElevation = 22.dp,
-                                border = liquidPopupBorder(),
-                                modifier = Modifier.width(268.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(vertical = 6.dp),
-                                ) {
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.LibraryMusic,
-                                        label = "Library",
-                                        shortcut = "Ctrl+L",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.navigate(DesktopRoute.LIBRARY)
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.Shuffle,
-                                        label = if (shuffleOn) "True Shuffle: On" else "True Shuffle: Off",
-                                    ) {
-                                        controller.toggleShuffle()
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                        label = when (repeatMode) {
-                                            1 -> "Repeat: All"
-                                            2 -> "Repeat: One"
-                                            else -> "Repeat: Off"
-                                        },
-                                    ) {
-                                        controller.cycleRepeat()
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.AllInclusive,
-                                        label = if (autoplayOn) "Autoplay Radio: On" else "Autoplay Radio: Off",
-                                    ) {
-                                        controller.toggleAutoplay()
-                                    }
-                                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f), modifier = Modifier.padding(vertical = 4.dp))
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.GraphicEq,
-                                        label = "Crossfade & Audio Fade Mix",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.openSettingsCategory("PLAYBACK")
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.Equalizer,
-                                        label = "10-Band Equaliser",
-                                        shortcut = "Ctrl+Shift+E",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.openSettingsCategory("PLAYBACK")
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.VolumeUp,
-                                        label = "Audio Output Device",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.showOutputPicker.value = true
-                                    }
-                                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f), modifier = Modifier.padding(vertical = 4.dp))
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.PlayArrow,
-                                        label = "Go to Current Song",
-                                        shortcut = "Ctrl+G",
-                                    ) {
-                                        showAppMenu = false
-                                        if (controller.currentSong.value != null) controller.nowPlayingOpen.value = true
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.PictureInPictureAlt,
-                                        label = "Switch to Mini Player",
-                                        shortcut = "Ctrl+Shift+M",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.toggleMiniPlayer()
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.OpenInFull,
-                                        label = "Full-Screen Player",
-                                        shortcut = "Ctrl+Shift+F",
-                                    ) {
-                                        showAppMenu = false
-                                        onToggleFullscreenPlayer()
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.Lyrics,
-                                        label = "Lyrics Providers & Sync",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.openSettingsCategory("SOURCES")
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.Link,
-                                        label = "Import Playlist by Link",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.importPlaylistDialogOpen.value = true
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.Groups,
-                                        label = "Listen Together Party",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.openSettingsCategory("LISTEN_TOGETHER")
-                                    }
-                                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f), modifier = Modifier.padding(vertical = 4.dp))
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.Settings,
-                                        label = "Settings",
-                                        shortcut = "Ctrl+,",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.navigate(DesktopRoute.SETTINGS)
-                                    }
-                                    SidebarAppMenuItem(
-                                        icon = Icons.Rounded.OpenInNew,
-                                        label = "Updates & About",
-                                        shortcut = "F1",
-                                    ) {
-                                        showAppMenu = false
-                                        controller.openSettingsCategory("UPDATES")
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -1366,16 +1230,16 @@ fun DesktopSidebar(
                         onDismissRequest = { dismissDropdown = true },
                         properties = PopupProperties(focusable = false),
                     ) {
-                        Surface(
-                            color = liquidPopupContainerColor(),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            shape = RoundedCornerShape(22.dp),
-                            shadowElevation = 20.dp,
-                            border = liquidPopupBorder(),
-                            modifier = Modifier
-                                .width(276.dp)
-                                .heightIn(max = 420.dp),
-                        ) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                            Surface(
+                                color = liquidPopupContainerColor(),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                shape = RoundedCornerShape(22.dp),
+                                border = liquidPopupBorder(),
+                                modifier = Modifier
+                                    .width(276.dp)
+                                    .heightIn(max = 420.dp),
+                            ) {
                             Column(
                                 modifier = Modifier
                                     .verticalScroll(rememberScrollState())
@@ -1494,6 +1358,7 @@ fun DesktopSidebar(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -1523,6 +1388,12 @@ fun DesktopSidebar(
                     label = "Radio",
                     selected = activeRoute == DesktopRoute.RADIO && !hasSubPage,
                 ) { controller.navigate(DesktopRoute.RADIO) }
+
+                SidebarNavItem(
+                    icon = Icons.Rounded.WifiTethering,
+                    label = "Wi-Fi & Connect",
+                    selected = activeRoute == DesktopRoute.TRANSFER && !hasSubPage,
+                ) { controller.navigate(DesktopRoute.TRANSFER) }
 
                 Spacer(Modifier.height(10.dp))
 
@@ -1620,8 +1491,6 @@ fun DesktopSidebar(
                 }
             }
 
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.06f else 0.07f))
-
             // Bottom pinned: Username / Switch Account Popup (Settings gear sits at top-right of this popup)
             Column(
                 modifier = Modifier
@@ -1652,7 +1521,9 @@ fun DesktopSidebar(
                                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
                                 )
                                 .clickable(interactionSource = accountInteraction, indication = null) {
-                                    showProfileMenu = !showProfileMenu
+                                    val next = !showProfileMenu
+                                    controller.dismissChromeMenus()
+                                    controller.profileMenuOpen.value = next
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1679,7 +1550,9 @@ fun DesktopSidebar(
                             .clip(RoundedCornerShape(9.dp))
                             .background(if (accountHovered || showProfileMenu) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
                             .clickable(interactionSource = accountInteraction, indication = null) {
-                                showProfileMenu = !showProfileMenu
+                                val next = !showProfileMenu
+                                controller.dismissChromeMenus()
+                                controller.profileMenuOpen.value = next
                             }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1721,190 +1594,6 @@ fun DesktopSidebar(
                         )
                     }
                     }
-
-                    if (showProfileMenu) {
-                        val profilePos = remember {
-                            object : PopupPositionProvider {
-                                override fun calculatePosition(
-                                    anchorBounds: IntRect,
-                                    windowSize: IntSize,
-                                    layoutDirection: LayoutDirection,
-                                    popupContentSize: IntSize,
-                                ): IntOffset {
-                                    val x = anchorBounds.left.coerceIn(8, (windowSize.width - popupContentSize.width - 8).coerceAtLeast(8))
-                                    val y = (anchorBounds.top - popupContentSize.height - 8).coerceIn(8, (windowSize.height - popupContentSize.height - 8).coerceAtLeast(8))
-                                    return IntOffset(x, y)
-                                }
-                            }
-                        }
-                        Popup(
-                            popupPositionProvider = profilePos,
-                            onDismissRequest = { showProfileMenu = false },
-                            properties = PopupProperties(focusable = true),
-                        ) {
-                            Surface(
-                                color = liquidPopupContainerColor(),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                shape = RoundedCornerShape(22.dp),
-                                shadowElevation = 24.dp,
-                                border = liquidPopupBorder(),
-                                modifier = Modifier.width(268.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Box(modifier = Modifier.fillMaxWidth()) {
-                                        IconButton(
-                                            onClick = {
-                                                showProfileMenu = false
-                                                controller.navigate(DesktopRoute.SETTINGS)
-                                            },
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .size(30.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.Settings,
-                                                contentDescription = "Settings",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(19.dp),
-                                            )
-                                        }
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(56.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            val avatarUrl = account?.thumbnailUrl
-                                            if (signedIn && !avatarUrl.isNullOrBlank()) {
-                                                AsyncImage(
-                                                    model = avatarUrl.artworkAt(160),
-                                                    contentDescription = displayLabel,
-                                                    contentScale = ContentScale.Crop,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = initials,
-                                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            text = displayLabel,
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (signedIn && !account?.email.isNullOrBlank()) {
-                                            Text(
-                                                text = account!!.email,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    }
-
-                                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f))
-
-                                    if (signedIn) {
-                                        Text(
-                                            text = "Switch account",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        val effectiveChannels = if (channels.isNotEmpty()) {
-                                            channels
-                                        } else {
-                                            listOf(
-                                                com.music.bitchord.data.model.AccountChannel(
-                                                    name = account?.name ?: displayLabel,
-                                                    subtitle = account?.email.orEmpty(),
-                                                    thumbnailUrl = account?.thumbnailUrl,
-                                                    pageId = null,
-                                                    dataSyncId = null,
-                                                    activeOnWeb = true,
-                                                ),
-                                            )
-                                        }
-                                        effectiveChannels.forEach { ch ->
-                                            val key = "${ch.pageId}|${ch.dataSyncId}"
-                                            val isCurr = activeChannelSel == key || (activeChannelSel == null && ch.activeOnWeb)
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .clickable {
-                                                        controller.switchAccountChannel(ch)
-                                                        showProfileMenu = false
-                                                    }
-                                                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(30.dp)
-                                                        .clip(CircleShape)
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    if (!ch.thumbnailUrl.isNullOrBlank()) {
-                                                        AsyncImage(
-                                                            model = ch.thumbnailUrl.artworkAt(100),
-                                                            contentDescription = ch.name,
-                                                            contentScale = ContentScale.Crop,
-                                                            modifier = Modifier.fillMaxSize(),
-                                                        )
-                                                    } else {
-                                                        Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                    }
-                                                }
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(ch.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    if (ch.subtitle.isNotBlank()) {
-                                                        Text(ch.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    }
-                                                }
-                                                if (isCurr) {
-                                                    Icon(Icons.Rounded.Check, contentDescription = "Active", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                                                }
-                                            }
-                                        }
-
-                                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f))
-
-                                        SidebarProfileActionRow(Icons.Rounded.Add, "Add account") {
-                                            showProfileMenu = false
-                                            controller.signInDialogOpen.value = true
-                                        }
-                                        SidebarProfileActionRow(Icons.Rounded.Close, "Sign out") {
-                                            showProfileMenu = false
-                                            controller.signOut()
-                                        }
-                                    } else {
-                                        SidebarProfileActionRow(Icons.Rounded.Login, "Sign in with Google") {
-                                            showProfileMenu = false
-                                            controller.signInDialogOpen.value = true
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -1916,6 +1605,308 @@ fun DesktopSidebar(
                 .fillMaxHeight()
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.14f else 0.12f)),
         )
+    }
+}
+
+@Composable
+fun DesktopAppMenuCard(
+    controller: DesktopAppController,
+    onToggleFullscreenPlayer: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shuffleOn by controller.shuffleEnabled.collectAsState()
+    val repeatMode by controller.repeatMode.collectAsState()
+    val autoplayOn by controller.autoplayEnabled.collectAsState()
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier
+            .width(268.dp)
+            .shadow(22.dp, shape, clip = false)
+            .desktopVetroGlass(
+                shape = shape,
+                tintColor = inWindowPopupGlassTint(),
+                border = liquidPopupBorder(),
+                blurRadius = 34.dp,
+            ),
+    ) {
+        Surface(
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = shape,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 6.dp),
+            ) {
+                SidebarAppMenuItem(icon = Icons.Rounded.LibraryMusic, label = "Library", shortcut = "Ctrl+L") {
+                    onDismiss()
+                    controller.navigate(DesktopRoute.LIBRARY)
+                }
+                SidebarAppMenuItem(
+                    icon = Icons.Rounded.Shuffle,
+                    label = if (shuffleOn) "True Shuffle: On" else "True Shuffle: Off",
+                ) { controller.toggleShuffle() }
+                SidebarAppMenuItem(
+                    icon = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    label = when (repeatMode) {
+                        1 -> "Repeat: All"
+                        2 -> "Repeat: One"
+                        else -> "Repeat: Off"
+                    },
+                ) { controller.cycleRepeat() }
+                SidebarAppMenuItem(
+                    icon = Icons.Rounded.AllInclusive,
+                    label = if (autoplayOn) "Autoplay Radio: On" else "Autoplay Radio: Off",
+                ) { controller.toggleAutoplay() }
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 4.dp))
+                SidebarAppMenuItem(icon = Icons.Rounded.GraphicEq, label = "Crossfade & Audio Fade Mix") {
+                    onDismiss()
+                    controller.openSettingsCategory("PLAYBACK")
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.Equalizer, label = "10-Band Equaliser", shortcut = "Ctrl+Shift+E") {
+                    onDismiss()
+                    controller.openSettingsCategory("PLAYBACK")
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.VolumeUp, label = "Audio Output Device") {
+                    onDismiss()
+                    controller.showOutputPicker.value = true
+                }
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 4.dp))
+                SidebarAppMenuItem(icon = Icons.Rounded.PlayArrow, label = "Go to Current Song", shortcut = "Ctrl+G") {
+                    onDismiss()
+                    if (controller.currentSong.value != null) controller.nowPlayingOpen.value = true
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.PictureInPictureAlt, label = "Switch to Mini Player", shortcut = "Ctrl+Shift+M") {
+                    onDismiss()
+                    controller.toggleMiniPlayer()
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.OpenInFull, label = "Full-Screen Player", shortcut = "Ctrl+Shift+F") {
+                    onDismiss()
+                    onToggleFullscreenPlayer()
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.Lyrics, label = "Lyrics Providers & Sync") {
+                    onDismiss()
+                    controller.openSettingsCategory("SOURCES")
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.Link, label = "Import Playlist by Link") {
+                    onDismiss()
+                    controller.importPlaylistDialogOpen.value = true
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.Groups, label = "Listen Together Party") {
+                    onDismiss()
+                    controller.openSettingsCategory("LISTEN_TOGETHER")
+                }
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 4.dp))
+                SidebarAppMenuItem(icon = Icons.Rounded.Settings, label = "Settings", shortcut = "Ctrl+,") {
+                    onDismiss()
+                    controller.navigate(DesktopRoute.SETTINGS)
+                }
+                SidebarAppMenuItem(icon = Icons.Rounded.OpenInNew, label = "Updates & About", shortcut = "F1") {
+                    onDismiss()
+                    controller.openSettingsCategory("UPDATES")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DesktopProfileMenuCard(
+    controller: DesktopAppController,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val account by controller.account.collectAsState()
+    val signedIn by controller.signedIn.collectAsState()
+    val channels by controller.accountChannels.collectAsState()
+    val activeChannelSel by controller.activeChannelSelection.collectAsState()
+    val userName by DesktopSettings.userName.collectAsState()
+    val accountName = userName.ifBlank { account?.name.orEmpty() }.ifBlank { null }
+    val displayLabel = if (signedIn) {
+        account?.name?.ifBlank { accountName.orEmpty() } ?: accountName?.ifBlank { "Signed In" } ?: "Signed In"
+    } else {
+        accountName?.ifBlank { "Sign In" } ?: "Sign In"
+    }
+    val initials = displayLabel.split(" ")
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .take(2)
+        .joinToString("")
+        .ifBlank { "V" }
+
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier
+            .width(268.dp)
+            .shadow(24.dp, shape, clip = false)
+            .desktopVetroGlass(
+                shape = shape,
+                tintColor = inWindowPopupGlassTint(),
+                border = liquidPopupBorder(),
+                blurRadius = 34.dp,
+            ),
+    ) {
+        Surface(
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = shape,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    IconButton(
+                        onClick = {
+                            onDismiss()
+                            controller.navigate(DesktopRoute.SETTINGS)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(30.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val avatarUrl = account?.thumbnailUrl
+                            if (signedIn && !avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = avatarUrl.artworkAt(160),
+                                    contentDescription = displayLabel,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Text(
+                                    text = initials,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        Text(
+                            text = displayLabel,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (signedIn && !account?.email.isNullOrBlank()) {
+                            Text(
+                                text = account!!.email,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                if (signedIn) {
+                    Text(
+                        text = "Switch account",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val effectiveChannels = if (channels.isNotEmpty()) {
+                        channels
+                    } else {
+                        listOf(
+                            com.music.bitchord.data.model.AccountChannel(
+                                name = account?.name ?: displayLabel,
+                                subtitle = account?.email.orEmpty(),
+                                thumbnailUrl = account?.thumbnailUrl,
+                                pageId = null,
+                                dataSyncId = null,
+                                activeOnWeb = true,
+                            ),
+                        )
+                    }
+                    effectiveChannels.forEach { ch ->
+                        val key = "${ch.pageId}|${ch.dataSyncId}"
+                        val isCurr = activeChannelSel == key || (activeChannelSel == null && ch.activeOnWeb)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    controller.switchAccountChannel(ch)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (!ch.thumbnailUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = ch.thumbnailUrl.artworkAt(100),
+                                        contentDescription = ch.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(ch.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (ch.subtitle.isNotBlank()) {
+                                    Text(ch.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (isCurr) {
+                                Icon(Icons.Rounded.Check, contentDescription = "Active", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                    SidebarProfileActionRow(Icons.Rounded.Add, "Add account") {
+                        onDismiss()
+                        controller.signInDialogOpen.value = true
+                    }
+                    SidebarProfileActionRow(Icons.Rounded.Close, "Sign out") {
+                        onDismiss()
+                        controller.signOut()
+                    }
+                } else {
+                    SidebarProfileActionRow(Icons.Rounded.Login, "Sign in with Google") {
+                        onDismiss()
+                        controller.signInDialogOpen.value = true
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2136,7 +2127,7 @@ private fun SidebarNavItem(
         color = bg,
         contentColor = fg,
         shape = RoundedCornerShape(9.dp),
-        border = if (selected) glassSpecularBorder() else null,
+        border = null,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
@@ -2171,10 +2162,11 @@ fun DesktopHomeHeader(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val cleanUser = userName?.trim().orEmpty()
+    val darkBanner = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 28.dp, end = 28.dp, top = 18.dp, bottom = 8.dp),
+            .padding(start = 28.dp, end = 28.dp, top = 26.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
@@ -2188,30 +2180,14 @@ fun DesktopHomeHeader(
                     style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = greetingPeriod,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (cleanUser.isNotBlank()) {
-                        Text(
-                            text = "·",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        )
-                        Text(
-                            text = cleanUser,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                val greetingLine = if (cleanUser.isNotBlank()) "$greetingPeriod, $cleanUser" else greetingPeriod
+                Text(
+                    text = greetingLine,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (trailing != null) {
                 trailing()
@@ -2219,11 +2195,17 @@ fun DesktopHomeHeader(
         }
 
         if (!signedIn && !bannerDismissed) {
-            Surface(
-                color = glassContainerColor(0.55f),
-                shape = RoundedCornerShape(14.dp),
-                border = glassSpecularBorder(),
-                modifier = Modifier.fillMaxWidth(),
+            val bannerShape = RoundedCornerShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(bannerShape)
+                    .desktopVetroGlass(
+                        shape = bannerShape,
+                        tintColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkBanner) 0.08f else 0.055f),
+                        border = BorderStroke(0.65.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkBanner) 0.11f else 0.08f)),
+                        blurRadius = 24.dp,
+                    ),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -2390,7 +2372,7 @@ fun DesktopDetailView(
                                     DetailCirclePillButton(AppleShareIcon, "Copy Artist Link", true) { copyShareLink() }
                                     page.subscription?.let { sub ->
                                         DetailCirclePillButton(
-                                            icon = if (sub.subscribed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                            icon = if (sub.subscribed) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                             contentDescription = if (sub.subscribed) "Subscribed" else "Subscribe",
                                             dark = true,
                                             accentTint = if (sub.subscribed) MaterialTheme.colorScheme.primary else null,
@@ -2451,7 +2433,7 @@ fun DesktopDetailView(
                                     }
                                     val subscribed = page.subscription?.subscribed == true
                                     DetailCirclePillButton(
-                                        icon = if (subscribed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                        icon = if (subscribed) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                         contentDescription = if (subscribed) "Subscribed" else "Subscribe",
                                         dark = dark,
                                         accentTint = if (subscribed) MaterialTheme.colorScheme.primary else null,
@@ -2911,7 +2893,7 @@ fun DesktopDetailView(
                                 }
                                 HorizontalDivider(
                                     thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkAlbum) 0.048f else 0.06f),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkAlbum) 0.10f else 0.12f),
                                     modifier = Modifier.padding(start = 52.dp, end = 12.dp),
                                 )
                             }
@@ -3009,7 +2991,7 @@ private fun PlaylistTableHeaderRow() {
         }
         HorizontalDivider(
             thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.048f else 0.06f),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.12f),
             modifier = Modifier.padding(horizontal = 12.dp),
         )
     }
@@ -3131,7 +3113,7 @@ private fun AppleSongTableRow(
         if (showDivider) {
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.048f else 0.06f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.12f),
                 modifier = Modifier.padding(start = 60.dp, end = 12.dp),
             )
         }
@@ -3214,7 +3196,7 @@ private fun ArtistTopSongCompactCell(
         }
         HorizontalDivider(
             thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.048f else 0.06f),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.12f),
             modifier = Modifier.padding(start = 60.dp, end = 6.dp),
         )
     }
@@ -3227,6 +3209,433 @@ fun DesktopTopPlayerBar(
     overlayCovering: Boolean = false,
     onOpenBasicWindowedPreview: () -> Unit = { controller.openBasicPreviewDirect() },
     onOpenFullScreenPlayer: () -> Unit = { controller.openBasicPreviewDirect() },
+) {
+    DesktopPlayerControllerBar(
+        controller = controller,
+        overlayCovering = overlayCovering,
+        floatingPill = false,
+        onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
+        onOpenFullScreenPlayer = onOpenFullScreenPlayer,
+    )
+}
+
+@Composable
+fun DesktopFloatingBottomPill(
+    controller: DesktopAppController,
+    overlayCovering: Boolean = false,
+    onOpenBasicWindowedPreview: () -> Unit = { controller.openBasicPreviewDirect() },
+    onOpenFullScreenPlayer: () -> Unit = { controller.openBasicPreviewDirect() },
+    modifier: Modifier = Modifier,
+) {
+    DesktopPlayerControllerBar(
+        controller = controller,
+        overlayCovering = overlayCovering,
+        floatingPill = true,
+        onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
+        onOpenFullScreenPlayer = onOpenFullScreenPlayer,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Third music controller bar option: full-width bottom docked bar featuring left cover + title/artists,
+ * center Shuffle/Prev/Solid Circle Play-Pause/Next/Repeat + scrubber with timestamps, and right Lyrics/Queue/Volume/Fullscreen/Devices.
+ */
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@Composable
+fun DesktopBottomDockedBar(
+    controller: DesktopAppController,
+    overlayCovering: Boolean = false,
+    onOpenBasicWindowedPreview: () -> Unit = { controller.openBasicPreviewDirect() },
+    onOpenFullScreenPlayer: () -> Unit = { controller.openBasicPreviewDirect() },
+    modifier: Modifier = Modifier,
+) {
+    val activeSong by controller.currentSong.collectAsState()
+    val isPlaying by controller.audioEngine.isPlaying.collectAsState()
+    val isLoading by controller.audioEngine.isLoading.collectAsState()
+    val durationMs by controller.audioEngine.durationMs.collectAsState()
+    val shuffle by controller.shuffleEnabled.collectAsState()
+    val repeat by controller.repeatMode.collectAsState()
+    val volume by controller.playerHost.volume.level.collectAsState()
+    val rightDrawer by controller.mainRightDrawer.collectAsState()
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val posState = controller.audioEngine.playbackPosition
+
+    var posMs by remember(activeSong?.videoId) { mutableLongStateOf(posState.positionMs) }
+    var scrubbingFraction by remember(activeSong?.videoId) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(activeSong?.videoId, isPlaying, overlayCovering) {
+        if (overlayCovering) return@LaunchedEffect
+        while (true) {
+            if (scrubbingFraction == null) posMs = posState.positionMs
+            delay(250L)
+        }
+    }
+
+    val displayedPosMs = scrubbingFraction?.let { (it * durationMs).toLong() } ?: posMs
+    val currentFraction = scrubbingFraction
+        ?: if (durationMs > 0L) (posMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .desktopVetroGlass(tintColor = glassContainerColor()),
+    ) {
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.12f),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(74.dp)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val song = activeSong
+                if (song == null) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        VetroWaveSymbolV(
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = "VetroWave",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    AsyncImage(
+                        model = song.thumbnailUrl.artworkAt(160),
+                        contentDescription = song.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .combinedClickable(
+                                onClick = { controller.toggleMiniPlayer() },
+                                onDoubleClick = onOpenFullScreenPlayer,
+                            ),
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onOpenBasicWindowedPreview,
+                                onDoubleClick = onOpenFullScreenPlayer,
+                            ),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = song.title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (song.artist.isNotBlank()) {
+                            Text(
+                                text = song.artist,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 14.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            val controlsAlpha = if (activeSong != null) 1f else 0.45f
+            val fgMuted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+            Column(
+                modifier = Modifier
+                    .weight(1.35f)
+                    .widthIn(min = 320.dp, max = 560.dp)
+                    .alpha(controlsAlpha),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    IconButton(onClick = { controller.toggleShuffle() }, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            Icons.Rounded.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = if (shuffle) MaterialTheme.colorScheme.primary else fgMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    IconButton(onClick = { controller.previousTrack() }, enabled = activeSong != null, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            painter = sharedPlayerPreviousPainter(),
+                            contentDescription = "Previous",
+                            tint = fgMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface)
+                            .clickable(enabled = activeSong != null) { controller.togglePlayPause() },
+                    ) {
+                        if (isLoading && activeSong != null) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                painter = if (isPlaying) sharedPlayerPausePainter() else sharedPlayerPlayPainter(),
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    IconButton(onClick = { controller.nextTrack() }, enabled = activeSong != null, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            painter = sharedPlayerNextPainter(),
+                            contentDescription = "Next",
+                            tint = fgMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    IconButton(onClick = { controller.cycleRepeat() }, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            contentDescription = "Repeat",
+                            tint = if (repeat > 0) MaterialTheme.colorScheme.primary else fgMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = formatTimeMs(displayedPosMs),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    var seekWidthPx by remember { mutableIntStateOf(1) }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(14.dp)
+                            .onSizeChanged { seekWidthPx = it.width.coerceAtLeast(1) }
+                            .onPointerEvent(PointerEventType.Press) { event ->
+                                val x = event.changes.firstOrNull()?.position?.x ?: return@onPointerEvent
+                                scrubbingFraction = (x / seekWidthPx.toFloat()).coerceIn(0f, 1f)
+                            }
+                            .onPointerEvent(PointerEventType.Move) { event ->
+                                if (scrubbingFraction != null) {
+                                    val x = event.changes.firstOrNull()?.position?.x ?: return@onPointerEvent
+                                    scrubbingFraction = (x / seekWidthPx.toFloat()).coerceIn(0f, 1f)
+                                }
+                            }
+                            .onPointerEvent(PointerEventType.Release) {
+                                val target = scrubbingFraction
+                                scrubbingFraction = null
+                                if (target != null && durationMs > 0L) controller.seekTo((target * durationMs).toLong())
+                            },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.5.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.22f else 0.16f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(currentFraction)
+                                .height(3.5.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.90f else 0.85f)),
+                        )
+                    }
+                    Text(
+                        text = formatTimeMs(durationMs),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+            ) {
+                val lyricsActive = rightDrawer == MainRightDrawer.LYRICS && activeSong != null
+                IconButton(
+                    onClick = { if (activeSong != null) controller.toggleMainRightDrawer(MainRightDrawer.LYRICS) },
+                    enabled = activeSong != null,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        AppleLyricsQuoteIcon,
+                        contentDescription = "Lyrics",
+                        tint = if (lyricsActive) MaterialTheme.colorScheme.primary else fgMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                val queueActive = rightDrawer == MainRightDrawer.QUEUE && activeSong != null
+                IconButton(
+                    onClick = {
+                        if (activeSong != null) controller.toggleMainRightDrawer(MainRightDrawer.QUEUE)
+                        else controller.toggleAutoplay()
+                    },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.QueueMusic,
+                        contentDescription = "Queue",
+                        tint = if (queueActive) MaterialTheme.colorScheme.primary else fgMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                var mutedSaved by remember { mutableStateOf(0.5f) }
+                IconButton(
+                    onClick = {
+                        if (volume > 0.01f) {
+                            mutedSaved = volume
+                            controller.playerHost.volume.set(0f)
+                        } else {
+                            controller.playerHost.volume.set(mutedSaved.coerceAtLeast(0.4f))
+                        }
+                    },
+                    modifier = Modifier.size(30.dp),
+                ) {
+                    Icon(
+                        when {
+                            volume <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
+                            volume < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
+                            else -> Icons.AutoMirrored.Rounded.VolumeUp
+                        },
+                        contentDescription = "Volume",
+                        tint = fgMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                var volBarWidthPx by remember { mutableIntStateOf(1) }
+                var volDrag by remember { mutableStateOf(false) }
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .width(76.dp)
+                        .height(22.dp)
+                        .padding(end = 6.dp)
+                        .onSizeChanged { volBarWidthPx = it.width.coerceAtLeast(1) }
+                        .onPointerEvent(PointerEventType.Press) { event ->
+                            volDrag = true
+                            val x = event.changes.firstOrNull()?.position?.x ?: return@onPointerEvent
+                            controller.playerHost.volume.set((x / volBarWidthPx.toFloat()).coerceIn(0f, 1f))
+                        }
+                        .onPointerEvent(PointerEventType.Move) { event ->
+                            if (volDrag) {
+                                val x = event.changes.firstOrNull()?.position?.x ?: return@onPointerEvent
+                                controller.playerHost.volume.set((x / volBarWidthPx.toFloat()).coerceIn(0f, 1f))
+                            }
+                        }
+                        .onPointerEvent(PointerEventType.Release) { volDrag = false }
+                        .onPointerEvent(PointerEventType.Exit) { volDrag = false },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.22f else 0.16f)),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(volume.coerceIn(0f, 1f))
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.88f else 0.82f)),
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenFullScreenPlayer,
+                    enabled = activeSong != null,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.OpenInFull,
+                        contentDescription = "Full-Screen Player",
+                        tint = fgMuted,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+
+                val connectPhones by DesktopLanConnect.phones.collectAsState()
+                val playingOnPhoneId by DesktopLanConnect.playingOnPhoneId.collectAsState()
+                val showDevicesPopover by controller.devicesMenuOpen.collectAsState()
+                val phoneConnectedAny = connectPhones.any { it.connected } || playingOnPhoneId != null
+                IconButton(
+                    onClick = {
+                        val next = !showDevicesPopover
+                        controller.dismissChromeMenus()
+                        controller.devicesMenuOpen.value = next
+                    },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Smartphone,
+                        contentDescription = "Phone & PC Connect",
+                        tint = if (showDevicesPopover || playingOnPhoneId != null || phoneConnectedAny) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            fgMuted
+                        },
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun DesktopPlayerControllerBar(
+    controller: DesktopAppController,
+    overlayCovering: Boolean = false,
+    floatingPill: Boolean = false,
+    onOpenBasicWindowedPreview: () -> Unit = { controller.openBasicPreviewDirect() },
+    onOpenFullScreenPlayer: () -> Unit = { controller.openBasicPreviewDirect() },
+    modifier: Modifier = Modifier,
 ) {
     val activeSong by controller.currentSong.collectAsState()
     val logo by DesktopSettings.desktopLogo.collectAsState()
@@ -3260,21 +3669,37 @@ fun DesktopTopPlayerBar(
     val currentFraction = scrubbingFraction
         ?: if (durationMs > 0L) (posMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 
-    Column(
-        modifier = Modifier
+    val containerModifier = if (floatingPill) {
+        val pillShape = RoundedCornerShape(32.dp)
+        modifier
+            .widthIn(min = 600.dp, max = 880.dp)
+            .fillMaxWidth(0.92f)
+            .shadow(16.dp, pillShape, clip = false)
+            .desktopVetroGlass(
+                shape = pillShape,
+                tintColor = glassContainerColor(),
+                border = desktopGlassPanelRim(),
+            )
+    } else {
+        modifier
             .fillMaxWidth()
-            .background(glassContainerColor(0.46f)),
-    ) {
+            .desktopVetroGlass(
+                tintColor = glassContainerColor(),
+            )
+    }
+
+    Column(modifier = containerModifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
-                .padding(horizontal = 16.dp),
+                .height(if (floatingPill) 60.dp else 54.dp)
+                .padding(horizontal = if (floatingPill) 16.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Left: Transport controls sticking cleanly near left edge (Shuffle, Prev, Play/Pause, Next, Repeat)
+            // Left: Transport controls (Shuffle, Prev, Play/Pause, Next, Repeat)
             val controlsAlpha = if (activeSong != null) 1f else 0.45f
+            val fgMuted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
             Row(
                 modifier = Modifier.alpha(controlsAlpha),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3282,31 +3707,31 @@ fun DesktopTopPlayerBar(
             ) {
                 IconButton(
                     onClick = { controller.toggleShuffle() },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 ) {
                     Icon(
                         Icons.Rounded.Shuffle,
                         contentDescription = "Shuffle",
-                        tint = if (shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (shuffle) MaterialTheme.colorScheme.primary else fgMuted,
                         modifier = Modifier.size(17.dp),
                     )
                 }
                 IconButton(
                     onClick = { controller.previousTrack() },
                     enabled = activeSong != null,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
                         painter = sharedPlayerPreviousPainter(),
                         contentDescription = "Previous",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = fgMuted,
                         modifier = Modifier.size(19.dp),
                     )
                 }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .clickable(enabled = activeSong != null) { controller.togglePlayPause() },
                 ) {
@@ -3328,83 +3753,58 @@ fun DesktopTopPlayerBar(
                 IconButton(
                     onClick = { controller.nextTrack() },
                     enabled = activeSong != null,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
                         painter = sharedPlayerNextPainter(),
                         contentDescription = "Next",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = fgMuted,
                         modifier = Modifier.size(19.dp),
                     )
                 }
                 IconButton(
                     onClick = { controller.cycleRepeat() },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 ) {
                     Icon(
                         if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                         contentDescription = "Repeat",
-                        tint = if (repeat > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (repeat > 0) MaterialTheme.colorScheme.primary else fgMuted,
                         modifier = Modifier.size(17.dp),
                     )
                 }
             }
 
-            val leftDoubleClickInteraction = remember { MutableInteractionSource() }
-            Spacer(
-                Modifier
-                    .weight(0.25f)
-                    .fillMaxHeight()
-                    .combinedClickable(
-                        interactionSource = leftDoubleClickInteraction,
-                        indication = null,
-                        onClick = {},
-                        onDoubleClick = onOpenFullScreenPlayer,
-                    ),
-            )
-
-            // Center: Seamlessly blended glass LCD song preview capsule (art click -> Mini Player; double-click -> Full-Screen Lyrics)
+            // Center: Full-width seamless track strip extending to use all available pill/bar width
             var lcdWidthPx by remember { mutableIntStateOf(1) }
-            val capsuleFill = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.068f else 0.055f)
-            val capsuleBorder = BorderStroke(
-                0.5.dp,
-                MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.11f else 0.09f),
-            )
-            Surface(
-                color = capsuleFill,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(8.dp),
-                border = capsuleBorder,
+            Box(
                 modifier = Modifier
-                    .weight(1.8f)
-                    .widthIn(min = 320.dp, max = 560.dp)
-                    .height(42.dp),
+                    .weight(1f)
+                    .widthIn(min = 240.dp)
+                    .height(if (floatingPill) 44.dp else 42.dp)
+                    .clip(RoundedCornerShape(10.dp)),
             ) {
                 val song = activeSong
                 if (song == null) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            VetroDesktopLogoBadge(
-                                logo = logo,
-                                modifier = Modifier.size(22.dp).alpha(0.82f),
-                                cornerRadius = 6.dp,
-                            )
-                            Text(
-                                text = "VetroWave",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        VetroWaveSymbolV(
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 } else {
-                    Row(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         // Single-tap artwork toggles Floating Mini Player; double-tap opens Basic Full-Screen Preview
                         AsyncImage(
                             model = song.thumbnailUrl.artworkAt(160),
                             contentDescription = "Mini Player (tap) / Full-Screen Preview (double-tap)",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .combinedClickable(
                                     onClick = { controller.toggleMiniPlayer() },
@@ -3420,14 +3820,14 @@ fun DesktopTopPlayerBar(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(start = 10.dp, end = 6.dp, bottom = 2.dp),
+                                    .padding(start = 10.dp, end = 4.dp, bottom = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 // Clicking track info opens Basic Now Playing Preview; double-clicking opens Basic Full-Screen Preview
                                 val infoInteraction = remember { MutableInteractionSource() }
                                 Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    horizontalAlignment = Alignment.Start,
                                     verticalArrangement = Arrangement.Center,
                                     modifier = Modifier
                                         .weight(1f)
@@ -3441,18 +3841,18 @@ fun DesktopTopPlayerBar(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
+                                        horizontalArrangement = Arrangement.Start,
                                     ) {
                                         Text(
                                             text = song.title,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
-                                        Spacer(Modifier.width(4.dp))
+                                        Spacer(Modifier.width(5.dp))
                                         Icon(
                                             Icons.Rounded.MoreHoriz,
                                             contentDescription = "Track options",
@@ -3506,6 +3906,7 @@ fun DesktopTopPlayerBar(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
+                                    .padding(start = 10.dp)
                                     .height(6.dp)
                                     .onSizeChanged { lcdWidthPx = it.width.coerceAtLeast(1) }
                                     .onPointerEvent(PointerEventType.Press) { event ->
@@ -3531,13 +3932,15 @@ fun DesktopTopPlayerBar(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(2.dp)
-                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
                                 )
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(currentFraction)
                                         .height(2.dp)
-                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)),
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f)),
                                 )
                             }
                         }
@@ -3545,134 +3948,40 @@ fun DesktopTopPlayerBar(
                 }
             }
 
-            val rightDoubleClickInteraction = remember { MutableInteractionSource() }
-            Spacer(
-                Modifier
-                    .weight(0.25f)
-                    .fillMaxHeight()
-                    .combinedClickable(
-                        interactionSource = rightDoubleClickInteraction,
-                        indication = null,
-                        onClick = {},
-                        onDoubleClick = onOpenFullScreenPlayer,
-                    ),
-            )
-
-            // Right: Equal-sized controls sticking cleanly near right edge; inactive = onSurfaceVariant, active = chosen accent primary
+            // Right: Equal-sized controls sticking cleanly near right edge; high-contrast optical icons
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                val fgMutedRight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
                 val videoActive = !preferMusicOnly && activeSong != null
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(32.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (videoActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
                         .clickable(enabled = activeSong != null) { controller.togglePreferAudioVideo() },
                 ) {
                     Icon(
                         if (preferMusicOnly) Icons.Rounded.MusicNote else Icons.Rounded.Videocam,
                         contentDescription = if (preferMusicOnly) "Audio Mode" else "Video Mode",
-                        tint = if (videoActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (videoActive) MaterialTheme.colorScheme.primary else fgMutedRight,
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                var showVolumePopup by remember { mutableStateOf(false) }
-                Box {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (showVolumePopup) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
-                            .clickable { showVolumePopup = !showVolumePopup },
-                    ) {
-                        Icon(
-                            when {
-                                volume <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
-                                volume < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
-                                else -> Icons.AutoMirrored.Rounded.VolumeUp
-                            },
-                            contentDescription = "Volume",
-                            tint = if (showVolumePopup) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                // ---- Right-side utility buttons: Video/Audio, Volume (inline slide open/close), Lyrics, Queue, Mini Player, Phone Connect ----
+                var volumeExpanded by remember { mutableStateOf(false) }
+                var volumeDragging by remember { mutableStateOf(false) }
+                val volumeInteraction = remember { MutableInteractionSource() }
+                val volumeHovered by volumeInteraction.collectIsHoveredAsState()
 
-                    if (showVolumePopup) {
-                        val volPositioner = remember {
-                            object : PopupPositionProvider {
-                                override fun calculatePosition(
-                                    anchorBounds: IntRect,
-                                    windowSize: IntSize,
-                                    layoutDirection: LayoutDirection,
-                                    popupContentSize: IntSize,
-                                ): IntOffset {
-                                    val x = (anchorBounds.right - popupContentSize.width).coerceIn(
-                                        8,
-                                        (windowSize.width - popupContentSize.width - 8).coerceAtLeast(8),
-                                    )
-                                    val y = (anchorBounds.bottom + 8).coerceIn(
-                                        8,
-                                        (windowSize.height - popupContentSize.height - 8).coerceAtLeast(8),
-                                    )
-                                    return IntOffset(x, y)
-                                }
-                            }
-                        }
-                        Popup(
-                            popupPositionProvider = volPositioner,
-                            onDismissRequest = { showVolumePopup = false },
-                            properties = PopupProperties(focusable = true),
-                        ) {
-                            Surface(
-                                color = liquidPopupContainerColor(),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                shape = RoundedCornerShape(22.dp),
-                                shadowElevation = 18.dp,
-                                border = liquidPopupBorder(),
-                                modifier = Modifier.width(248.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.VolumeDown,
-                                        contentDescription = "Mute",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .clickable { controller.playerHost.volume.set(0f) },
-                                    )
-                                    Slider(
-                                        value = volume,
-                                        onValueChange = { controller.playerHost.volume.set(it) },
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = MaterialTheme.colorScheme.primary,
-                                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-                                        ),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = "Max volume",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .clickable { controller.playerHost.volume.set(1f) },
-                                    )
-                                }
-                            }
-                        }
+                LaunchedEffect(volumeExpanded, volumeHovered, volumeDragging, volume) {
+                    if (volumeExpanded && !volumeHovered && !volumeDragging) {
+                        delay(2000L)
+                        volumeExpanded = false
                     }
                 }
+
                 val lyricsDrawerActive = rightDrawer == MainRightDrawer.LYRICS && activeSong != null
                 Box(
                     contentAlignment = Alignment.Center,
@@ -3690,7 +3999,7 @@ fun DesktopTopPlayerBar(
                     Icon(
                         AppleLyricsQuoteIcon,
                         contentDescription = "Side Lyrics",
-                        tint = if (lyricsDrawerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (lyricsDrawerActive) MaterialTheme.colorScheme.primary else fgMutedRight,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -3715,13 +4024,131 @@ fun DesktopTopPlayerBar(
                     Icon(
                         Icons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = "Playing Next & Queue",
-                        tint = if (queueDrawerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (queueDrawerActive) MaterialTheme.colorScheme.primary else fgMutedRight,
                         modifier = Modifier.size(18.dp),
                     )
                 }
+                val miniOpen by controller.miniPlayerOpen.collectAsState()
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (miniOpen) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                        .clickable(enabled = activeSong != null) { controller.toggleMiniPlayer() },
+                ) {
+                    Icon(
+                        Icons.Rounded.PictureInPictureAlt,
+                        contentDescription = "Mini Player (PiP)",
+                        tint = if (miniOpen) MaterialTheme.colorScheme.primary else fgMutedRight,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+
+                // Phone Connect (TeamBitChord DevicesButton): directly switch playback between Phone & PC
+                val connectPhones by DesktopLanConnect.phones.collectAsState()
+                val playingOnPhoneId by DesktopLanConnect.playingOnPhoneId.collectAsState()
+                val showDevicesPopover by controller.devicesMenuOpen.collectAsState()
+                val phoneConnectedAny = connectPhones.any { it.connected } || playingOnPhoneId != null
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            val next = !showDevicesPopover
+                            controller.dismissChromeMenus()
+                            controller.devicesMenuOpen.value = next
+                        },
+                ) {
+                    Icon(
+                        Icons.Rounded.Smartphone,
+                        contentDescription = "Phone & PC Connect",
+                        tint = when {
+                            showDevicesPopover || playingOnPhoneId != null || phoneConnectedAny -> MaterialTheme.colorScheme.primary
+                            else -> fgMutedRight
+                        },
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                // Exact slim capsule volume bar (no M3 thumb circle, no grey wrapper pill) in BOTH Top Bar & Floating Pill
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(interactionSource = volumeInteraction, indication = null) {
+                                volumeExpanded = !volumeExpanded
+                            },
+                    ) {
+                        Icon(
+                            when {
+                                volume <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
+                                volume < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
+                                else -> Icons.AutoMirrored.Rounded.VolumeUp
+                            },
+                            contentDescription = "Volume",
+                            tint = if (volumeExpanded) MaterialTheme.colorScheme.primary else fgMutedRight,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = volumeExpanded,
+                        enter = expandHorizontally(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                        exit = shrinkHorizontally(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(140)),
+                    ) {
+                        var volWidthPx by remember { mutableIntStateOf(1) }
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier
+                                .width(84.dp)
+                                .height(24.dp)
+                                .onSizeChanged { volWidthPx = it.width.coerceAtLeast(1) }
+                                .onPointerEvent(PointerEventType.Press) { event ->
+                                    volumeDragging = true
+                                    val x = event.changes.firstOrNull()?.position?.x ?: return@onPointerEvent
+                                    controller.playerHost.volume.set((x / volWidthPx.toFloat()).coerceIn(0f, 1f))
+                                }
+                                .onPointerEvent(PointerEventType.Move) { event ->
+                                    if (volumeDragging) {
+                                        val x = event.changes.firstOrNull()?.position?.x ?: return@onPointerEvent
+                                        controller.playerHost.volume.set((x / volWidthPx.toFloat()).coerceIn(0f, 1f))
+                                    }
+                                }
+                                .onPointerEvent(PointerEventType.Release) {
+                                    volumeDragging = false
+                                }
+                                .onPointerEvent(PointerEventType.Exit) {
+                                    volumeDragging = false
+                                },
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.22f else 0.18f)),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(volume.coerceIn(0f, 1f))
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.88f else 0.80f)),
+                            )
+                        }
+                    }
+                }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        if (!floatingPill) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        }
     }
 }
 
@@ -3819,14 +4246,16 @@ fun DesktopMainSideDrawer(
                                     expanded = providerMenuOpen,
                                     onDismissRequest = { providerMenuOpen = false },
                                 ) {
-                                    LyricsSource.offered.forEach { src ->
-                                        DropdownMenuItem(
-                                            text = { Text(src.label) },
-                                            onClick = {
-                                                providerMenuOpen = false
-                                                controller.selectLyricsProvider(src)
-                                            },
-                                        )
+                                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                        LyricsSource.offered.forEach { src ->
+                                            DropdownMenuItem(
+                                                text = { Text(src.label, style = MaterialTheme.typography.bodyMedium) },
+                                                onClick = {
+                                                    providerMenuOpen = false
+                                                    controller.selectLyricsProvider(src)
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -4103,7 +4532,7 @@ fun DesktopAppleSearchContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 10.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -4610,14 +5039,26 @@ private fun SearchTopResultCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    Surface(
-        color = glassContainerColor(if (hovered) 0.56f else 0.36f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(12.dp),
-        border = glassSpecularBorder(),
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val cardShape = RoundedCornerShape(14.dp)
+    Box(
         modifier = modifier
             .height(78.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(cardShape)
+            .desktopVetroGlass(
+                shape = cardShape,
+                tintColor = MaterialTheme.colorScheme.onSurface.copy(
+                    alpha = when {
+                        hovered -> if (dark) 0.13f else 0.09f
+                        else -> if (dark) 0.075f else 0.05f
+                    },
+                ),
+                border = BorderStroke(
+                    0.6.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.08f),
+                ),
+                blurRadius = 22.dp,
+            )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Row(
@@ -5064,6 +5505,98 @@ fun DesktopModals(controller: DesktopAppController) {
     val showOutput by controller.showOutputPicker.collectAsState()
     val playlists by controller.userPlaylists.collectAsState()
     val likeMap by controller.likeStatusMap.collectAsState()
+    val availableUpdate by controller.availableUpdate.collectAsState()
+    val updatePopupVisible by controller.updatePopupVisible.collectAsState()
+    val updateDownloading by controller.updateDownloading.collectAsState()
+    val updateProgress by controller.updateDownloadProgress.collectAsState()
+    val downloadedUpdate by controller.downloadedUpdateFile.collectAsState()
+
+    if (updatePopupVisible && availableUpdate != null) {
+        val rel = availableUpdate!!
+        Dialog(onDismissRequest = { if (!updateDownloading) controller.updatePopupVisible.value = false }) {
+            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                Surface(
+                    color = glassContainerColor(0.92f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = RoundedCornerShape(22.dp),
+                    border = glassSpecularBorder(),
+                    modifier = Modifier.width(460.dp),
+                ) {
+                    Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "New update available",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            IconButton(
+                                onClick = { if (!updateDownloading) controller.updatePopupVisible.value = false },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        Text(
+                            text = "VetroWave Desktop ${rel.version} is available (currently installed: ${controller.currentAppVersion}).",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+                        ) {
+                            Text(
+                                text = rel.notes.take(900),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(12.dp).verticalScroll(rememberScrollState()),
+                            )
+                        }
+                        if (updateDownloading) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { updateProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = "Downloading ${rel.assetName ?: "update"}... ${(updateProgress * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            val readyFile = downloadedUpdate
+                            if (readyFile != null && readyFile.exists()) {
+                                Button(
+                                    onClick = { runCatching { java.awt.Desktop.getDesktop().open(readyFile) } },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Install ${readyFile.name}")
+                                }
+                            } else if (rel.assetUrl != null) {
+                                Button(
+                                    onClick = { controller.downloadAndOpenUpdate(rel) },
+                                    enabled = !updateDownloading,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(if (updateDownloading) "Downloading..." else "Download & Update")
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { if (!updateDownloading) controller.updatePopupVisible.value = false },
+                            ) {
+                                Text("Later")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     if (showSignIn) {
         var cookie by remember { mutableStateOf("") }
@@ -5391,16 +5924,22 @@ fun DesktopModals(controller: DesktopAppController) {
             onDismissRequest = { controller.dismissSongMenu() },
             properties = PopupProperties(focusable = true),
         ) {
-            Surface(
-                color = liquidPopupContainerColor(),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(24.dp),
-                shadowElevation = 24.dp,
-                border = liquidPopupBorder(),
+            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                val menuShape = RoundedCornerShape(22.dp)
+            Box(
                 modifier = Modifier
                     .width(276.dp)
-                    .heightIn(max = 540.dp),
+                    .heightIn(max = 540.dp)
+                    .clip(menuShape)
+                    .background(liquidPopupContainerColor())
+                    .border(liquidPopupBorder(), menuShape),
             ) {
+                Surface(
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = menuShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                 val menuScrollState = rememberScrollState()
                 Box(modifier = Modifier.fillMaxWidth()) {
                     if (pickingSleepTimer) {
@@ -5612,6 +6151,8 @@ fun DesktopModals(controller: DesktopAppController) {
                         )
                     }
                 }
+                }
+            }
             }
         }
     }

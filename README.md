@@ -9,11 +9,14 @@
     <sub>AMOLED White &amp; Dark Themes &nbsp;·&nbsp; Word-Synced Motion Lyrics &nbsp;·&nbsp; Spotify &amp; Link Import &nbsp;·&nbsp; Listen Together Parties</sub>
   </p>
   <p>
+    <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest"><img src="https://img.shields.io/github/v/release/priyanshuujoshi/VetroWave-Desktop?style=for-the-badge&labelColor=0d1117" alt="Latest Release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/priyanshuujoshi/VetroWave-Desktop?style=for-the-badge&labelColor=0d1117" alt="License GPL-3.0" /></a>
+    <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"><img src="https://img.shields.io/github/downloads/priyanshuujoshi/VetroWave-Desktop/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
+    <a href="https://bitchord-listen-together.onrender.com/api/stats/live"><img src="https://bitchord-listen-together.onrender.com/api/stats/live/badge.svg" alt="Listening now" /></a>
+  </p>
+  <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.1%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
-    </a>
-    <a href="LICENSE">
-      <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License GPL-3.0" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.2%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
     <a href="https://github.com/priyanshuujoshi/VetroWave">
       <img src="https://img.shields.io/badge/Companion-VetroWave%20Android-10b981?style=for-the-badge&logo=android&logoColor=white" alt="VetroWave Android" />
@@ -23,7 +26,7 @@
     </a>
   </p>
   <p>
-    <a href="#v100--v201--what-changed"><strong>v1.0.0 vs v2.0.1</strong></a> &nbsp;·&nbsp;
+    <a href="#update-highlights--whats-new-in-v202"><strong>What's New in v2.0.2</strong></a> &nbsp;·&nbsp;
     <a href="#visual-showcase"><strong>Showcase</strong></a> &nbsp;·&nbsp;
     <a href="#themes--appearance-options"><strong>Themes</strong></a> &nbsp;·&nbsp;
     <a href="#download--installation"><strong>Download</strong></a> &nbsp;·&nbsp;
@@ -39,16 +42,31 @@
 
 ---
 
-## v1.0.0 → v2.0.1 — What Changed
+## Update Highlights & What's New in v2.0.2
 
-| Area | Previous (`v1.0.0`) | New (`v2.0.1`) |
+<div align="center">
+  <img src="screenshots/release-highlights.png" alt="VetroWave Mobile v2.0.3 & Desktop v2.0.2 Feature Highlights" width="100%" />
+</div>
+
+<br />
+
+- **Default Centered Player, Larger Artwork & Clean Minimal Modes:** Enlarged single-column centered album artwork (`480–490dp`) with proportional controls, cleanly centered grouping when hiding player controls, **Album Art & Title Only** support inside **Lyrics mode** too, hover-only window controls, and **Best Part** chorus-jump pill (YouTube Heatmap & chorus resolution) with crisp clipped glass rendering.
+- **3 Controller Bar Styles & Borderless Fullscreen Video:** Switch smoothly between **Top Bar**, **Bottom Docked Bar**, and **Floating Glass Pill**; watch official videos inside an adaptive borderless player with corner **Lyrics** and **Queue** drawers; refined Mini Player corner radius & custom dark system-tray popup menu.
+- **Consistent DM Sans Typography, Progressive Blur & Theme Studio:** Bundled **DM Sans** font across windows, popups, and context menus; refined `18dp` progressive top fade; Clear/Frosted/Solid Liquid Glass options; **System Default**, **Light**, **Dark** + **27+ Themes**; **Accent-colored iOS Toggle Switches**; phone-style scrollable **Appearance** settings; and **Heart (`♥`)** likes across Artist pages too.
+- **Cross-Device Phone Sync, Offline Wi-Fi Transfer & Windows Integration:** Discover paired phones on LAN for playback handoff & remote control; scan QR (`http://<ip>:8787`) for two-way offline Wi-Fi music file transfer; Windows SMTC / WacOS Dynamic Island metadata publishing; **VetroPerfect Output** audio routing; and background GitHub release update alerts (<kbd>F1</kbd>).
+
+---
+
+## v1.0.0 → v2.0.2 — Feature Comparison
+
+| Area | Previous (`v1.0.0`) | New (`v2.0.2`) |
 | :--- | :--- | :--- |
-| **Desktop Engine & UI** | Tauri v2 + WebView2 React shell | Native **Kotlin Compose Multiplatform** UI matching VetroWave Mobile chrome |
-| **Navigation & Layout** | Fixed left rail with basic tiles | **Collapsible Apple Music-style sidebar** (`62dp ↔ 244dp`), balanced Home song grids + playlists, `[V] radio` live stations & full-bleed **Artist** heroes |
-| **Now Playing & Lyrics** | Windowed player + basic lyrics embed | **1080p borderless Fullscreen** (`Esc`/`F11`), hover-only top controls, **Album Art & Title Only** clean mode, hover **Current Playing / Lyrics / Queue** pills & motion lyrics |
-| **Quick Controls & Timers** | Minimal overflow sheet | **Liquid Glass `⋯` menu** with Like (`♥`), Dislike, Apple Share, Convert to Video, Volume Toggle & live **Frosted Sleep Timer** slider |
-| **Themes & Branding** | Preset palette toggles | **27+ themes** (**Basic Light / Normal Dark / Slate Grey / AMOLED Dark & White / Aura**), **Custom Theme Studio**, **Clear / Frosted / Solid Glass** & **5 VetroWave Logos** |
-| **Integrations & Updates** | Google YouTube Music cookie vault | Added **Spotify Account Connect**, **Playlist Link Importer**, **Listen Together** rooms, **ListenBrainz**, **Discord RPC** & in-app GitHub self-updater (<kbd>F1</kbd>) |
+| **Desktop Engine & UI** | Tauri v2 + WebView2 React shell | Native **Kotlin Compose Multiplatform** UI with **DM Sans** & Clear Liquid Glass |
+| **Navigation & Player Bars** | Fixed left rail with basic tiles | Collapsible sidebar (`V` header), **Top / Floating Pill / Bottom Docked** bars, seamless instant startup |
+| **Now Playing & Lyrics** | Windowed player + basic lyrics | **Centered** default player (`480dp` art), **Best Part** chorus pill, **Album Art Only** in Main & Lyrics, borderless Video mode & Mini Player |
+| **Quick Controls & Timers** | Minimal overflow sheet | **Liquid Glass `⋯` menu** with Like (`♥`), Dislike, Share, Video mode, Mini Player & frosted **Sleep Timer** |
+| **Themes & Branding** | Preset palette toggles | **System Default / Light / Dark**, **27+ Themes**, **Custom Studio**, accent-colored **iOS Switches**, **Clear / Frosted / Solid Glass** & **5 Logos** |
+| **Sync, Audio & Updates** | Basic YouTube session | **Phone-to-PC Connect**, **Offline Wi-Fi File Transfer**, Windows **SMTC / WacOS**, **VetroPerfect Output**, **Spotify Sync**, **Listen Together** & self-updater (<kbd>F1</kbd>) |
 
 ---
 
@@ -165,16 +183,16 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 <div align="center">
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.1%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.2%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
   </p>
 </div>
 
-1. Click **Download for Windows** above to open the latest **`v2.0.1`** release on GitHub.
+1. Click **Download for Windows** above to open the latest **`v2.0.2`** release on GitHub.
 2. Pick your preferred Windows x64 package:
-   - **`VetroWave-Desktop-v2.0.1-win-x64-setup.exe`** *(Recommended — standard Windows installer)*
-   - **`VetroWave-Desktop-v2.0.1-win-x64.msi`** *(Enterprise / standard MSI package)*
-   - **`VetroWave-Desktop-v2.0.1-win-x64-portable.zip`** *(Zero-install portable archive)*
+   - **`VetroWave-Desktop-v2.0.2-win-x64-setup.exe`** *(Recommended — standard Windows installer)*
+   - **`VetroWave-Desktop-v2.0.2-win-x64.msi`** *(Enterprise / standard MSI package)*
+   - **`VetroWave-Desktop-v2.0.2-win-x64-portable.zip`** *(Zero-install portable archive)*
 3. Future releases can be checked, downloaded, and installed directly inside **Settings → Updates** (<kbd>F1</kbd>).
 
 ### Option B — Build From Source

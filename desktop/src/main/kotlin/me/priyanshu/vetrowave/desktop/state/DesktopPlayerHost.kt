@@ -1,13 +1,20 @@
 package me.priyanshu.vetrowave.desktop.state
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsTranslation
@@ -87,6 +94,18 @@ class DesktopPlayerHost(
                 contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
                 modifier = modifier,
             )
+        } else {
+            Box(
+                modifier = modifier.background(Color.Black.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.16f),
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
         }
     }
 
@@ -182,6 +201,8 @@ class DesktopPlayerHost(
         }
 
     override fun showMessage(message: String) = onToast(message)
+
+    override suspend fun bestPartMs(song: Song): Long? = DesktopBestParts.startFor(song)
 
     @Composable
     override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) = Unit

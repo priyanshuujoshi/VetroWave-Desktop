@@ -3,6 +3,8 @@ package me.priyanshu.vetrowave.desktop.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -62,10 +66,15 @@ import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import java.util.Locale
+import me.priyanshu.vetrowave.desktop.state.DesktopRoute
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -77,7 +86,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -92,11 +100,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,9 +141,14 @@ import me.priyanshu.vetrowave.desktop.state.DesktopLogo
 import me.priyanshu.vetrowave.desktop.state.DesktopSettings
 import me.priyanshu.vetrowave.desktop.state.DesktopThemeMode
 import me.priyanshu.vetrowave.desktop.theme.DESKTOP_VETRO_THEMES
+import me.priyanshu.vetrowave.desktop.connect.DesktopWifiAndConnect
+import me.priyanshu.vetrowave.desktop.state.DesktopBarStyle
+import me.priyanshu.vetrowave.desktop.state.DesktopPlayerLayout
+import me.priyanshu.vetrowave.desktop.theme.LocalDesktopGlassStyle
 import me.priyanshu.vetrowave.desktop.theme.VetroThemeFamily
 import me.priyanshu.vetrowave.desktop.theme.desktopSpec
 import me.priyanshu.vetrowave.desktop.theme.generateDesktopLightThemeStops
+import javax.swing.JFileChooser
 import okhttp3.Request
 import java.awt.Desktop
 import java.awt.Toolkit
@@ -154,7 +171,7 @@ private enum class DesktopSettingsCategory(
     ),
     LISTEN_TOGETHER(
         "Listen Together",
-        "Host or join synced music parties across VetroWave & BitChord devices.",
+        "Host or join synced music parties across VetroWave devices.",
         Icons.Rounded.Groups,
         "listen together jam party sync friends code host",
     ),
@@ -220,7 +237,7 @@ private enum class DesktopSettingsCategory(
     ),
     UPDATES(
         "Updates",
-        "Current VetroWave 2.0.1 build info and latest GitHub release downloads.",
+        "Current VetroWave 2.0.2 build info and latest GitHub release downloads.",
         Icons.Rounded.SystemUpdate,
         "updates version release github download changelog",
     ),
@@ -247,6 +264,14 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
     }
 
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val style = LocalDesktopGlassStyle.current
+    val settingsCardFill = when (style) {
+        GlassStyle.CLEAR -> if (dark) Color(0x12FFFFFF) else Color(0x5CEEF1F6)
+        GlassStyle.FROSTED -> if (dark) Color(0x22FFFFFF) else Color(0xAAEEF1F6)
+        GlassStyle.SOLID -> if (dark) Color(0x14FFFFFF) else Color(0xFFEEF1F6)
+    }
+    val settingsCardEdge = if (dark) Color(0x1FFFFFFF) else Color(0x241D2636)
+
     AnimatedContent(
         targetState = activeCategory,
         transitionSpec = {
@@ -267,80 +292,261 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
             .verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopStart,
     ) {
+    val barStyle by DesktopSettings.barStyle.collectAsState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(
+                start = 28.dp,
+                end = 28.dp,
+                top = 26.dp,
+                bottom = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 24.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (cat == null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                SettingsHeaderSearchBox(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                )
-            }
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+
+            SettingsHeaderSearchBox(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+            )
 
             val q = searchQuery.trim().lowercase()
-            val filtered = if (q.isBlank()) {
-                DesktopSettingsCategory.entries
-            } else {
-                DesktopSettingsCategory.entries.filter {
+            if (q.isNotBlank()) {
+                val filtered = DesktopSettingsCategory.entries.filter {
                     it.title.lowercase().contains(q) ||
                         it.subtitle.lowercase().contains(q) ||
                         it.keywords.contains(q)
                 }
-            }
-
-            if (filtered.isEmpty()) {
-                Text(
-                    text = "No settings categories match \"$searchQuery\".",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
-            } else {
-                // Single inset grouped card matching the phone app's clean SettingsCategoryList
-                val groupDividerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.045f else 0.055f)
-                Surface(
-                    color = glassContainerColor(if (dark) 0.36f else 0.62f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = glassSpecularBorder(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        filtered.forEachIndexed { idx, category ->
-                            if (idx > 0) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = groupDividerColor,
-                                    modifier = Modifier.padding(start = 54.dp, end = 14.dp),
-                                )
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = "No settings categories match \"$searchQuery\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                } else {
+                    Surface(
+                        color = settingsCardFill,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(0.5.dp, settingsCardEdge),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            filtered.forEachIndexed { idx, category ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = settingsCardEdge,
+                                        modifier = Modifier.padding(start = 52.dp),
+                                    )
+                                }
+                                AppleSettingsCategoryRow(category = category) {
+                                    activeCategory = category
+                                }
                             }
-                            AppleSettingsCategoryRow(category = category) {
-                                activeCategory = category
+                        }
+                    }
+                }
+            } else {
+                // Categorized overview groups (left-side aligned, full width)
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "ACCOUNTS & SOCIAL",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+                    )
+                    val topCategories = remember {
+                        listOf(
+                            DesktopSettingsCategory.GENERAL,
+                            DesktopSettingsCategory.LISTEN_TOGETHER,
+                        )
+                    }
+                    Surface(
+                        color = settingsCardFill,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(0.5.dp, settingsCardEdge),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            topCategories.forEachIndexed { idx, category ->
+                                if (idx > 0) {
+                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                                }
+                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
+                            }
+                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                            AppleSettingsCustomRow(
+                                icon = Icons.Rounded.Smartphone,
+                                title = "Cross Control & Wi-Fi Transfer",
+                                subtitle = "Control PC from VetroWave Android on Wi-Fi and transfer music offline",
+                                onClick = { controller.navigate(DesktopRoute.TRANSFER) },
+                            )
+                        }
+                    }
+                }
+
+                // AUDIO QUALITY & PLAYBACK section
+                val directWifi by DesktopSettings.directStreamWifiOnly.collectAsState()
+                val audioQuality by DesktopSettings.audioQuality.collectAsState()
+                val vetroPerfect by DesktopSettings.vetroPerfectOutput.collectAsState()
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "AUDIO QUALITY & PLAYBACK",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+                    )
+                    Surface(
+                        color = settingsCardFill,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(0.5.dp, settingsCardEdge),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            AppleSettingsCategoryRow(category = DesktopSettingsCategory.SOURCES) {
+                                activeCategory = DesktopSettingsCategory.SOURCES
+                            }
+                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                            AppleSettingsCategoryRow(category = DesktopSettingsCategory.PLAYBACK) {
+                                activeCategory = DesktopSettingsCategory.PLAYBACK
+                            }
+                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                            AppleSettingsInlineSwitchRow(
+                                icon = Icons.Rounded.Wifi,
+                                title = "Direct source stream",
+                                subtitle = "Resolve high-bitrate streams directly over Wi-Fi / broadband",
+                                checked = directWifi,
+                                onCheckedChange = { DesktopSettings.setDirectStreamWifiOnly(it) },
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                            AppleSettingsCustomRow(
+                                icon = Icons.Rounded.GraphicEq,
+                                title = "Audio quality",
+                                subtitle = "Playback bitrate & decoding target",
+                                value = audioQuality.label,
+                                onClick = { activeCategory = DesktopSettingsCategory.PLAYBACK },
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                            AppleSettingsInlineSwitchRow(
+                                icon = Icons.Rounded.Tune,
+                                title = "VetroPerfect output",
+                                subtitle = "Pass bit-exact 48 kHz / lossless PCM frames to your DAC",
+                                checked = vetroPerfect,
+                                onCheckedChange = { DesktopSettings.setVetroPerfectOutput(it) },
+                            )
+                        }
+                    }
+                }
+
+                // APPEARANCE & INTERFACE section
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "APPEARANCE & INTERFACE",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+                    )
+                    val appearanceGroup = remember {
+                        listOf(
+                            DesktopSettingsCategory.APPEARANCE,
+                            DesktopSettingsCategory.PERFORMANCE,
+                        )
+                    }
+                    Surface(
+                        color = settingsCardFill,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(0.5.dp, settingsCardEdge),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            appearanceGroup.forEachIndexed { idx, category ->
+                                if (idx > 0) {
+                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                                }
+                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
+                            }
+                        }
+                    }
+                }
+
+                // LIBRARY & STORAGE section
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "LIBRARY & STORAGE",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+                    )
+                    val libraryGroup = remember {
+                        listOf(
+                            DesktopSettingsCategory.DOWNLOADS,
+                            DesktopSettingsCategory.LOCAL_MUSIC,
+                            DesktopSettingsCategory.CONTENT_PREFERENCES,
+                        )
+                    }
+                    Surface(
+                        color = settingsCardFill,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(0.5.dp, settingsCardEdge),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            libraryGroup.forEachIndexed { idx, category ->
+                                if (idx > 0) {
+                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                                }
+                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
+                            }
+                        }
+                    }
+                }
+
+                // SYSTEM & UPDATES section
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "SYSTEM & UPDATES",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+                    )
+                    val systemGroup = remember {
+                        listOf(
+                            DesktopSettingsCategory.NETWORK,
+                            DesktopSettingsCategory.BACKUP_RESTORE,
+                            DesktopSettingsCategory.LANGUAGE,
+                            DesktopSettingsCategory.MISCELLANEOUS,
+                            DesktopSettingsCategory.UPDATES,
+                        )
+                    }
+                    Surface(
+                        color = settingsCardFill,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(0.5.dp, settingsCardEdge),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            systemGroup.forEachIndexed { idx, category ->
+                                if (idx > 0) {
+                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
+                                }
+                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
                             }
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            // Phone-inspired clean centered/subtle About footer
+            // Left-aligned footer matching overall orientation
             Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
@@ -348,7 +554,7 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "VetroWave 2.0.1 · GPL-3.0",
+                        text = "VetroWave 2.0.2 · GPL-3.0",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -356,13 +562,13 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                         text = "GitHub",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave") },
+                        modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop") },
                     )
                     Text(
                         text = "Releases",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave/releases") },
+                        modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") },
                     )
                     Text(
                         text = "Setup",
@@ -372,7 +578,7 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                     )
                 }
                 Text(
-                    text = "Based on BitChord (GPL-3.0) · Not affiliated with Google, YouTube, or Apple.",
+                    text = "VetroWave Desktop (GPL-3.0) · Not affiliated with Google, YouTube, or Apple.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                 )
@@ -396,20 +602,17 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(
-                        text = "Settings",
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
-                        color = settingsTint,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(interactionSource = backInteraction, indication = null) { activeCategory = null },
-                    )
-                    Icon(
-                        Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    IconButton(
+                        onClick = { activeCategory = null },
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back to Settings",
+                            tint = settingsTint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                     Text(
                         text = cat.title,
                         style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
@@ -424,6 +627,7 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                         searchQuery = q
                         if (q.isNotBlank()) activeCategory = null
                     },
+                    modifier = Modifier.width(240.dp),
                 )
             }
 
@@ -454,10 +658,28 @@ private fun AppleSettingsCategoryRow(
     category: DesktopSettingsCategory,
     onClick: () -> Unit,
 ) {
+    AppleSettingsCustomRow(
+        icon = category.icon,
+        title = category.title,
+        subtitle = category.subtitle,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun AppleSettingsCustomRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    onClick: () -> Unit,
+) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val hoverTarget = if (dark) Color(0x1AFFFFFF) else Color(0x1E25324D)
     val hoverFill by animateColorAsState(
-        targetValue = if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f) else Color.Transparent,
+        targetValue = if (hovered) hoverTarget else Color.Transparent,
         animationSpec = tween(120),
         label = "settingsCategoryRowHover",
     )
@@ -466,36 +688,95 @@ private fun AppleSettingsCategoryRow(
             .fillMaxWidth()
             .background(hoverFill)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Icon(
-            category.icon,
+            icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
             modifier = Modifier.size(21.dp),
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                text = category.title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (!value.isNullOrBlank()) {
             Text(
-                text = category.subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                text = value,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Icon(
             Icons.Rounded.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(18.dp),
         )
+    }
+}
+
+@Composable
+private fun AppleSettingsInlineSwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val hoverTarget = if (dark) Color(0x1AFFFFFF) else Color(0x1E25324D)
+    val hoverFill by animateColorAsState(
+        targetValue = if (hovered) hoverTarget else Color.Transparent,
+        animationSpec = tween(120),
+        label = "settingsInlineSwitchHover",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(hoverFill)
+            .clickable(interactionSource = interaction, indication = null) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+            modifier = Modifier.size(21.dp),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        VetroIosSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -503,33 +784,37 @@ private fun AppleSettingsCategoryRow(
 private fun SettingsHeaderSearchBox(
     query: String,
     onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val searchFill = if (dark) Color(0x14FFFFFF) else Color(0xFFEEF1F6)
+    val searchEdge = if (dark) Color(0x1FFFFFFF) else Color(0x241D2636)
     Surface(
-        color = glassContainerColor(),
-        shape = RoundedCornerShape(10.dp),
-        border = glassSpecularBorder(),
-        modifier = Modifier.width(260.dp).height(36.dp),
+        color = searchFill,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(0.5.dp, searchEdge),
+        modifier = modifier.height(40.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 Icons.Rounded.Search,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(17.dp),
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
-                    Text("Search settings...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Search settings", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 BasicTextField(
                     value = query,
                     onValueChange = onQueryChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -755,7 +1040,7 @@ private fun GeneralSettingsSection(
                 label = { Text("ListenBrainz User Token") },
                 modifier = Modifier.weight(1f),
             )
-            Switch(
+            VetroIosSwitch(
                 checked = lbEnabled,
                 onCheckedChange = { DesktopIntegrationsStore.setListenBrainz(it, lbTokenField) },
             )
@@ -772,7 +1057,7 @@ private fun GeneralSettingsSection(
                 label = { Text("Discord Rich Presence Token") },
                 modifier = Modifier.weight(1f),
             )
-            Switch(
+            VetroIosSwitch(
                 checked = discordEnabled,
                 onCheckedChange = { DesktopIntegrationsStore.setDiscord(it, discordField) },
             )
@@ -1132,7 +1417,10 @@ private fun PlaybackSettingsSection(controller: DesktopAppController) {
         DesktopSettingsToggleRow("Skip Silence", "Trim extended quiet intros/outros smoothly.", skipSilence) {
             DesktopSettings.setSkipSilence(it)
         }
-        DesktopSettingsToggleRow("Stop Playback on Window Close", "Ensure audio stops cleanly when closing VetroWave.", stopOnExit) {
+        DesktopSettingsToggleRow("Minimize to System Tray on Close", "Keep VetroWave running quietly in the background tray for instant reopen.", DesktopSettings.minimizeToTray.collectAsState().value) {
+            DesktopSettings.setMinimizeToTray(it)
+        }
+        DesktopSettingsToggleRow("Stop Playback on Window Close", "Stop audio when exiting VetroWave completely.", stopOnExit) {
             DesktopSettings.setStopOnExit(it)
         }
         DesktopSettingsToggleRow("Autoplay Similar Music", "Keep radio music playing automatically after your queue ends.", autoplay) {
@@ -1161,6 +1449,14 @@ private fun PlaybackSettingsSection(controller: DesktopAppController) {
         }
         OutlinedButton(onClick = { controller.showOutputPicker.value = true }) {
             Text("Windows Audio Output: ${selectedDevice ?: "System Default"}")
+        }
+        val vetroPerfect by DesktopSettings.vetroPerfectOutput.collectAsState()
+        DesktopSettingsToggleRow(
+            "VetroPerfect Output",
+            "Route audio cleanly at native format without software resampling or mixer coloration when supported.",
+            vetroPerfect,
+        ) {
+            DesktopSettings.setVetroPerfectOutput(it)
         }
     }
 
@@ -1267,19 +1563,21 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
     val customBackdrop by DesktopSettings.customBackdropArgb.collectAsState()
     val artworkStyle by DesktopSettings.artworkStyle.collectAsState()
     val seekbarStyle by DesktopSettings.seekbarStyle.collectAsState()
+    val playerLayout by DesktopSettings.playerLayout.collectAsState()
+    val barStyle by DesktopSettings.barStyle.collectAsState()
 
-    DesktopSettingsGroupCard("Mode, Accent Color, Glass & App Icon") {
+    DesktopSettingsGroupCard("Mode, Glass & Visuals") {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
-                Triple(DesktopThemeMode.DARK, "Basic Dark", Icons.Rounded.DarkMode),
-                Triple(DesktopThemeMode.LIGHT, "Basic Light", Icons.Rounded.LightMode),
-                Triple(DesktopThemeMode.SYSTEM, "Match System", Icons.Rounded.BrightnessAuto),
+                Triple(DesktopThemeMode.LIGHT, "Light", Icons.Rounded.LightMode),
+                Triple(DesktopThemeMode.DARK, "Dark", Icons.Rounded.DarkMode),
+                Triple(DesktopThemeMode.SYSTEM, "System Default", Icons.Rounded.BrightnessAuto),
             ).forEach { (mode, label, modeIcon) ->
                 val selected = themeMode == mode
                 Surface(
                     color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(if (selected) 1.5.dp else 0.85.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { DesktopSettings.setThemeMode(mode) },
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1289,13 +1587,199 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
                 }
             }
         }
-
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("Accent Color (Default Blue)", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text("Glass Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassStyle.entries.forEach { g ->
+                DesktopSelectablePill(g.name.lowercase().replaceFirstChar { it.uppercase() }, selected = glassStyle == g) {
+                    DesktopSettings.setGlassStyle(g)
+                }
+            }
+        }
+        DesktopSettingsToggleRow("Liquid Glass", "Apple Music translucent glass material across bars, popups & panels.", liquidGlass) {
+            DesktopSettings.setLiquidGlass(it)
+        }
+        if (liquidGlass) {
+            DesktopSettingsToggleRow("Glass Performance", "Lighter blur passes for smoother frame pacing.", glassPerformance) {
+                DesktopSettings.setGlassPerformance(it)
+            }
+            DesktopSettingsToggleRow("Progressive Top Blur", "Softly blur content beneath the top edge.", progressiveBlur) {
+                DesktopSettings.setProgressiveBlur(it)
+            }
+        }
+        DesktopSettingsToggleRow("Follow Playing Artwork Palette", "Dynamically tint backdrop glow & accents from active cover art.", followArt) {
+            DesktopSettings.setFollowAlbumArt(it)
+        }
+    }
+
+    val neutralPresets = remember {
+        listOf(
+            VetroThemePreset.PURE_FROST,
+            VetroThemePreset.NORMAL_DARK,
+            VetroThemePreset.CLASSIC_GREY,
+            VetroThemePreset.AMOLED_PITCH,
+            VetroThemePreset.AMOLED_WHITE,
+        ).map { it.desktopSpec() }
+    }
+    DesktopSettingsGroupCard("Neutral Themes") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            neutralPresets.forEach { spec ->
+                val selected = !followArt && preset == spec.preset
+                Surface(
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.width(188.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                        DesktopSettings.setFollowAlbumArt(false)
+                        DesktopSettings.setVetroThemePreset(spec.preset)
+                        DesktopSettings.setThemeMode(if (spec.preferDark) DesktopThemeMode.DARK else DesktopThemeMode.LIGHT)
+                    },
+                ) {
+                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(if (spec.preferDark) spec.darkBackground else spec.lightBackground)
+                                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), CircleShape),
+                        )
+                        Column {
+                            Text(spec.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+                            Text(if (spec.preferDark) "Dark neutral" else "Light neutral", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    DesktopSettingsGroupCard("Color Themes & Custom Theme Studio") {
+        val coloredFamilies = remember { VetroThemeFamily.entries.filter { it != VetroThemeFamily.BASICS } }
+        val activeFamily = remember(preset) {
+            if (preset == VetroThemePreset.CUSTOM || preset.desktopSpec().family == VetroThemeFamily.BASICS) {
+                VetroThemeFamily.AURA
+            } else {
+                preset.desktopSpec().family
+            }
+        }
+        var selectedFamilyTab by remember { mutableStateOf(activeFamily) }
+        var showCustomTab by remember { mutableStateOf(preset == VetroThemePreset.CUSTOM) }
+
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            coloredFamilies.forEach { family ->
+                DesktopSelectablePill(family.label, selected = !showCustomTab && selectedFamilyTab == family) {
+                    showCustomTab = false
+                    selectedFamilyTab = family
+                }
+            }
+            DesktopSelectablePill("Custom Theme Studio", selected = showCustomTab) {
+                showCustomTab = true
+            }
+        }
+
+        if (!showCustomTab) {
+            val filtered = DESKTOP_VETRO_THEMES.filter { it.family == selectedFamilyTab }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                filtered.forEach { spec ->
+                    val selected = !followArt && preset == spec.preset
+                    Surface(
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.width(188.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                            DesktopSettings.setFollowAlbumArt(false)
+                            DesktopSettings.setVetroThemePreset(spec.preset)
+                            DesktopSettings.setThemeMode(if (spec.preferDark) DesktopThemeMode.DARK else DesktopThemeMode.LIGHT)
+                        },
+                    ) {
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(listOf(spec.accentDark, spec.secondaryGlow))))
+                            Column {
+                                Text(spec.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+                                Text(if (spec.preferDark) "Dark base" else "Light base", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val previewBrush = Brush.linearGradient(
+                listOf(
+                    Color(customBackdrop.toInt()),
+                    Color(customSecondary.toInt()).copy(alpha = 0.7f),
+                    Color(customPrimary.toInt()).copy(alpha = 0.85f),
+                ),
+            )
+            Surface(
+                color = Color.Transparent,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(14.dp)).background(previewBrush),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
+                        Text(
+                            "Live Custom Theme Studio",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            if (customDark) "Dark Canvas · Changes apply immediately" else "Light Canvas · Changes apply immediately",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.82f),
+                        )
+                    }
+                    Surface(color = Color(customPrimary.toInt()), shape = CircleShape) {
+                        Text("Active Accent", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                    }
+                }
+            }
+            DesktopSettingsToggleRow("Dark Base Canvas", "Turn off for crisp airy light custom surfaces.", customDark) { isDark ->
+                DesktopSettings.setFollowAlbumArt(false)
+                DesktopSettings.setCustomTheme(isDark, customPrimary, customSecondary, customBackdrop)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(0xFFF97316L, 0xFF38BDF8L, 0xFFA855F7L, 0xFF10B981L, 0xFFE11D48L, 0xFFFACC15L, 0xFFEC4899L).forEach { argb ->
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color(argb.toInt()))
+                            .border(if (customPrimary == argb) 2.dp else 1.dp, Color.White, CircleShape)
+                            .clickable {
+                                DesktopSettings.setFollowAlbumArt(false)
+                                val (p, s, b) = generateDesktopLightThemeStops(argb)
+                                DesktopSettings.setCustomTheme(customDark, if (customDark) argb else p, if (customDark) argb else s, if (customDark) customBackdrop else b)
+                            },
+                    )
+                }
+            }
+            CustomRgbSlidersRow("Primary Accent", customPrimary) { updated ->
+                DesktopSettings.setFollowAlbumArt(false)
+                DesktopSettings.setCustomTheme(customDark, updated, customSecondary, customBackdrop)
+            }
+            CustomRgbSlidersRow("Secondary Aura Glow", customSecondary) { updated ->
+                DesktopSettings.setFollowAlbumArt(false)
+                DesktopSettings.setCustomTheme(customDark, customPrimary, updated, customBackdrop)
+            }
+            CustomRgbSlidersRow("Backdrop Base Tint", customBackdrop) { updated ->
+                DesktopSettings.setFollowAlbumArt(false)
+                DesktopSettings.setCustomTheme(customDark, customPrimary, customSecondary, updated)
+            }
+        }
+    }
+
+    DesktopSettingsGroupCard("Accent Override & Typography") {
+        Text("Accent Override", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                0xFF0A84FFL to "Default Blue",
                 0L to "Match Theme",
+                0xFF0A84FFL to "Vetro Blue",
                 0xFFFA2D48L to "Crimson",
                 0xFF10B981L to "Emerald",
                 0xFFA855F7L to "Violet",
@@ -1319,7 +1803,7 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(14.dp)
+                                .size(13.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (argb == 0L) Brush.linearGradient(listOf(preset.desktopSpec().accentDark, preset.desktopSpec().secondaryGlow))
@@ -1331,28 +1815,90 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
                 }
             }
         }
-
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassStyle.entries.forEach { g ->
-                DesktopSelectablePill("Glass: ${g.name.lowercase().replaceFirstChar { it.uppercase() }}", selected = glassStyle == g) {
-                    DesktopSettings.setGlassStyle(g)
+        Text("App Font", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DesktopAppFont.entries.forEach { f ->
+                DesktopSelectablePill(f.label, selected = appFont == f) { DesktopSettings.setAppFont(f) }
+            }
+        }
+    }
+
+    DesktopSettingsGroupCard("Player Bar & Layout") {
+        Text("Music Controller Bar Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DesktopBarStyle.entries.forEach { option ->
+                val selected = barStyle == option
+                val cardShape = RoundedCornerShape(12.dp)
+                Surface(
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(0.24f),
+                    shape = cardShape,
+                    border = BorderStroke(
+                        if (selected) 1.5.dp else 0.75.dp,
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    ),
+                    modifier = Modifier.fillMaxWidth().clip(cardShape).clickable {
+                        DesktopSettings.setBarStyle(option)
+                    },
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(option.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(option.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
-        DesktopSettingsToggleRow("Follow Playing Artwork Palette", "Dynamically tint backdrop glow & colors from the active cover art.", followArt) {
-            DesktopSettings.setFollowAlbumArt(it)
-        }
-
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("Desktop App Icon", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text("Now Playing Layout", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DesktopPlayerLayout.entries.forEach { option ->
+                val selected = playerLayout == option
+                val cardShape = RoundedCornerShape(12.dp)
+                Surface(
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(0.24f),
+                    shape = cardShape,
+                    border = BorderStroke(
+                        if (selected) 1.5.dp else 0.75.dp,
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    ),
+                    modifier = Modifier.weight(1f).clip(cardShape).clickable {
+                        DesktopSettings.setPlayerLayout(option)
+                    },
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(option.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(option.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        Text("Artwork Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ArtworkStyle.entries.forEach { style ->
+                DesktopSelectablePill(style.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }, artworkStyle == style) {
+                    DesktopSettings.setArtworkStyle(style)
+                }
+            }
+        }
+        Text("Seekbar Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SeekbarStyle.entries.forEach { s ->
+                DesktopSelectablePill(s.name.lowercase().replaceFirstChar { it.uppercase() }, seekbarStyle == s) {
+                    DesktopSettings.setSeekbarStyle(s)
+                }
+            }
+        }
+    }
+
+    DesktopSettingsGroupCard("Desktop App Icon") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             DesktopLogo.entries.forEach { candidate ->
                 val selected = candidate == logo
                 Surface(
                     color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(if (selected) 1.5.dp else 0.85.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                     modifier = Modifier.width(184.dp).clip(RoundedCornerShape(12.dp)).clickable { DesktopSettings.setDesktopLogo(candidate) },
                 ) {
                     Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1367,104 +1913,7 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
         }
     }
 
-    DesktopSettingsGroupCard("Color Themes & Custom Theme Studio") {
-        val activeFamily = remember(preset) { if (preset == VetroThemePreset.CUSTOM) null else preset.desktopSpec().family }
-        var selectedFamilyTab by remember { mutableStateOf(activeFamily ?: VetroThemeFamily.BASICS) }
-        var showCustomTab by remember { mutableStateOf(preset == VetroThemePreset.CUSTOM) }
-
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VetroThemeFamily.entries.forEach { family ->
-                DesktopSelectablePill(family.label, selected = !showCustomTab && selectedFamilyTab == family) {
-                    showCustomTab = false
-                    selectedFamilyTab = family
-                }
-            }
-            DesktopSelectablePill("Custom Theme Studio", selected = showCustomTab) {
-                showCustomTab = true
-            }
-        }
-
-        if (!showCustomTab) {
-            val filtered = DESKTOP_VETRO_THEMES.filter { it.family == selectedFamilyTab }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                filtered.forEach { spec ->
-                    val selected = !followArt && preset == spec.preset
-                    Surface(
-                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(if (selected) 1.5.dp else 0.85.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.width(190.dp).clip(RoundedCornerShape(12.dp)).clickable {
-                            DesktopSettings.setFollowAlbumArt(false)
-                            DesktopSettings.setVetroThemePreset(spec.preset)
-                            DesktopSettings.setThemeMode(if (spec.preferDark) DesktopThemeMode.DARK else DesktopThemeMode.LIGHT)
-                        },
-                    ) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(listOf(spec.accentDark, spec.secondaryGlow))))
-                            Column {
-                                Text(spec.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-                                Text(if (spec.preferDark) "Dark base" else "Light base", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            DesktopSettingsToggleRow("Dark Base Canvas", "Turn off for crisp airy light custom surfaces.", customDark) { isDark ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(isDark, customPrimary, customSecondary, customBackdrop)
-            }
-            Text("Quick Primary Swatches", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(0xFFF97316L, 0xFF38BDF8L, 0xFFA855F7L, 0xFF10B981L, 0xFFE11D48L, 0xFFFACC15L, 0xFFEC4899L).forEach { argb ->
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(argb.toInt()))
-                            .border(if (customPrimary == argb) 2.dp else 1.dp, Color.White, CircleShape)
-                            .clickable {
-                                DesktopSettings.setFollowAlbumArt(false)
-                                val (p, s, b) = generateDesktopLightThemeStops(argb)
-                                DesktopSettings.setCustomTheme(customDark, if (customDark) argb else p, s, b)
-                            },
-                    )
-                }
-            }
-            CustomRgbSlidersRow("Primary Accent", customPrimary) { updated ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(customDark, updated, customSecondary, customBackdrop)
-            }
-            CustomRgbSlidersRow("Secondary Aura Glow", customSecondary) { updated ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(customDark, customPrimary, updated, customBackdrop)
-            }
-            CustomRgbSlidersRow("Backdrop Base Tint", customBackdrop) { updated ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(customDark, customPrimary, customSecondary, updated)
-            }
-        }
-    }
-
-    DesktopSettingsGroupCard("Font, Effects & Visual Options (Phone Parity)") {
-        Text("Font", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DesktopAppFont.entries.forEach { f ->
-                DesktopSelectablePill(f.label, selected = appFont == f) { DesktopSettings.setAppFont(f) }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        DesktopSettingsToggleRow("Liquid Glass", "Apple Music frosted/clear glass material across bars, popups & panels.", liquidGlass) {
-            DesktopSettings.setLiquidGlass(it)
-        }
-        if (liquidGlass) {
-            DesktopSettingsToggleRow("Glass Performance", "Lighter translucent blur passes for smoother frame pacing.", glassPerformance) {
-                DesktopSettings.setGlassPerformance(it)
-            }
-            DesktopSettingsToggleRow("Progressive Blur", "Smoothly fade and blur chrome beneath headers and album banners.", progressiveBlur) {
-                DesktopSettings.setProgressiveBlur(it)
-            }
-        }
+    DesktopSettingsGroupCard("Artwork & Player Display Options") {
         DesktopSettingsToggleRow("Full-Screen Album & Playlist Cover", "Stretch artwork backdrops smoothly across detail headers.", fullBleedCover) {
             DesktopSettings.setFullBleedDetailArtwork(it)
         }
@@ -1480,39 +1929,20 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
         DesktopSettingsToggleRow("Reduce Animations", "Simplify motion transitions and aura movement.", reduceAnimation) {
             DesktopSettings.setReduceAnimation(it)
         }
-        DesktopSettingsToggleRow("Reduce Dynamic Blur", "Disable soft blur on inactive synced lyrics for sharp flat text.", reduceDynamicBlur) {
+        DesktopSettingsToggleRow("Reduce Dynamic Blur", "Disable soft blur on inactive synced lyrics.", reduceDynamicBlur) {
             DesktopSettings.setReduceDynamicBlur(it)
         }
-        DesktopSettingsToggleRow("Disable Blend Effects", "Turn off ambient aura blending over dark/light canvases.", disableBlendEffects) {
+        DesktopSettingsToggleRow("Disable Blend Effects", "Turn off ambient aura blending over canvases.", disableBlendEffects) {
             DesktopSettings.setDisableBlendEffects(it)
         }
-        DesktopSettingsToggleRow("Hide Lyrics Preview", "Hide compact inline lyrics preview under player controls.", hideLyricsPreview) {
+        DesktopSettingsToggleRow("Hide Lyrics Preview", "Hide compact inline lyrics preview under controls.", hideLyricsPreview) {
             DesktopSettings.setHideLyricsPreview(it)
         }
-        DesktopSettingsToggleRow("Hide Player Handle", "Hide subtle top grab pill inside the full-screen preview.", hidePlayerHandle) {
+        DesktopSettingsToggleRow("Hide Player Handle", "Hide subtle top grab pill inside Now Playing.", hidePlayerHandle) {
             DesktopSettings.setHidePlayerHandle(it)
         }
-        DesktopSettingsToggleRow("Hide Volume Bar in Preview", "Minimal player layout hiding bottom sound bar (also in 3-dot menu).", hideVolumeBar) {
+        DesktopSettingsToggleRow("Hide Volume Bar in Preview", "Minimal player layout hiding bottom sound bar.", hideVolumeBar) {
             DesktopSettings.setHideVolumeBar(it)
-        }
-    }
-
-    DesktopSettingsGroupCard("Now Playing Artwork & Seekbar") {
-        Text("Artwork Layout", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ArtworkStyle.entries.forEach { style ->
-                DesktopSelectablePill(style.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }, artworkStyle == style) {
-                    DesktopSettings.setArtworkStyle(style)
-                }
-            }
-        }
-        Text("Seekbar Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SeekbarStyle.entries.forEach { s ->
-                DesktopSelectablePill(s.name.lowercase().replaceFirstChar { it.uppercase() }, seekbarStyle == s) {
-                    DesktopSettings.setSeekbarStyle(s)
-                }
-            }
         }
     }
 }
@@ -1621,6 +2051,97 @@ private fun NetworkSettingsSection(controller: DesktopAppController) {
             }) { Text("Save Proxy") }
         }
     }
+
+    val wifiRunning by DesktopWifiAndConnect.running.collectAsState()
+    val wifiUrl by DesktopWifiAndConnect.url.collectAsState()
+    val stagedFiles by DesktopWifiAndConnect.stagedFiles.collectAsState()
+    val peers by DesktopWifiAndConnect.nearbyPeers.collectAsState()
+    val discovering by DesktopWifiAndConnect.discovering.collectAsState()
+    val transferring by DesktopWifiAndConnect.transferring.collectAsState()
+    val receivedFiles by DesktopWifiAndConnect.receivedFiles.collectAsState()
+
+    DesktopSettingsGroupCard("Offline Wi-Fi File Transfer & VetroWave Connect LAN") {
+        Text(
+            text = if (wifiRunning && wifiUrl != null) {
+                "Active on $wifiUrl · Same Wi-Fi/Hotspot offline transfer & remote playback control"
+            } else {
+                "Transfer music offline with VetroWave Android and allow local network remote control."
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                if (wifiRunning) DesktopWifiAndConnect.stop() else DesktopWifiAndConnect.start(controller)
+            }) {
+                Text(if (wifiRunning) "Stop LAN Host" else "Start LAN Host")
+            }
+            OutlinedButton(
+                onClick = { DesktopWifiAndConnect.discoverPeers() },
+                enabled = !discovering,
+            ) {
+                Text(if (discovering) "Searching..." else "Search Nearby Phones")
+            }
+            OutlinedButton(onClick = {
+                val chooser = JFileChooser().apply { isMultiSelectionEnabled = true }
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    DesktopWifiAndConnect.stageFiles(chooser.selectedFiles.toList())
+                }
+            }) {
+                Text("Select Tracks to Send (${stagedFiles.size})")
+            }
+            OutlinedButton(onClick = { openLocalFolder(DesktopWifiAndConnect.receivedDir.absolutePath, controller) }) {
+                Text("Show Received (${receivedFiles.size})")
+            }
+        }
+        peers.forEach { peer ->
+            Surface(
+                color = glassContainerColor(0.24f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(peer.deviceName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text("${peer.files.size} tracks staged · ${peer.baseUrl}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (stagedFiles.isNotEmpty()) {
+                            Button(
+                                onClick = {
+                                    DesktopWifiAndConnect.pushStagedToPeer(peer) { sent, total ->
+                                        controller.showToast("Sent $sent/$total tracks to ${peer.deviceName}")
+                                    }
+                                },
+                                enabled = !transferring,
+                            ) { Text("Send Staged") }
+                        }
+                        if (peer.files.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    DesktopWifiAndConnect.pullAllFromPeer(peer) { saved, total ->
+                                        controller.showToast("Saved $saved/$total tracks to Music/VetroWave")
+                                    }
+                                },
+                                enabled = !transferring,
+                            ) { Text("Receive All (${peer.files.size})") }
+                        }
+                    }
+                }
+            }
+        }
+        if (receivedFiles.isNotEmpty()) {
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+            Text("Received Folder (Music/VetroWave · Newest First)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            receivedFiles.take(6).forEachIndexed { idx, f ->
+                Text("${idx + 1}. ${f.file.name} · ${(f.sizeBytes / 1024L).coerceAtLeast(1L)} KB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
 }
 
 @Composable
@@ -1722,7 +2243,7 @@ private fun compareSemver(a: String, b: String): Int {
 
 @Composable
 private fun UpdatesAboutSection(controller: DesktopAppController) {
-    val currentVersion = "2.0.1"
+    val currentVersion = "2.0.2"
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var checkedOnce by remember { mutableStateOf(false) }
@@ -1840,7 +2361,7 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
         Text(
-            text = "Credits: Built on GNU GPL-3.0 foundations including BitChord architecture and open-source Apple Music syllable lyrics parsing.",
+            text = "Credits: Built on GNU GPL-3.0 open-source audio, Kotlin Multiplatform, and Compose Desktop foundations.",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2037,16 +2558,29 @@ private fun DesktopSettingsGroupCard(
     content: @Composable () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    Surface(
-        color = glassContainerColor(if (dark) 0.36f else 0.62f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = glassSpecularBorder(),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
-            content()
+    val style = LocalDesktopGlassStyle.current
+    val fill = when (style) {
+        GlassStyle.CLEAR -> if (dark) Color(0x12FFFFFF) else Color(0x5CEEF1F6)
+        GlassStyle.FROSTED -> if (dark) Color(0x22FFFFFF) else Color(0xAAEEF1F6)
+        GlassStyle.SOLID -> if (dark) Color(0x14FFFFFF) else Color(0xFFEEF1F6)
+    }
+    val edge = if (dark) Color(0x1FFFFFFF) else Color(0x241D2636)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title.uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+        )
+        Surface(
+            color = fill,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(0.5.dp, edge),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                content()
+            }
         }
     }
 }
@@ -2070,6 +2604,70 @@ private fun DesktopSelectablePill(label: String, selected: Boolean, onClick: () 
 }
 
 @Composable
+private fun VetroIosSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val accent = MaterialTheme.colorScheme.primary
+    val brightAccent = (accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f) > 0.78f
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val position by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 700f),
+        label = "vetroIosSwitchThumb",
+    )
+    val stretch by animateFloatAsState(
+        targetValue = if (pressed) 1.18f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
+        label = "vetroIosSwitchStretch",
+    )
+    val track by animateColorAsState(
+        targetValue = if (checked) {
+            accent
+        } else {
+            Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
+        },
+        label = "vetroIosSwitchTrack",
+    )
+    val thumbColor = if (checked && brightAccent) Color(0xFF1C1C1E) else Color.White
+    val trackW = 64.dp
+    val trackH = 28.dp
+    val thumbW = 40.dp
+    val thumbH = 24.dp
+    val pad = 2.dp
+    Box(
+        modifier = modifier
+            .size(trackW, trackH)
+            .clip(CircleShape)
+            .background(track)
+            .toggleable(
+                value = checked,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    val travel = (trackW - thumbW - pad * 2).toPx()
+                    translationX = pad.toPx() + travel * position
+                    transformOrigin = TransformOrigin(if (checked) 1f else 0f, 0.5f)
+                    scaleX = stretch
+                }
+                .size(thumbW, thumbH)
+                .shadow(2.dp, CircleShape)
+                .background(thumbColor, CircleShape),
+        )
+    }
+}
+
+@Composable
 private fun DesktopSettingsToggleRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -2080,7 +2678,7 @@ private fun DesktopSettingsToggleRow(title: String, subtitle: String, checked: B
             Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        VetroIosSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
