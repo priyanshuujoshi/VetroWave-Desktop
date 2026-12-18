@@ -190,8 +190,8 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 
 1. Click **Download for Windows** above to open the latest **`v2.0.2`** release on GitHub.
 2. Pick your preferred Windows x64 package:
-   - **`VetroWave-Desktop-v2.0.2-win-x64-setup.exe`** *(Recommended — compact ~140 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
-   - **`VetroWave-Desktop-v2.0.2-win-x64.msi`** *(Enterprise / standard MSI package)*
+   - **`VetroWave-Desktop-v2.0.2-win-x64-setup.exe`** *(Recommended — compact ~150 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
+   - **`VetroWave-Desktop-v2.0.2-win-x64.msi`** *(~744 KB MSI package launching the identical branded Dark Glass Setup Wizard + `/qn` silent deploy)*
    - **`VetroWave-Desktop-v2.0.2-win-x64-portable.zip`** *(Zero-install offline portable archive)*
 3. Future releases can be checked, downloaded, and installed directly inside **Settings → Updates** (<kbd>F1</kbd>).
 

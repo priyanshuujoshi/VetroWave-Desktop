@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+      Id="*"
+      Name="VetroWave Desktop"
+      Language="1033"
+      Version="2.0.2.0"
+      Manufacturer="Priyanshu Joshi"
+      UpgradeCode="E4F9D2B1-7D24-4A18-9A40-9C640F202002">
+
+    <Package
+        InstallerVersion="405"
+        Compressed="yes"
+        InstallScope="perUser"
+        Platform="x64"
+        Description="VetroWave Desktop Setup Wizard"
+        Comments="Liquid Glass YouTube Music Player" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of VetroWave Desktop is already installed." />
+    <Media Id="1" />
+
+    <!-- VetroWave branding icons and dark-glass WiX bitmaps (no generic red CD-ROM banners) -->
+    <Icon Id="VetroWaveIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="VetroWaveIcon" />
+    <!-- VetroWaveSetup.exe registers the branded Uninstall entry under HKCU -->
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+
+    <Binary Id="VetroSetupExe" SourceFile="$(var.SetupExePath)" />
+    <Binary Id="VetroDialogBmp" SourceFile="$(var.DialogBmp)" />
+    <Binary Id="VetroBannerBmp" SourceFile="$(var.BannerBmp)" />
+
+    <!-- Interactive launch runs our Obsidian Liquid Glass WPF wizard -->
+    <CustomAction
+        Id="RunVetroSetupInteractive"
+        BinaryKey="VetroSetupExe"
+        ExeCommand=""
+        Execute="immediate"
+        Return="ignore" />
+
+    <!-- Silent /qn install runs headless install without UI -->
+    <CustomAction
+        Id="RunVetroSetupSilent"
+        BinaryKey="VetroSetupExe"
+        ExeCommand="--silent"
+        Execute="immediate"
+        Return="check" />
+
+    <!-- MsiExec uninstall runs clean VetroWave removal -->
+    <CustomAction
+        Id="RunVetroSetupUninstall"
+        BinaryKey="VetroSetupExe"
+        ExeCommand="--silent --uninstall"
+        Execute="immediate"
+        Return="ignore" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="VetroWave" />
+      </Directory>
+    </Directory>
+
+    <ComponentGroup Id="InstallerStateComponents" Directory="INSTALLFOLDER">
+      <Component Id="MsiMarker" Guid="91A2E518-2D42-4842-A53E-71C9C0202002">
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RegistryValue
+            Root="HKCU"
+            Key="Software\VetroWave"
+            Name="MsiInstalledVersion"
+            Type="string"
+            Value="2.0.2"
+            KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="ProductFeature" Title="VetroWave Desktop" Level="1">
+      <ComponentGroupRef Id="InstallerStateComponents" />
+    </Feature>
+
+    <UI />
+
+    <InstallUISequence>
+      <Custom Action="RunVetroSetupInteractive" Before="ExecuteAction">UILevel &gt;= 3</Custom>
+    </InstallUISequence>
+
+    <InstallExecuteSequence>
+      <Custom Action="RunVetroSetupSilent" After="InstallFinalize">NOT Installed AND UILevel = 2</Custom>
+      <Custom Action="RunVetroSetupUninstall" After="RemoveFiles">Installed AND REMOVE="ALL"</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>
