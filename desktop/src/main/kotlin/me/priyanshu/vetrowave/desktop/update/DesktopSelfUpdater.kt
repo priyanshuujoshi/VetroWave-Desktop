@@ -32,6 +32,7 @@ object DesktopSelfUpdater {
 
     private val markdownImageRegex = Regex("!\\[[^\\]]*]\\([^)]*\\)")
     private val markdownLinkRegex = Regex("\\[([^\\]]+)]\\([^)]+\\)")
+    private val htmlTagRegex = Regex("</?[a-zA-Z][^>]*>")
     private val headingPrefixRegex = Regex("^#{1,6}\\s*")
     private val bulletPrefixRegex = Regex("^[-*]\\s+")
 
@@ -51,6 +52,7 @@ object DesktopSelfUpdater {
                 continue
             }
             line = markdownLinkRegex.replace(line, "$1")
+            line = htmlTagRegex.replace(line, "")
             line = headingPrefixRegex.replace(line, "")
             line = bulletPrefixRegex.replace(line, "• ")
             line = line.replace("**", "").replace("__", "").replace("`", "")
@@ -152,18 +154,25 @@ object DesktopSelfUpdater {
                 val entry = entries.nextElement()
                 var rel = entry.name.replace('\\', '/')
                 if (rel.startsWith("VetroWave/", ignoreCase = true)) {
-                    rel = rel.removePrefix("VetroWave/").removePrefix("vetrowave/")
+                    rel = rel.substring("VetroWave/".length)
                 }
                 if (rel.isEmpty() || rel == "/") continue
-                val dest = File(targetStageDir, rel.replace('/', File.separatorChar))
+                val isDir = entry.isDirectory || rel.endsWith("/")
+                val cleanRel = rel.trimEnd('/')
+                if (cleanRel.isEmpty()) continue
+                val dest = File(targetStageDir, cleanRel.replace('/', File.separatorChar))
                 val destCanonical = dest.canonicalPath
                 if (!destCanonical.startsWith(rootCanonical, ignoreCase = true) && destCanonical != targetStageDir.canonicalPath) {
                     throw SecurityException("Blocked unsafe zip entry: ${entry.name}")
                 }
-                if (entry.isDirectory) {
+                if (isDir) {
+                    if (dest.isFile) dest.delete()
                     dest.mkdirs()
                 } else {
-                    dest.parentFile?.mkdirs()
+                    dest.parentFile?.let { parent ->
+                        if (parent.isFile) parent.delete()
+                        parent.mkdirs()
+                    }
                     zip.getInputStream(entry).use { input ->
                         dest.outputStream().use { output -> input.copyTo(output, bufferSize = 64 * 1024) }
                     }

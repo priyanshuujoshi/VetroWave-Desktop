@@ -202,4 +202,46 @@ class DesktopParityAndBridgeTest {
         assertEquals(null, defaults.channelDataSyncId)
         assertEquals(null, defaults.channelAuthUser)
     }
+
+    @Test
+    fun `self updater extracts backslash directory entries and strips inline kbd html tags`() {
+        val tmpRoot = Files.createTempDirectory("vw_backslash_zip_test").toFile()
+        try {
+            val zipFile = File(tmpRoot, "backslash-update.zip")
+            ZipOutputStream(zipFile.outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("VetroWave\\"))
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave\\VetroWave.exe"))
+                zos.write("exe-bytes".toByteArray())
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave\\app\\"))
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave\\app\\desktop-2.0.6.jar"))
+                zos.write("jar-bytes".toByteArray())
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave\\runtime\\"))
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave\\runtime\\legal\\"))
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave\\runtime\\legal\\java.base\\"))
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave\\runtime\\legal\\java.base\\ADDITIONAL_LICENSE_INFO"))
+                zos.write("GPLv2+CPE".toByteArray())
+                zos.closeEntry()
+            }
+            val stageDir = DesktopSelfUpdater.extractStagedZip(zipFile, File(tmpRoot, "staged"))
+            val licenseFile = File(stageDir, "runtime/legal/java.base/ADDITIONAL_LICENSE_INFO")
+            assertTrue(licenseFile.isFile)
+            assertEquals("GPLv2+CPE", licenseFile.readText())
+
+            val notes = DesktopSelfUpdater.formatReleaseNotes(
+                "- Press <kbd>F1</kbd> or go to Settings -> Updates.",
+            )
+            assertFalse(notes.contains("<kbd>"))
+            assertFalse(notes.contains("</kbd>"))
+            assertTrue(notes.contains("• Press F1 or go to Settings -> Updates."))
+        } finally {
+            tmpRoot.deleteRecursively()
+        }
+    }
 }

@@ -2309,11 +2309,11 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("What's New in v2.0.5", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text("What's New in v2.0.6", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            text = "• YouTube Music Playlists Sync Fix: Signed-in YouTube Music playlists (created, saved, mixes, and Liked Music) now load immediately in Playlists & Sidebar without waiting behind full song library pagination\n" +
-                "• Google Sign-In & Channel Persistence: Captures full YouTube Music session scope (`ytcfg`) on sign-in, remembers your selected Google / Brand channel across restarts, and auto-detects Brand Account libraries\n" +
-                "• Includes all v2.0.4 self-updating Install & Restart, readable Update Popup, and Album/Playlist Gradient toggle",
+            text = "• Self-Updater ZIP Extraction Fix: Fixed a staging error (`runtime\\legal\\java.base\\ADDITIONAL_LICENSE_INFO`) where ZIP directory entries using Windows backslashes failed to create subdirectories during in-app updates\n" +
+                "• Release Packaging & Clean Changelog UI: Portable update archives now use standard POSIX `/` paths for seamless upgrades from older versions, and inline HTML tags like `<kbd>` are stripped cleanly in the update dialog\n" +
+                "• Includes all v2.0.5 YouTube Music playlists sync, Google channel persistence, and v2.0.4 self-update & gradient toggle features",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

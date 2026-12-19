@@ -16,7 +16,7 @@
   </p>
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.5%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.6%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
     <a href="https://github.com/priyanshuujoshi/VetroWave">
       <img src="https://img.shields.io/badge/Companion-VetroWave%20Android-10b981?style=for-the-badge&logo=android&logoColor=white" alt="VetroWave Android" />
@@ -26,8 +26,8 @@
     </a>
   </p>
   <p>
-    <a href="#update-highlights--whats-new-in-v205"><strong>What's New</strong></a> &nbsp;·&nbsp;
-    <a href="#feature-comparison-v204--v205"><strong>v2.0.4 vs v2.0.5</strong></a> &nbsp;·&nbsp;
+    <a href="#update-highlights--whats-new-in-v206"><strong>What's New</strong></a> &nbsp;·&nbsp;
+    <a href="#feature-comparison-v205--v206"><strong>v2.0.5 vs v2.0.6</strong></a> &nbsp;·&nbsp;
     <a href="#visual-showcase"><strong>Showcase</strong></a> &nbsp;·&nbsp;
     <a href="#themes--appearance-options"><strong>Themes</strong></a> &nbsp;·&nbsp;
     <a href="#download--installation"><strong>Download</strong></a> &nbsp;·&nbsp;
@@ -43,13 +43,18 @@
 
 ---
 
-## Update Highlights & What's New in v2.0.5
+## Update Highlights & What's New in v2.0.6
 
 <div align="center">
-  <img src="screenshots/release-highlights.png" alt="VetroWave Desktop v2.0.5 Feature Highlights" width="100%" />
+  <img src="screenshots/release-highlights.png" alt="VetroWave Desktop v2.0.6 Feature Highlights" width="100%" />
 </div>
 
 <br />
+
+- **Self-Updater ZIP Staging Fix:** Fixed a staging failure (`staged-v2.0.x\runtime\legal\java.base\ADDITIONAL_LICENSE_INFO (The system cannot find the path specified)`) caused by Windows backslash directory entries in ZIP archives. Portable release archives are now packaged with POSIX `/` directory separators for seamless in-app upgrades from `v2.0.4+` as well as future releases.
+- **Clean In-App Changelog Formatting:** Strips inline HTML tags (`<kbd>`, etc.) inside the **New update available** modal instead of showing raw markup.
+
+### Previous (`v2.0.5`)
 
 - **YouTube Music Playlists Sync Fix:** Signed-in YouTube Music playlists (user-created, saved, radio mixes, and Liked Music) now fetch concurrently via `libraryPlaylistsAll` and appear immediately inside **All Playlists** and the **Sidebar Playlists** list without blocking behind full Library Songs pagination or failing if non-playlist shelves are still loading.
 - **Google Sign-In Session & Brand Channel Persistence:** Captures live `ytcfg` identity (`DELEGATED_SESSION_ID`, `DATASYNC_ID`, `SESSION_INDEX`) during Chrome sign-in, persists the active Google / Brand channel across restarts, applies `Innertube.selectChannel` before Library loads, and automatically detects Brand Account playlists when switching or resuming sessions.
@@ -75,7 +80,14 @@
 
 ---
 
-## Feature Comparison (`v2.0.4 → v2.0.5`)
+## Feature Comparison (`v2.0.5 → v2.0.6`)
+
+| Feature Area | Previous (`v2.0.5`) | New (`v2.0.6`) |
+| :--- | :--- | :--- |
+| **In-App Update ZIP Staging** | Failed on Windows `\` directory entries (`java.base\ADDITIONAL_LICENSE_INFO`) | POSIX `/` release ZIP packaging + backslash-safe `DesktopSelfUpdater.extractStagedZip` |
+| **Changelog Dialog Markup** | Rendered literal `<kbd>F1</kbd>` tags | Strips inline HTML tags (`<kbd>`, etc.) cleanly |
+
+### Previous (`v2.0.4 → v2.0.5`)
 
 | Feature Area | Previous (`v2.0.4`) | New (`v2.0.5`) |
 | :--- | :--- | :--- |
@@ -205,16 +217,16 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 <div align="center">
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.5%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.6%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
   </p>
 </div>
 
-1. Click **Download for Windows** above to open the latest **`v2.0.5`** release on GitHub.
+1. Click **Download for Windows** above to open the latest **`v2.0.6`** release on GitHub.
 2. Pick your preferred Windows x64 package:
-   - **`VetroWave-Desktop-v2.0.5-win-x64-setup.exe`** *(Recommended — compact ~154 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
-   - **`VetroWave-Desktop-v2.0.5-win-x64.msi`** *(~762 KB MSI package launching the identical branded Dark Glass Setup Wizard + `/qn` silent deploy)*
-   - **`VetroWave-Desktop-v2.0.5-win-x64-portable.zip`** *(Zero-install offline portable archive)*
+   - **`VetroWave-Desktop-v2.0.6-win-x64-setup.exe`** *(Recommended — compact ~154 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
+   - **`VetroWave-Desktop-v2.0.6-win-x64.msi`** *(~762 KB MSI package launching the identical branded Dark Glass Setup Wizard + `/qn` silent deploy)*
+   - **`VetroWave-Desktop-v2.0.6-win-x64-portable.zip`** *(Zero-install offline portable archive)*
 3. Existing installs update automatically in-app (**Download Now → Install & Restart**) from **Settings → Updates** (<kbd>F1</kbd>).
 
 ### Option B — Build From Source

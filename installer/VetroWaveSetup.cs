@@ -21,10 +21,10 @@ namespace VetroWaveSetup
 {
     public class Program
     {
-        private const string AppVersion = "2.0.5";
-        private const string PackageFileName = "VetroWave-Desktop-v2.0.5-win-x64-portable.zip";
+        private const string AppVersion = "2.0.6";
+        private const string PackageFileName = "VetroWave-Desktop-v2.0.6-win-x64-portable.zip";
         private const string DownloadUrl =
-            "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/download/v2.0.5/VetroWave-Desktop-v2.0.5-win-x64-portable.zip";
+            "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/download/v2.0.6/VetroWave-Desktop-v2.0.6-win-x64-portable.zip";
         private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VetroWave";
 
         [STAThread]
