@@ -42,4 +42,32 @@ class DesktopParityAndBridgeTest {
         // Return value depends on headless CI/desktop session, but probing must never throw.
         DesktopTrayManager.isSupported()
     }
+
+    @Test
+    fun `wifi connect formatTransferBytes formats B KB MB and GB accurately`() {
+        assertEquals("0 B", DesktopWifiAndConnect.formatTransferBytes(-5L))
+        assertEquals("0 B", DesktopWifiAndConnect.formatTransferBytes(0L))
+        assertEquals("256 B", DesktopWifiAndConnect.formatTransferBytes(256L))
+        assertEquals("2.0 KB", DesktopWifiAndConnect.formatTransferBytes(2048L))
+        assertEquals("1.0 MB", DesktopWifiAndConnect.formatTransferBytes(1024L * 1024L))
+        assertEquals("2.25 GB", DesktopWifiAndConnect.formatTransferBytes((2.25 * 1024 * 1024 * 1024).toLong()))
+    }
+
+    @Test
+    fun `wifi connect transferProgress calculates bounded fraction and percent`() {
+        val tp = DesktopWifiAndConnect.TransferProgress(
+            fileId = "id1",
+            fileName = "master.flac",
+            direction = DesktopWifiAndConnect.TransferDirection.SEND,
+            bytesTransferred = 50_000_000L,
+            totalBytes = 200_000_000L,
+            fileIndex = 1,
+            fileCount = 3,
+            batchTransferredBytes = 50_000_000L,
+            batchTotalBytes = 400_000_000L,
+        )
+        assertEquals(0.25f, tp.fraction, 0.001f)
+        assertEquals(25, tp.percent)
+        assertEquals(0.125f, tp.batchFraction, 0.001f)
+    }
 }

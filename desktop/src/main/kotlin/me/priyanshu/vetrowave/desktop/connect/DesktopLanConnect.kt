@@ -3,6 +3,7 @@ package me.priyanshu.vetrowave.desktop.connect
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -92,7 +93,11 @@ object DesktopLanConnect {
 
     private val storageFile = File(File(System.getProperty("user.home"), ".vetrowave"), "connect_phones.json")
     private val jsonStore = Json { ignoreUnknownKeys = true; prettyPrint = true }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, err ->
+        System.err.println("[DesktopLanConnect] Background error: ${err.message}")
+        _scanning.value = false
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)

@@ -237,7 +237,7 @@ private enum class DesktopSettingsCategory(
     ),
     UPDATES(
         "Updates",
-        "Current VetroWave 2.0.2 build info and latest GitHub release downloads.",
+        "Current VetroWave 2.0.3 build info and latest GitHub release downloads.",
         Icons.Rounded.SystemUpdate,
         "updates version release github download changelog",
     ),
@@ -554,7 +554,7 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "VetroWave 2.0.2 · GPL-3.0",
+                        text = "VetroWave 2.0.3 · GPL-3.0",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -2243,7 +2243,7 @@ private fun compareSemver(a: String, b: String): Int {
 
 @Composable
 private fun UpdatesAboutSection(controller: DesktopAppController) {
-    val currentVersion = "2.0.2"
+    val currentVersion = "2.0.3"
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var checkedOnce by remember { mutableStateOf(false) }
@@ -2359,6 +2359,15 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
                 Text("Open GitHub Releases")
             }
         }
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        Text("What's New in v2.0.3", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = "• Live Wi-Fi Transfer Size & Progress: dynamically shows file & batch sizes in GB / MB / KB along with real-time bytes transferred, speed (MB/s), percentage, and Cancel control\n" +
+                "• Live Web Portal XHR Progress: phone/browser uploads show real-time MB/GB upload bars\n" +
+                "• Stability & Socket Hardening: atomic .part file staging on receive, clean thread-pool shutdown, CoroutineExceptionHandler isolation, and HttpURLConnection cleanup",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
         Text(
             text = "Credits: Built on GNU GPL-3.0 open-source audio, Kotlin Multiplatform, and Compose Desktop foundations.",

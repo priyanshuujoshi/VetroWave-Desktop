@@ -48,11 +48,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -426,6 +428,7 @@ fun DesktopTransferAndConnectScreen(controller: DesktopAppController) {
     val dropPeers by DesktopWifiAndConnect.nearbyPeers.collectAsState()
     val discovering by DesktopWifiAndConnect.discovering.collectAsState()
     val transferring by DesktopWifiAndConnect.transferring.collectAsState()
+    val transferProgress by DesktopWifiAndConnect.transferProgress.collectAsState()
     val receivedFiles by DesktopWifiAndConnect.receivedFiles.collectAsState()
 
     val connectPhones by DesktopLanConnect.phones.collectAsState()
@@ -726,14 +729,94 @@ fun DesktopTransferAndConnectScreen(controller: DesktopAppController) {
                         }
                     }
 
+                    transferProgress?.let { tp ->
+                        val actionLabel = if (tp.direction == DesktopWifiAndConnect.TransferDirection.RECEIVE) "Receiving" else "Sending"
+                        val transferredText = DesktopWifiAndConnect.formatTransferBytes(tp.bytesTransferred)
+                        val totalText = if (tp.totalBytes > 0L) DesktopWifiAndConnect.formatTransferBytes(tp.totalBytes) else "..."
+                        val speedText = if (tp.bytesPerSec > 0L) " · ${DesktopWifiAndConnect.formatTransferBytes(tp.bytesPerSec)}/s" else ""
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (tp.fileCount > 1) {
+                                            "$actionLabel (${tp.fileIndex}/${tp.fileCount}): ${tp.fileName}"
+                                        } else {
+                                            "$actionLabel: ${tp.fileName}"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (transferring) {
+                                        TextButton(onClick = { DesktopWifiAndConnect.cancelTransfer() }) {
+                                            Text("Cancel")
+                                        }
+                                    }
+                                }
+                                if (tp.totalBytes > 0L) {
+                                    LinearProgressIndicator(
+                                        progress = { tp.fraction },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                } else {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = if (tp.totalBytes > 0L) {
+                                            "$transferredText / $totalText · ${tp.percent}%$speedText"
+                                        } else {
+                                            "$transferredText transferred$speedText"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    if (tp.fileCount > 1 && tp.batchTotalBytes > 0L) {
+                                        Text(
+                                            text = "Batch: ${DesktopWifiAndConnect.formatTransferBytes(tp.batchTransferredBytes)} / ${DesktopWifiAndConnect.formatTransferBytes(tp.batchTotalBytes)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (transferModeIsSend) {
                         HorizontalDivider(thickness = 0.5.dp, color = cardEdge)
+                        val stagedTotalSize = DesktopWifiAndConnect.formatTransferBytes(stagedFiles.sumOf { it.file.length().coerceAtLeast(0L) })
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Staged Tracks to Send (${stagedFiles.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = if (stagedFiles.isNotEmpty()) {
+                                    "Staged Tracks to Send (${stagedFiles.size} · $stagedTotalSize)"
+                                } else {
+                                    "Staged Tracks to Send (0)"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = {
                                     val chooser = JFileChooser().apply { isMultiSelectionEnabled = true }
@@ -755,7 +838,12 @@ fun DesktopTransferAndConnectScreen(controller: DesktopAppController) {
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    Text(sf.file.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = "${sf.file.name} · ${DesktopWifiAndConnect.formatTransferBytes(sf.file.length())}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                                 IconButton(onClick = { DesktopWifiAndConnect.removeStagedFile(sf.id) }, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Rounded.Close, contentDescription = "Remove", modifier = Modifier.size(15.dp))
@@ -768,42 +856,72 @@ fun DesktopTransferAndConnectScreen(controller: DesktopAppController) {
                         HorizontalDivider(thickness = 0.5.dp, color = cardEdge)
                         Text("Nearby VetroWave Wi-Fi Drop Receivers", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         dropPeers.forEach { peer ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(peer.deviceName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                    Text("${peer.files.size} tracks staged · ${peer.baseUrl}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (stagedFiles.isNotEmpty()) {
-                                        Button(
-                                            onClick = {
-                                                DesktopWifiAndConnect.pushStagedToPeer(peer) { sent, total ->
-                                                    controller.showToast("Sent $sent/$total tracks to ${peer.deviceName}")
-                                                }
-                                            },
-                                            enabled = !transferring,
-                                        ) {
-                                            Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(5.dp))
-                                            Text("Send (${stagedFiles.size})")
+                            val peerTotalSize = DesktopWifiAndConnect.formatTransferBytes(peer.files.sumOf { it.sizeBytes.coerceAtLeast(0L) })
+                            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(peer.deviceName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                        Text("${peer.files.size} tracks staged ($peerTotalSize) · ${peer.baseUrl}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (stagedFiles.isNotEmpty()) {
+                                            Button(
+                                                onClick = {
+                                                    DesktopWifiAndConnect.pushStagedToPeer(peer) { sent, total ->
+                                                        controller.showToast("Sent $sent/$total tracks to ${peer.deviceName}")
+                                                    }
+                                                },
+                                                enabled = !transferring,
+                                            ) {
+                                                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(Modifier.width(5.dp))
+                                                Text("Send (${stagedFiles.size})")
+                                            }
+                                        }
+                                        if (peer.files.isNotEmpty()) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    DesktopWifiAndConnect.pullAllFromPeer(peer) { saved, total ->
+                                                        controller.showToast("Saved $saved/$total tracks to Music/VetroWave")
+                                                    }
+                                                },
+                                                enabled = !transferring,
+                                            ) {
+                                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(Modifier.width(5.dp))
+                                                Text("Receive All (${peer.files.size})")
+                                            }
                                         }
                                     }
-                                    if (peer.files.isNotEmpty()) {
-                                        OutlinedButton(
+                                }
+                                peer.files.forEach { remote ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = "${remote.name} · ${DesktopWifiAndConnect.formatTransferBytes(remote.sizeBytes)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        IconButton(
                                             onClick = {
-                                                DesktopWifiAndConnect.pullAllFromPeer(peer) { saved, total ->
-                                                    controller.showToast("Saved $saved/$total tracks to Music/VetroWave")
+                                                DesktopWifiAndConnect.pullSingleFromPeer(peer, remote) { ok, msg ->
+                                                    controller.showToast(if (ok) "Saved $msg" else msg)
                                                 }
                                             },
                                             enabled = !transferring,
+                                            modifier = Modifier.size(26.dp),
                                         ) {
-                                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(5.dp))
-                                            Text("Receive All (${peer.files.size})")
+                                            Icon(Icons.Rounded.Download, contentDescription = "Download track", modifier = Modifier.size(15.dp))
                                         }
                                     }
                                 }
@@ -821,7 +939,7 @@ fun DesktopTransferAndConnectScreen(controller: DesktopAppController) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "${idx + 1}. ${item.file.name} · ${(item.sizeBytes / 1024L).coerceAtLeast(1L)} KB",
+                                    text = "${idx + 1}. ${item.file.name} · ${DesktopWifiAndConnect.formatTransferBytes(item.sizeBytes)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
