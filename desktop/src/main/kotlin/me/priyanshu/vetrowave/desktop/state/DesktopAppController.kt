@@ -40,9 +40,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -178,12 +181,19 @@ class DesktopAppController {
     val sleepTimerAfterTrack = MutableStateFlow(false)
     val searchFocusTrigger = MutableStateFlow(0)
 
-    val currentAppVersion = "2.0.3"
+    val currentAppVersion = "2.0.4"
     val availableUpdate = MutableStateFlow<DesktopReleaseInfo?>(null)
     val updatePopupVisible = MutableStateFlow(false)
     val updateDownloading = MutableStateFlow(false)
+    val updatePreparing = MutableStateFlow(false)
     val updateDownloadProgress = MutableStateFlow(0f)
+    val updateBytesDownloaded = MutableStateFlow(0L)
+    val updateTotalBytes = MutableStateFlow(0L)
+    val updateErrorMessage = MutableStateFlow<String?>(null)
     val downloadedUpdateFile = MutableStateFlow<File?>(null)
+    val stagedUpdate = MutableStateFlow<me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.StagedUpdate?>(null)
+    var onRequestAppRestartExit: (() -> Unit)? = null
+    private var updateDownloadJob: Job? = null
 
     fun checkUpdatesQuietlyOnStartup() {
         scope.launch {
@@ -206,32 +216,9 @@ class DesktopAppController {
                 check(resp.isSuccessful) { "GitHub returned HTTP ${resp.code}" }
                 resp.body?.string() ?: error("Empty response")
             }
-            val parser = Json { ignoreUnknownKeys = true }
-            val releases = parser.parseToJsonElement(body).jsonArray.map { it.jsonObject }
-            val desktopRelease = releases.firstOrNull { relObj ->
-                relObj["assets"]?.jsonArray.orEmpty().any { assetEl ->
-                    val n = assetEl.jsonObject["name"]?.jsonPrimitive?.contentOrNull?.lowercase().orEmpty()
-                    !n.endsWith(".apk") && (n.endsWith(".msi") || n.endsWith(".exe") || (n.endsWith(".zip") && (n.contains("win") || n.contains("desktop") || n.contains("vetrowave"))))
-                }
-            } ?: return@runCatching null
-
-            val tag = desktopRelease["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            val htmlUrl = desktopRelease["html_url"]?.jsonPrimitive?.contentOrNull
-                ?: "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"
-            val notes = desktopRelease["body"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            val assets = desktopRelease["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
-            val picked = assets.firstOrNull { a ->
-                val n = a["name"]?.jsonPrimitive?.contentOrNull?.lowercase().orEmpty()
-                !n.endsWith(".apk") && (n.endsWith(".msi") || n.endsWith(".exe") || n.endsWith(".zip"))
-            } ?: return@runCatching null
-
-            DesktopReleaseInfo(
-                version = tag.ifBlank { currentAppVersion },
-                releaseUrl = htmlUrl,
-                assetName = picked["name"]?.jsonPrimitive?.contentOrNull,
-                assetUrl = picked["browser_download_url"]?.jsonPrimitive?.contentOrNull,
-                assetSize = picked["size"]?.jsonPrimitive?.longOrNull,
-                notes = notes.ifBlank { "Latest VetroWave Desktop release on GitHub." },
+            me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.parseReleaseFromGitHubJson(
+                jsonBody = body,
+                fallbackVersion = currentAppVersion,
             )
         }
     }
@@ -247,48 +234,108 @@ class DesktopAppController {
         return 0
     }
 
-    fun downloadAndOpenUpdate(rel: DesktopReleaseInfo) {
-        val url = rel.assetUrl ?: return
-        if (updateDownloading.value) return
-        updateDownloading.value = true
+    fun cancelUpdateDownload() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        updateDownloading.value = false
+        updatePreparing.value = false
         updateDownloadProgress.value = 0f
-        scope.launch {
-            val dlResult = withContext(Dispatchers.IO) {
+        updateBytesDownloaded.value = 0L
+        updateTotalBytes.value = 0L
+    }
+
+    fun downloadUpdate(rel: DesktopReleaseInfo) {
+        val url = rel.assetUrl ?: return
+        if (updateDownloading.value || updatePreparing.value) return
+        updateErrorMessage.value = null
+        updateDownloading.value = true
+        updatePreparing.value = false
+        updateDownloadProgress.value = 0f
+        updateBytesDownloaded.value = 0L
+        updateTotalBytes.value = rel.assetSize ?: 0L
+        updateDownloadJob = scope.launch {
+            val stageResult = withContext(Dispatchers.IO) {
                 runCatching {
                     val dir = File(DesktopSettings.homeDir, "updates").apply { mkdirs() }
-                    val outFile = File(dir, rel.assetName ?: "VetroWave-${rel.version}.bin")
-                    val dlReq = Request.Builder().url(url).build()
-                    Http.client.newCall(dlReq).execute().use { resp ->
-                        check(resp.isSuccessful) { "Download HTTP ${resp.code}" }
-                        val body = resp.body ?: error("Empty download body")
-                        val total = (body.contentLength().takeIf { it > 0 } ?: rel.assetSize ?: 0L)
-                        body.byteStream().use { input ->
-                            outFile.outputStream().use { output ->
-                                val buf = ByteArray(16 * 1024)
-                                var readTotal = 0L
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n <= 0) break
-                                    output.write(buf, 0, n)
-                                    readTotal += n
-                                    if (total > 0L) {
-                                        updateDownloadProgress.value = (readTotal.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    val fileName = rel.assetName ?: "VetroWave-${rel.version}.zip"
+                    val outFile = File(dir, fileName)
+                    val partFile = File(dir, "$fileName.part")
+                    try {
+                        val dlReq = Request.Builder().url(url).build()
+                        Http.client.newCall(dlReq).execute().use { resp ->
+                            check(resp.isSuccessful) { "Download HTTP ${resp.code}" }
+                            val body = resp.body ?: error("Empty download body")
+                            val total = (body.contentLength().takeIf { it > 0 } ?: rel.assetSize ?: 0L)
+                            updateTotalBytes.value = total
+                            body.byteStream().use { input ->
+                                partFile.outputStream().use { output ->
+                                    val buf = ByteArray(64 * 1024)
+                                    var readTotal = 0L
+                                    while (coroutineContext.isActive) {
+                                        val n = input.read(buf)
+                                        if (n <= 0) break
+                                        output.write(buf, 0, n)
+                                        readTotal += n
+                                        updateBytesDownloaded.value = readTotal
+                                        if (total > 0L) {
+                                            updateDownloadProgress.value = (readTotal.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                        }
                                     }
+                                    coroutineContext.ensureActive()
                                 }
                             }
                         }
+                        if (outFile.exists()) outFile.delete()
+                        if (!partFile.renameTo(outFile)) {
+                            partFile.copyTo(outFile, overwrite = true)
+                            partFile.delete()
+                        }
+                    } finally {
+                        if (partFile.exists()) partFile.delete()
                     }
-                    outFile
+                    updateDownloading.value = false
+                    updatePreparing.value = true
+                    me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.prepareDownloadedUpdate(
+                        file = outFile,
+                        version = rel.version,
+                        updatesDir = dir,
+                    )
                 }
             }
             updateDownloading.value = false
-            dlResult.onSuccess { file ->
-                downloadedUpdateFile.value = file
-                showToast("Downloaded ${file.name}")
-                runCatching { Desktop.getDesktop().open(file) }
+            updatePreparing.value = false
+            stageResult.onSuccess { staged ->
+                downloadedUpdateFile.value = staged.archiveFile
+                stagedUpdate.value = staged
+                showToast("Update ${rel.version} ready — click Install & Restart.")
             }.onFailure { err ->
-                showToast("Update download failed: ${err.message}")
+                if (err is CancellationException) {
+                    showToast("Update download cancelled.")
+                } else {
+                    updateErrorMessage.value = err.message ?: "Update failed"
+                    showToast("Update failed: ${err.message}")
+                }
             }
+        }
+    }
+
+    fun installUpdateAndRestart(rel: DesktopReleaseInfo) {
+        val staged = stagedUpdate.value ?: return
+        val dir = File(DesktopSettings.homeDir, "updates").apply { mkdirs() }
+        val res = me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.launchStagedUpdateAndScheduleRestart(
+            staged = staged,
+            newVersion = rel.version,
+            updatesDir = dir,
+            onBeforeExit = {
+                scope.launch(Dispatchers.Main) {
+                    delay(80L)
+                    onRequestAppRestartExit?.invoke()
+                }
+            },
+        )
+        res.onFailure { err ->
+            updateErrorMessage.value = err.message ?: "Install failed"
+            showToast("Install failed: ${err.message}")
         }
     }
 

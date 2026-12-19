@@ -78,6 +78,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
@@ -108,6 +109,7 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -2278,6 +2280,7 @@ fun DesktopDetailView(
             val listState = rememberLazyListState()
             val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
             val fullBleedCover by DesktopSettings.fullBleedDetailArtwork.collectAsState()
+            val detailPageGradient by DesktopSettings.detailPageGradient.collectAsState()
 
             val copyShareLink = {
                 val url = when {
@@ -2648,7 +2651,7 @@ fun DesktopDetailView(
             } else {
                 // Album & Playlist Apple Music layout (numbered minimal track rows, large art, Play pill + Shuffle + Add)
                 val artPalette = rememberArtworkPalette(
-                    imageUrl = page.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    imageUrl = if (detailPageGradient) page.thumbnailUrl.artworkAt(CARD_ART_PX) else null,
                     dark = dark,
                     artPx = CARD_ART_PX,
                 )
@@ -2663,13 +2666,19 @@ fun DesktopDetailView(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            heroBg.copy(alpha = if (fullBleedCover) 0.90f else 0.55f),
-                                            MaterialTheme.colorScheme.background,
-                                        ),
-                                    ),
+                                .then(
+                                    if (detailPageGradient) {
+                                        Modifier.background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    heroBg.copy(alpha = if (fullBleedCover) 0.90f else 0.55f),
+                                                    MaterialTheme.colorScheme.background,
+                                                ),
+                                            ),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
                                 ),
                         ) {
                             Column(
@@ -2752,9 +2761,10 @@ fun DesktopDetailView(
                                                 if (tracks.isNotEmpty()) onShufflePlay(tracks)
                                             }
                                             Surface(
-                                                color = Color.White,
-                                                contentColor = Color(0xFF111114),
+                                                color = if (dark || detailPageGradient) Color.White else MaterialTheme.colorScheme.onBackground,
+                                                contentColor = if (dark || detailPageGradient) Color(0xFF111114) else MaterialTheme.colorScheme.background,
                                                 shape = CircleShape,
+                                                shadowElevation = if (!dark && !detailPageGradient) 0.dp else 2.dp,
                                                 modifier = Modifier
                                                     .height(36.dp)
                                                     .clip(CircleShape)
@@ -5508,88 +5518,160 @@ fun DesktopModals(controller: DesktopAppController) {
     val availableUpdate by controller.availableUpdate.collectAsState()
     val updatePopupVisible by controller.updatePopupVisible.collectAsState()
     val updateDownloading by controller.updateDownloading.collectAsState()
+    val updatePreparing by controller.updatePreparing.collectAsState()
     val updateProgress by controller.updateDownloadProgress.collectAsState()
-    val downloadedUpdate by controller.downloadedUpdateFile.collectAsState()
+    val updateBytesDownloaded by controller.updateBytesDownloaded.collectAsState()
+    val updateTotalBytes by controller.updateTotalBytes.collectAsState()
+    val updateError by controller.updateErrorMessage.collectAsState()
+    val stagedUpdate by controller.stagedUpdate.collectAsState()
 
     if (updatePopupVisible && availableUpdate != null) {
         val rel = availableUpdate!!
-        Dialog(onDismissRequest = { if (!updateDownloading) controller.updatePopupVisible.value = false }) {
+        val darkDialog = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+        val modalSurface = if (darkDialog) Color(0xF515171F) else Color(0xF7F7F9FC)
+        val notesSurface = if (darkDialog) Color(0xFF1E2029) else Color(0xFFECEFF5)
+        val formattedNotes = remember(rel.notes) {
+            me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.formatReleaseNotes(rel.notes)
+        }
+        val isNewer = controller.compareSemverVersion(rel.version, controller.currentAppVersion) > 0
+        Dialog(onDismissRequest = { if (!updateDownloading && !updatePreparing) controller.updatePopupVisible.value = false }) {
             ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                 Surface(
-                    color = glassContainerColor(0.92f),
+                    color = modalSurface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = RoundedCornerShape(22.dp),
                     border = glassSpecularBorder(),
-                    modifier = Modifier.width(460.dp),
+                    shadowElevation = 24.dp,
+                    modifier = Modifier.width(480.dp),
                 ) {
-                    Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "New update available",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isNewer) "New update available" else "VetroWave Desktop ${rel.version}",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                val sizeLabel = rel.assetSize?.let {
+                                    " · ${me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.formatBytes(it)}"
+                                }.orEmpty()
+                                Text(
+                                    text = "Version ${rel.version.removePrefix("v")} · Installed: ${controller.currentAppVersion}$sizeLabel",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                             IconButton(
-                                onClick = { if (!updateDownloading) controller.updatePopupVisible.value = false },
-                                modifier = Modifier.size(28.dp),
+                                onClick = { if (!updateDownloading && !updatePreparing) controller.updatePopupVisible.value = false },
+                                modifier = Modifier.size(30.dp),
                             ) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
                             }
                         }
-                        Text(
-                            text = "VetroWave Desktop ${rel.version} is available (currently installed: ${controller.currentAppVersion}).",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+
                         Surface(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                            color = notesSurface,
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp, max = 230.dp),
                         ) {
+                            Box(modifier = Modifier.padding(14.dp).verticalScroll(rememberScrollState())) {
+                                Text(
+                                    text = formattedNotes,
+                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                                )
+                            }
+                        }
+
+                        if (updateDownloading || updatePreparing) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (updatePreparing) {
+                                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                    Text(
+                                        text = "Preparing update package for install...",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { updateProgress },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    val doneText = me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.formatBytes(updateBytesDownloaded)
+                                    val totalText = (updateTotalBytes.takeIf { it > 0L } ?: rel.assetSize)?.let {
+                                        " / ${me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.formatBytes(it)}"
+                                    }.orEmpty()
+                                    Text(
+                                        text = "Downloading update... ${(updateProgress * 100).toInt()}% ($doneText$totalText)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        } else if (stagedUpdate != null) {
                             Text(
-                                text = rel.notes.take(900),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(12.dp).verticalScroll(rememberScrollState()),
+                                text = "Update downloaded and verified. Click Install & Restart to finish updating automatically.",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        if (updateDownloading) {
-                            androidx.compose.material3.LinearProgressIndicator(
-                                progress = { updateProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+
+                        if (!updateError.isNullOrBlank()) {
                             Text(
-                                text = "Downloading ${rel.assetName ?: "update"}... ${(updateProgress * 100).toInt()}%",
+                                text = updateError!!,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.error,
                             )
                         }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            val readyFile = downloadedUpdate
-                            if (readyFile != null && readyFile.exists()) {
+                            val readyStage = stagedUpdate
+                            if (readyStage != null) {
                                 Button(
-                                    onClick = { runCatching { java.awt.Desktop.getDesktop().open(readyFile) } },
-                                    modifier = Modifier.weight(1f),
+                                    onClick = { controller.installUpdateAndRestart(rel) },
+                                    modifier = Modifier.weight(1f).height(42.dp),
                                 ) {
-                                    Text("Install ${readyFile.name}")
+                                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Install & Restart", fontWeight = FontWeight.SemiBold)
                                 }
                             } else if (rel.assetUrl != null) {
                                 Button(
-                                    onClick = { controller.downloadAndOpenUpdate(rel) },
-                                    enabled = !updateDownloading,
-                                    modifier = Modifier.weight(1f),
+                                    onClick = { controller.downloadUpdate(rel) },
+                                    enabled = !updateDownloading && !updatePreparing,
+                                    modifier = Modifier.weight(1f).height(42.dp),
                                 ) {
-                                    Text(if (updateDownloading) "Downloading..." else "Download & Update")
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        when {
+                                            updatePreparing -> "Preparing..."
+                                            updateDownloading -> "Downloading ${(updateProgress * 100).toInt()}%"
+                                            else -> "Download Now"
+                                        },
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 }
                             }
-                            OutlinedButton(
-                                onClick = { if (!updateDownloading) controller.updatePopupVisible.value = false },
-                            ) {
-                                Text("Later")
+                            if (updateDownloading) {
+                                OutlinedButton(
+                                    onClick = { controller.cancelUpdateDownload() },
+                                    modifier = Modifier.height(42.dp),
+                                ) {
+                                    Text("Cancel")
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { if (!updatePreparing) controller.updatePopupVisible.value = false },
+                                    modifier = Modifier.height(42.dp),
+                                ) {
+                                    Text("Later")
+                                }
                             }
                         }
                     }

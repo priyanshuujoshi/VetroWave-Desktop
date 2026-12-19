@@ -85,6 +85,7 @@ data class PersistedDesktopConfig(
     val glassPerformance: Boolean = false,
     val progressiveBlur: Boolean = true,
     val fullBleedDetailArtwork: Boolean = true,
+    val detailPageGradient: Boolean = true,
     val animatedCanvas: Boolean = true,
     val disableArtistVideo: Boolean = false,
     val signatureApiEnabled: Boolean = true,
@@ -183,6 +184,7 @@ object DesktopSettings {
     val glassPerformance = MutableStateFlow(persisted.glassPerformance)
     val progressiveBlur = MutableStateFlow(persisted.progressiveBlur)
     val fullBleedDetailArtwork = MutableStateFlow(persisted.fullBleedDetailArtwork)
+    val detailPageGradient = MutableStateFlow(persisted.detailPageGradient)
     val animatedCanvas = MutableStateFlow(persisted.animatedCanvas)
     val disableArtistVideo = MutableStateFlow(persisted.disableArtistVideo)
     val signatureApiEnabled = MutableStateFlow(persisted.signatureApiEnabled)
@@ -322,6 +324,11 @@ object DesktopSettings {
     fun setFullBleedDetailArtwork(enabled: Boolean) = update {
         fullBleedDetailArtwork.value = enabled
         it.copy(fullBleedDetailArtwork = enabled)
+    }
+
+    fun setDetailPageGradient(enabled: Boolean) = update {
+        detailPageGradient.value = enabled
+        it.copy(detailPageGradient = enabled)
     }
 
     fun setAnimatedCanvas(enabled: Boolean) = update {
@@ -632,6 +639,7 @@ object DesktopSettings {
         glassPerformance.value = parsed.glassPerformance
         progressiveBlur.value = parsed.progressiveBlur
         fullBleedDetailArtwork.value = parsed.fullBleedDetailArtwork
+        detailPageGradient.value = parsed.detailPageGradient
         animatedCanvas.value = parsed.animatedCanvas
         disableArtistVideo.value = parsed.disableArtistVideo
         signatureApiEnabled.value = parsed.signatureApiEnabled

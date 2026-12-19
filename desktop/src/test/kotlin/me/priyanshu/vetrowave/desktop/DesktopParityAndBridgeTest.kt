@@ -6,11 +6,16 @@ import me.priyanshu.vetrowave.desktop.state.DesktopPlayerLayout
 import me.priyanshu.vetrowave.desktop.state.PersistedDesktopConfig
 import me.priyanshu.vetrowave.desktop.tray.DesktopTrayManager
 import me.priyanshu.vetrowave.desktop.ui.DesktopWindowsMedia
+import me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class DesktopParityAndBridgeTest {
 
@@ -69,5 +74,87 @@ class DesktopParityAndBridgeTest {
         assertEquals(0.25f, tp.fraction, 0.001f)
         assertEquals(25, tp.percent)
         assertEquals(0.125f, tp.batchFraction, 0.001f)
+    }
+
+    @Test
+    fun `detailPageGradient defaults to true`() {
+        val defaults = PersistedDesktopConfig()
+        assertTrue(defaults.detailPageGradient)
+    }
+
+    @Test
+    fun `self updater strips markdown images and formatting from release notes`() {
+        val raw = """
+            ## VetroWave Desktop v2.0.3
+
+            ![VetroWave Feature Highlights](https://raw.githubusercontent.com/org/repo/main/banner.png)
+
+            ### What's New in v2.0.3
+            - **Live Wi-Fi Sizes:** Shows sizes in `GB / MB`.
+            - See [GitHub](https://github.com/org/repo) for details.
+        """.trimIndent()
+        val formatted = DesktopSelfUpdater.formatReleaseNotes(raw)
+        assertFalse(formatted.contains("!["))
+        assertFalse(formatted.contains("https://"))
+        assertFalse(formatted.contains("**"))
+        assertFalse(formatted.contains("##"))
+        assertTrue(formatted.contains("• Live Wi-Fi Sizes: Shows sizes in GB / MB."))
+        assertTrue(formatted.contains("• See GitHub for details."))
+    }
+
+    @Test
+    fun `self updater prefers portable zip asset over setup or msi for zero-prompt install`() {
+        val payload = """
+            [
+              {
+                "tag_name": "v2.0.4",
+                "html_url": "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/tag/v2.0.4",
+                "body": "### What's New\n- Self update",
+                "assets": [
+                  { "name": "VetroWave-Desktop-v2.0.4-win-x64.msi", "browser_download_url": "https://example/app.msi", "size": 760000 },
+                  { "name": "VetroWave-Desktop-v2.0.4-win-x64-portable.zip", "browser_download_url": "https://example/app.zip", "size": 150000000 },
+                  { "name": "VetroWave-Desktop-v2.0.4-win-x64-setup.exe", "browser_download_url": "https://example/setup.exe", "size": 154000 }
+                ]
+              }
+            ]
+        """.trimIndent()
+        val parsed = DesktopSelfUpdater.parseReleaseFromGitHubJson(payload, "2.0.3")
+        assertNotNull(parsed)
+        assertEquals("VetroWave-Desktop-v2.0.4-win-x64-portable.zip", parsed!!.assetName)
+        assertEquals("https://example/app.zip", parsed.assetUrl)
+        assertTrue(parsed.notes.contains("• Self update"))
+    }
+
+    @Test
+    fun `self updater extracts staged zip with VetroWave prefix and builds updater script`() {
+        val tmpRoot = Files.createTempDirectory("vw_updater_test").toFile()
+        try {
+            val zipFile = File(tmpRoot, "update.zip")
+            ZipOutputStream(zipFile.outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("VetroWave/VetroWave.exe"))
+                zos.write("exe-bytes".toByteArray())
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("VetroWave/app/desktop-2.0.4.jar"))
+                zos.write("jar-bytes".toByteArray())
+                zos.closeEntry()
+            }
+            val stageDir = DesktopSelfUpdater.extractStagedZip(zipFile, File(tmpRoot, "staged"))
+            assertTrue(File(stageDir, "VetroWave.exe").isFile)
+            assertTrue(File(stageDir, "app/desktop-2.0.4.jar").isFile)
+
+            val script = DesktopSelfUpdater.buildApplyUpdatePowerShellScript(
+                targetPid = 12345L,
+                installDir = File(tmpRoot, "install"),
+                stagedDir = stageDir,
+                archiveFile = zipFile,
+                newVersion = "v2.0.4",
+                logFile = File(tmpRoot, "apply.log"),
+            )
+            assertTrue(script.contains("\$targetPid = 12345"))
+            assertTrue(script.contains("\$newVersion = '2.0.4'"))
+            assertTrue(script.contains("Start-Process -FilePath \$exePath"))
+        } finally {
+            tmpRoot.deleteRecursively()
+        }
     }
 }

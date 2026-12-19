@@ -16,7 +16,7 @@
   </p>
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.3%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.4%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
     <a href="https://github.com/priyanshuujoshi/VetroWave">
       <img src="https://img.shields.io/badge/Companion-VetroWave%20Android-10b981?style=for-the-badge&logo=android&logoColor=white" alt="VetroWave Android" />
@@ -26,8 +26,8 @@
     </a>
   </p>
   <p>
-    <a href="#update-highlights--whats-new-in-v203"><strong>What's New</strong></a> &nbsp;·&nbsp;
-    <a href="#feature-comparison-v202--v203"><strong>v2.0.2 vs v2.0.3</strong></a> &nbsp;·&nbsp;
+    <a href="#update-highlights--whats-new-in-v204"><strong>What's New</strong></a> &nbsp;·&nbsp;
+    <a href="#feature-comparison-v203--v204"><strong>v2.0.3 vs v2.0.4</strong></a> &nbsp;·&nbsp;
     <a href="#visual-showcase"><strong>Showcase</strong></a> &nbsp;·&nbsp;
     <a href="#themes--appearance-options"><strong>Themes</strong></a> &nbsp;·&nbsp;
     <a href="#download--installation"><strong>Download</strong></a> &nbsp;·&nbsp;
@@ -43,13 +43,19 @@
 
 ---
 
-## Update Highlights & What's New in v2.0.3
+## Update Highlights & What's New in v2.0.4
 
 <div align="center">
-  <img src="screenshots/release-highlights.png" alt="VetroWave Desktop v2.0.3 Feature Highlights" width="100%" />
+  <img src="screenshots/release-highlights.png" alt="VetroWave Desktop v2.0.4 Feature Highlights" width="100%" />
 </div>
 
 <br />
+
+- **True Self-Updating Install & Auto-Restart:** Clicking **Download Now** in the update prompt downloads & verifies the release archive in the background with live byte progress and reveals **Install & Restart**, which cleanly swaps the app runtime in-place, updates Windows uninstall metadata, and relaunches the new version automatically (like Android) instead of opening a `.zip` in Explorer.
+- **Crystal-Clear Update Dialog & Clean Changelog Formatting:** Fixed excessive transparency bleed-through behind **New update available** in Clear Glass mode and formatted GitHub release notes cleanly without raw Markdown image tags or symbols.
+- **Album & Playlist Background Gradient Toggle:** Added an on-by-default **Album & Playlist Background Gradient** toggle under **Settings → Appearance** so Light Mode users can turn off artwork-sampled header washes while preserving crisp black/accent Play pill contrast.
+
+### Previous (`v2.0.3`)
 
 - **Live Wi-Fi File Transfer Size & Byte Progress:** Dynamically formats every track, staged queue, nearby peer catalog, and batch size in **GB / MB / KB** across both VetroWave Desktop UI and the offline browser portal, showing real-time **bytes transferred / total**, speed (`MB/s`), percentage bar, single-track pull from nearby phones, and a **Cancel** control.
 - **Real-Time Browser XHR Upload Progress:** Phone/browser uploads to Windows now stream via `XMLHttpRequest` (`upload.onprogress`) so senders see live `MB / MB (pct%)` per track instead of static status text.
@@ -64,14 +70,13 @@
 
 ---
 
-## Feature Comparison (`v2.0.2 → v2.0.3`)
+## Feature Comparison (`v2.0.3 → v2.0.4`)
 
-| Feature Area | Previous (`v2.0.2`) | New (`v2.0.3`) |
+| Feature Area | Previous (`v2.0.3`) | New (`v2.0.4`) |
 | :--- | :--- | :--- |
-| **Wi-Fi Transfer File Sizes** | KB hardcoded in received list; no size on staged tracks | Dynamic **GB / MB / KB** formatting across Staged, Nearby Peer, Received & Web Portal lists |
-| **Live Byte Progress & Controls** | Static toggle button only (`"Send"` / `"Receive All"`) | Real-time **`transferred / total`**, progress bar, **`MB/s`**, single-file remote pull, & **Cancel** |
-| **Web Portal Uploads** | `fetch()` showed `"Sending..."` until finished | Live **`XMLHttpRequest` `upload.onprogress`** showing exact MB/GB uploaded & `%` |
-| **Transfer & Socket Stability** | Wrote directly to target files; `Executors` leaked on restart | Atomic **`.part`** temp staging, clean `ExecutorService` shutdown, `disconnect()` & scope exception guards |
+| **In-App Updates** | Downloaded `-portable.zip` and opened Windows Explorer | **Download Now → Install & Restart** automatically swaps files & relaunches new version |
+| **Update Popup Visuals** | Clear glass modal bled underlying artwork & dumped raw Markdown | Crisp readable modal surface, formatted changelog notes, live MB progress & Cancel |
+| **Album & Playlist Gradient** | Header gradient always enabled | On by default; toggleable off in **Settings → Appearance** for Light Mode |
 
 ---
 
@@ -188,17 +193,17 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 <div align="center">
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.3%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.4%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
   </p>
 </div>
 
-1. Click **Download for Windows** above to open the latest **`v2.0.3`** release on GitHub.
+1. Click **Download for Windows** above to open the latest **`v2.0.4`** release on GitHub.
 2. Pick your preferred Windows x64 package:
-   - **`VetroWave-Desktop-v2.0.3-win-x64-setup.exe`** *(Recommended — compact ~150 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
-   - **`VetroWave-Desktop-v2.0.3-win-x64.msi`** *(~744 KB MSI package launching the identical branded Dark Glass Setup Wizard + `/qn` silent deploy)*
-   - **`VetroWave-Desktop-v2.0.3-win-x64-portable.zip`** *(Zero-install offline portable archive)*
-3. Future releases can be checked, downloaded, and installed directly inside **Settings → Updates** (<kbd>F1</kbd>).
+   - **`VetroWave-Desktop-v2.0.4-win-x64-setup.exe`** *(Recommended — compact ~154 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
+   - **`VetroWave-Desktop-v2.0.4-win-x64.msi`** *(~762 KB MSI package launching the identical branded Dark Glass Setup Wizard + `/qn` silent deploy)*
+   - **`VetroWave-Desktop-v2.0.4-win-x64-portable.zip`** *(Zero-install offline portable archive)*
+3. Existing installs update automatically in-app (**Download Now → Install & Restart**) from **Settings → Updates** (<kbd>F1</kbd>).
 
 ### Option B — Build From Source
 

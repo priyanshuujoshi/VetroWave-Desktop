@@ -242,7 +242,13 @@ fun main() {
                     exitApplication()
                 },
             )
+            controller.onRequestAppRestartExit = {
+                DesktopTrayManager.stop()
+                controller.shutdown()
+                exitApplication()
+            }
             onDispose {
+                controller.onRequestAppRestartExit = null
                 DesktopTrayManager.stop()
                 controller.shutdown()
             }

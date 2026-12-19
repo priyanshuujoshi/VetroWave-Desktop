@@ -21,10 +21,10 @@ namespace VetroWaveSetup
 {
     public class Program
     {
-        private const string AppVersion = "2.0.3";
-        private const string PackageFileName = "VetroWave-Desktop-v2.0.3-win-x64-portable.zip";
+        private const string AppVersion = "2.0.4";
+        private const string PackageFileName = "VetroWave-Desktop-v2.0.4-win-x64-portable.zip";
         private const string DownloadUrl =
-            "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/download/v2.0.3/VetroWave-Desktop-v2.0.3-win-x64-portable.zip";
+            "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/download/v2.0.4/VetroWave-Desktop-v2.0.4-win-x64-portable.zip";
         private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VetroWave";
 
         [STAThread]
@@ -35,6 +35,7 @@ namespace VetroWaveSetup
 
             bool uninstallMode = false;
             bool silentMode = false;
+            bool launchAfterInstall = false;
             bool verifyOnly = false;
             string capturePath = null;
             string previewPage = null;
@@ -53,6 +54,10 @@ namespace VetroWaveSetup
                 {
                     silentMode = true;
                 }
+                else if (string.Equals(arg, "--launch", StringComparison.OrdinalIgnoreCase))
+                {
+                    launchAfterInstall = true;
+                }
                 else if (string.Equals(arg, "--verify-ui", StringComparison.OrdinalIgnoreCase))
                 {
                     verifyOnly = true;
@@ -70,7 +75,7 @@ namespace VetroWaveSetup
 
             if (silentMode)
             {
-                return RunSilent(uninstallMode);
+                return RunSilent(uninstallMode, launchAfterInstall);
             }
 
             var app = new Application();
@@ -79,7 +84,7 @@ namespace VetroWaveSetup
             return win.ExitCodeResult;
         }
 
-        private static int RunSilent(bool uninstall)
+        private static int RunSilent(bool uninstall, bool launchAfterInstall)
         {
             try
             {
@@ -90,7 +95,18 @@ namespace VetroWaveSetup
                 if (uninstall)
                     core.RunUninstall(null);
                 else
+                {
                     core.RunInstall(defaultDir, desktopShortcut: true, startShortcut: true, token: CancellationToken.None, onProgress: null);
+                    if (launchAfterInstall && !string.IsNullOrEmpty(core.InstalledExePath) && File.Exists(core.InstalledExePath))
+                    {
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = core.InstalledExePath,
+                            WorkingDirectory = defaultDir,
+                            UseShellExecute = true
+                        });
+                    }
+                }
                 return 0;
             }
             catch

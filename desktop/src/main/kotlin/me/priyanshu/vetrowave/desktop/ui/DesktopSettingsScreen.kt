@@ -1548,6 +1548,7 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
     val glassPerformance by DesktopSettings.glassPerformance.collectAsState()
     val progressiveBlur by DesktopSettings.progressiveBlur.collectAsState()
     val fullBleedCover by DesktopSettings.fullBleedDetailArtwork.collectAsState()
+    val detailPageGradient by DesktopSettings.detailPageGradient.collectAsState()
     val animatedCanvas by DesktopSettings.animatedCanvas.collectAsState()
     val disableArtistVideo by DesktopSettings.disableArtistVideo.collectAsState()
     val signatureApiEnabled by DesktopSettings.signatureApiEnabled.collectAsState()
@@ -1917,6 +1918,9 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
         DesktopSettingsToggleRow("Full-Screen Album & Playlist Cover", "Stretch artwork backdrops smoothly across detail headers.", fullBleedCover) {
             DesktopSettings.setFullBleedDetailArtwork(it)
         }
+        DesktopSettingsToggleRow("Album & Playlist Background Gradient", "Tint album and playlist page headers with colors sampled from cover art.", detailPageGradient) {
+            DesktopSettings.setDetailPageGradient(it)
+        }
         DesktopSettingsToggleRow("Animated Cover Art", "Show motion cover loops when available.", animatedCanvas) {
             DesktopSettings.setAnimatedCanvas(it)
         }
@@ -2221,90 +2225,27 @@ private fun MiscellaneousSettingsSection(controller: DesktopAppController) {
     }
 }
 
-private data class GitHubReleaseInfo(
-    val version: String,
-    val releaseUrl: String,
-    val assetName: String?,
-    val assetUrl: String?,
-    val assetSize: Long?,
-    val notes: String,
-)
-
-private fun compareSemver(a: String, b: String): Int {
-    val pa = a.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
-    val pb = b.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
-    val len = maxOf(pa.size, pb.size)
-    for (i in 0 until len) {
-        val diff = pa.getOrElse(i) { 0 }.compareTo(pb.getOrElse(i) { 0 })
-        if (diff != 0) return diff
-    }
-    return 0
-}
-
 @Composable
 private fun UpdatesAboutSection(controller: DesktopAppController) {
-    val currentVersion = "2.0.3"
+    val currentVersion = controller.currentAppVersion
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var checkedOnce by remember { mutableStateOf(false) }
     var checkError by remember { mutableStateOf<String?>(null) }
-    var latestRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
-    var updatePopupOpen by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(false) }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
-    var downloadedFile by remember { mutableStateOf<File?>(null) }
+    val latestRelease by controller.availableUpdate.collectAsState()
 
     fun checkGitHubUpdates() {
         if (checking) return
         checking = true
         checkError = null
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val req = Request.Builder()
-                        .url("https://api.github.com/repos/priyanshuujoshi/VetroWave-Desktop/releases?per_page=15")
-                        .header("Accept", "application/vnd.github+json")
-                        .build()
-                    val body = Http.client.newCall(req).execute().use { resp ->
-                        check(resp.isSuccessful) { "GitHub returned HTTP ${resp.code}" }
-                        resp.body?.string() ?: error("Empty response")
-                    }
-                    val parser = Json { ignoreUnknownKeys = true }
-                    val releases = parser.parseToJsonElement(body).jsonArray.map { it.jsonObject }
-                    // Match strictly Windows desktop installer/archive releases (never Android .apk builds)
-                    val desktopRelease = releases.firstOrNull { relObj ->
-                        relObj["assets"]?.jsonArray.orEmpty().any { assetEl ->
-                            val n = assetEl.jsonObject["name"]?.jsonPrimitive?.contentOrNull?.lowercase().orEmpty()
-                            !n.endsWith(".apk") && (n.endsWith(".msi") || n.endsWith(".exe") || (n.endsWith(".zip") && (n.contains("win") || n.contains("desktop") || n.contains("vetrowave"))))
-                        }
-                    } ?: return@runCatching null
-
-                    val tag = desktopRelease["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                    val htmlUrl = desktopRelease["html_url"]?.jsonPrimitive?.contentOrNull
-                        ?: "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"
-                    val notes = desktopRelease["body"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                    val assets = desktopRelease["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
-                    val picked = assets.firstOrNull { a ->
-                        val n = a["name"]?.jsonPrimitive?.contentOrNull?.lowercase().orEmpty()
-                        !n.endsWith(".apk") && (n.endsWith(".msi") || n.endsWith(".exe") || n.endsWith(".zip"))
-                    } ?: return@runCatching null
-
-                    GitHubReleaseInfo(
-                        version = tag.ifBlank { currentVersion },
-                        releaseUrl = htmlUrl,
-                        assetName = picked["name"]?.jsonPrimitive?.contentOrNull,
-                        assetUrl = picked["browser_download_url"]?.jsonPrimitive?.contentOrNull,
-                        assetSize = picked["size"]?.jsonPrimitive?.longOrNull,
-                        notes = notes.ifBlank { "Latest VetroWave Desktop release on GitHub." },
-                    )
-                }
-            }
+            val result = controller.fetchLatestDesktopRelease()
             checking = false
             checkedOnce = true
             result.onSuccess { rel ->
-                latestRelease = rel
-                if (rel != null && compareSemver(rel.version, currentVersion) > 0) {
-                    updatePopupOpen = true
+                controller.availableUpdate.value = rel
+                if (rel != null && controller.compareSemverVersion(rel.version, currentVersion) > 0) {
+                    controller.updatePopupVisible.value = true
                 } else {
                     controller.showToast("VetroWave Desktop ($currentVersion) is up to date.")
                 }
@@ -2323,7 +2264,7 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
         )
         val rel = latestRelease
         if (rel != null) {
-            val isNewer = compareSemver(rel.version, currentVersion) > 0
+            val isNewer = controller.compareSemverVersion(rel.version, currentVersion) > 0
             Text(
                 text = if (isNewer) "Update available: ${rel.version}" else "Up to date (${rel.version} is latest Windows Desktop build on GitHub).",
                 style = MaterialTheme.typography.labelLarge,
@@ -2353,18 +2294,27 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
                 Spacer(Modifier.width(6.dp))
                 Text(if (checking) "Checking GitHub..." else "Check for Updates")
             }
-            OutlinedButton(onClick = { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") }) {
-                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Open GitHub Releases")
+            if (rel != null && controller.compareSemverVersion(rel.version, currentVersion) > 0) {
+                OutlinedButton(onClick = { controller.updatePopupVisible.value = true }) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open Update Popup")
+                }
+            } else {
+                OutlinedButton(onClick = { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") }) {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open GitHub Releases")
+                }
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("What's New in v2.0.3", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text("What's New in v2.0.4", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            text = "• Live Wi-Fi Transfer Size & Progress: dynamically shows file & batch sizes in GB / MB / KB along with real-time bytes transferred, speed (MB/s), percentage, and Cancel control\n" +
-                "• Live Web Portal XHR Progress: phone/browser uploads show real-time MB/GB upload bars\n" +
-                "• Stability & Socket Hardening: atomic .part file staging on receive, clean thread-pool shutdown, CoroutineExceptionHandler isolation, and HttpURLConnection cleanup",
+            text = "• In-App Self-Updater: Download Now automatically verifies, stages, installs updates in-place, and restarts VetroWave Desktop\n" +
+                "• Readable Update Dialog: Fixed transparent glass bleed-through and formatted release notes cleanly without raw Markdown tags\n" +
+                "• Album & Playlist Gradient Toggle: Added an on-by-default switch under Settings → Appearance so Light Mode users can turn off header gradients\n" +
+                "• Includes all v2.0.3 live Wi-Fi transfer GB/MB/KB byte progress and network hardening",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2379,126 +2329,6 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-
-    if (updatePopupOpen && latestRelease != null) {
-        val rel = latestRelease!!
-        val isNewer = compareSemver(rel.version, currentVersion) > 0
-        Dialog(onDismissRequest = { if (!downloading) updatePopupOpen = false }) {
-            Surface(
-                color = glassContainerColor(0.92f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(18.dp),
-                border = glassSpecularBorder(),
-                modifier = Modifier.width(460.dp),
-            ) {
-                Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (isNewer) "Update Available · ${rel.version}" else "Latest Release · ${rel.version}",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        IconButton(onClick = { if (!downloading) updatePopupOpen = false }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
-                        }
-                    }
-                    Text(
-                        text = "Installed: $currentVersion · Latest on GitHub: ${rel.version}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Surface(
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = rel.notes.take(800),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(12.dp).verticalScroll(rememberScrollState()),
-                        )
-                    }
-                    if (downloading) {
-                        LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
-                        Text(
-                            text = "Downloading ${rel.assetName ?: "release"}... ${(downloadProgress * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    val readyFile = downloadedFile
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        if (readyFile != null && readyFile.exists()) {
-                            Button(
-                                onClick = { runCatching { Desktop.getDesktop().open(readyFile) } },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("Install ${readyFile.name}")
-                            }
-                        } else if (rel.assetUrl != null) {
-                            Button(
-                                onClick = {
-                                    downloading = true
-                                    downloadProgress = 0f
-                                    scope.launch {
-                                        val dlResult = withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                val dir = File(DesktopSettings.homeDir, "updates").apply { mkdirs() }
-                                                val outFile = File(dir, rel.assetName ?: "VetroWave-${rel.version}.bin")
-                                                val dlReq = Request.Builder().url(rel.assetUrl).build()
-                                                Http.client.newCall(dlReq).execute().use { resp ->
-                                                    check(resp.isSuccessful) { "Download HTTP ${resp.code}" }
-                                                    val body = resp.body ?: error("Empty download body")
-                                                    val total = (body.contentLength().takeIf { it > 0 } ?: rel.assetSize ?: 0L)
-                                                    body.byteStream().use { input ->
-                                                        outFile.outputStream().use { output ->
-                                                            val buf = ByteArray(16 * 1024)
-                                                            var readTotal = 0L
-                                                            while (true) {
-                                                                val n = input.read(buf)
-                                                                if (n <= 0) break
-                                                                output.write(buf, 0, n)
-                                                                readTotal += n
-                                                                if (total > 0L) {
-                                                                    downloadProgress = (readTotal.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                outFile
-                                            }
-                                        }
-                                        downloading = false
-                                        dlResult.onSuccess { f ->
-                                            downloadedFile = f
-                                            controller.showToast("Downloaded ${f.name} to updates folder.")
-                                        }.onFailure { err ->
-                                            controller.showToast("Download failed: ${err.message}")
-                                        }
-                                    }
-                                },
-                                enabled = !downloading,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Download ${rel.assetName ?: "Update"}")
-                            }
-                        }
-                        OutlinedButton(onClick = { openBrowserUrl(rel.releaseUrl) }) {
-                            Text("View on GitHub")
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
