@@ -5,6 +5,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -41,7 +43,14 @@ object GoogleDesktopAuth {
         .build()
 
     sealed interface Result {
-        data class Success(val cookieHeader: String) : Result
+        data class Success(
+            val cookieHeader: String,
+            val pageId: String? = null,
+            val dataSyncId: String? = null,
+            val authUser: String? = null,
+            val visitorData: String? = null,
+            val clientVersion: String? = null,
+        ) : Result
         data object Cancelled : Result
         data class Failed(val reason: String) : Result
     }
@@ -148,13 +157,13 @@ object GoogleDesktopAuth {
                     }
                 }
 
-                val cookieHeader = runCatching { pollAuthCookies(port) }.getOrNull()
-                if (!cookieHeader.isNullOrBlank()) {
+                val session = runCatching { pollAuthSession(port) }.getOrNull()
+                if (session != null) {
                     onStatus("Connected! Finishing session setup...")
                     runCatching { closeBrowserViaCdp(port) }
                     delay(200L)
                     runCatching { process.destroyForcibly() }
-                    return@withContext Result.Success(cookieHeader)
+                    return@withContext session
                 }
 
                 delay(700L)
@@ -169,7 +178,7 @@ object GoogleDesktopAuth {
         }
     }
 
-    private fun pollAuthCookies(port: Int): String? {
+    private fun pollAuthSession(port: Int): Result.Success? {
         val listReq = HttpRequest.newBuilder()
             .uri(URI.create("http://127.0.0.1:$port/json"))
             .timeout(Duration.ofSeconds(2))
@@ -186,7 +195,7 @@ object GoogleDesktopAuth {
         }?.jsonObject ?: return null
 
         val currentUrl = pageTarget["url"]?.jsonPrimitive?.content.orEmpty()
-        // Wait until sign-in lands on YouTube Music itself so all SID/SAPISID/HSID cookies are minted.
+        // Wait until sign-in lands on YouTube Music itself so all SID/SAPISID/HSID cookies and ytcfg scope are minted.
         if (!currentUrl.startsWith("https://music.youtube.com")) return null
 
         val wsUrl = pageTarget["webSocketDebuggerUrl"]?.jsonPrimitive?.content ?: return null
@@ -198,19 +207,68 @@ object GoogleDesktopAuth {
             ?.jsonArray ?: return null
 
         val ytCookies = LinkedHashMap<String, String>()
+        val cookieDomains = HashMap<String, String>()
         for (cEl in cookiesArr) {
             val cObj = cEl.jsonObject
             val domain = cObj["domain"]?.jsonPrimitive?.content.orEmpty().lowercase()
             if (!domain.endsWith("youtube.com")) continue
             val name = cObj["name"]?.jsonPrimitive?.content.orEmpty()
             val value = cObj["value"]?.jsonPrimitive?.content.orEmpty()
-            if (name.isNotBlank()) {
+            if (name.isBlank() || value.isBlank()) continue
+            val prevDomain = cookieDomains[name]
+            val shouldReplace = prevDomain == null ||
+                domain == "music.youtube.com" ||
+                (domain == ".youtube.com" && prevDomain != "music.youtube.com")
+            if (shouldReplace) {
                 ytCookies[name] = value
+                cookieDomains[name] = domain
             }
         }
 
         if (AUTH_COOKIE_NAMES.none { it in ytCookies }) return null
-        return ytCookies.entries.joinToString("; ") { (k, v) -> "$k=$v" }
+
+        val ytCfgEval = runCatching {
+            val expr = "(function(){var d=window.ytcfg&&window.ytcfg.data_;if(!d)return null;return JSON.stringify({loggedIn:!!d.LOGGED_IN,pageId:d.DELEGATED_SESSION_ID||null,dataSyncId:d.DATASYNC_ID||null,authUser:d.SESSION_INDEX!=null?String(d.SESSION_INDEX):null,visitorData:d.VISITOR_DATA||null,clientVersion:d.INNERTUBE_CLIENT_VERSION||null});})()"
+            val req = """{"id":3,"method":"Runtime.evaluate","params":{"expression":${json.encodeToString(kotlinx.serialization.serializer<String>(), expr)},"returnByValue":true}}"""
+            sendCdpCommand(wsUrl, req)
+        }.getOrNull()
+
+        var pageId: String? = null
+        var dataSyncId: String? = null
+        var authUser: String? = null
+        var visitorData: String? = null
+        var clientVersion: String? = null
+
+        val rawCfg = ytCfgEval?.let { raw ->
+            runCatching {
+                json.parseToJsonElement(raw).jsonObject["result"]
+                    ?.jsonObject?.get("result")
+                    ?.jsonObject?.get("value")
+                    ?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
+        }
+        if (!rawCfg.isNullOrBlank()) {
+            val cfgObj = runCatching { json.parseToJsonElement(rawCfg).jsonObject }.getOrNull()
+            if (cfgObj != null) {
+                val loggedIn = cfgObj["loggedIn"]?.jsonPrimitive?.booleanOrNull == true
+                if (!loggedIn) return null
+                pageId = cfgObj["pageId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                dataSyncId = cfgObj["dataSyncId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                authUser = cfgObj["authUser"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                visitorData = cfgObj["visitorData"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                clientVersion = cfgObj["clientVersion"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            }
+        }
+
+        val cookieHeader = ytCookies.entries.joinToString("; ") { (k, v) -> "$k=$v" }
+        return Result.Success(
+            cookieHeader = cookieHeader,
+            pageId = pageId,
+            dataSyncId = dataSyncId,
+            authUser = authUser,
+            visitorData = visitorData,
+            clientVersion = clientVersion,
+        )
     }
 
     private fun closeBrowserViaCdp(port: Int) {

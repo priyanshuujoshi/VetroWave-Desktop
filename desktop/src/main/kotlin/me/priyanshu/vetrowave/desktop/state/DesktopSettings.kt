@@ -75,6 +75,9 @@ data class PersistedDesktopConfig(
     val onboardingComplete: Boolean = false,
     val signInBannerDismissed: Boolean = false,
     val cookie: String? = null,
+    val channelPageId: String? = null,
+    val channelDataSyncId: String? = null,
+    val channelAuthUser: String? = null,
     val themeMode: String = DesktopThemeMode.SYSTEM.name,
     val vetroThemePreset: String = VetroThemePreset.NORMAL_DARK.name,
     val glassStyle: String = GlassStyle.CLEAR.name,
@@ -255,6 +258,10 @@ object DesktopSettings {
     val vetroPerfectOutput = MutableStateFlow(persisted.vetroPerfectOutput)
 
     fun savedCookie(): String? = persisted.cookie?.takeIf { it.isNotBlank() }
+    fun savedChannelPageId(): String? = persisted.channelPageId?.takeIf { it.isNotBlank() }
+    fun savedChannelDataSyncId(): String? = persisted.channelDataSyncId?.takeIf { it.isNotBlank() }
+    fun savedChannelAuthUser(): String? = persisted.channelAuthUser?.takeIf { it.isNotBlank() }
+    fun hasSavedChannelSelection(): Boolean = savedChannelPageId() != null || savedChannelDataSyncId() != null
 
     fun setUserName(value: String) = update {
         userName.value = value.trim()
@@ -273,6 +280,14 @@ object DesktopSettings {
 
     fun setCookie(cookie: String?) = update {
         it.copy(cookie = cookie?.takeIf { raw -> raw.isNotBlank() })
+    }
+
+    fun setSelectedChannel(pageId: String?, dataSyncId: String?, authUser: String? = null) = update {
+        it.copy(
+            channelPageId = pageId?.takeIf { v -> v.isNotBlank() },
+            channelDataSyncId = dataSyncId?.takeIf { v -> v.isNotBlank() },
+            channelAuthUser = authUser?.takeIf { v -> v.isNotBlank() },
+        )
     }
 
     fun setThemeMode(mode: DesktopThemeMode) = update {

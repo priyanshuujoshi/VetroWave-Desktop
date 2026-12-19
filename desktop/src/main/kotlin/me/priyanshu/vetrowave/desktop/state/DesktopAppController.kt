@@ -3,6 +3,7 @@ package me.priyanshu.vetrowave.desktop.state
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.innertube.Innertube
+import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
@@ -39,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -181,7 +183,7 @@ class DesktopAppController {
     val sleepTimerAfterTrack = MutableStateFlow(false)
     val searchFocusTrigger = MutableStateFlow(0)
 
-    val currentAppVersion = "2.0.4"
+    val currentAppVersion = "2.0.5"
     val availableUpdate = MutableStateFlow<DesktopReleaseInfo?>(null)
     val updatePopupVisible = MutableStateFlow(false)
     val updateDownloading = MutableStateFlow(false)
@@ -410,7 +412,9 @@ class DesktopAppController {
     // Library state
     val libraryState = MutableStateFlow<UiState<LibraryPage>>(UiState.Loading)
     val libraryRefreshing = MutableStateFlow(false)
+    val playlistsLoading = MutableStateFlow(false)
     val userPlaylists = MutableStateFlow<List<UserPlaylist>>(emptyList())
+    val libraryPlaylists = MutableStateFlow<List<ShelfItem>>(emptyList())
 
     // Detail state
     val detailState = MutableStateFlow<UiState<DetailPage>>(UiState.Loading)
@@ -461,6 +465,13 @@ class DesktopAppController {
         if (initialized) return
         initialized = true
         Innertube.cookie = DesktopSettings.savedCookie()
+        if (DesktopSettings.hasSavedChannelSelection()) {
+            val pid = DesktopSettings.savedChannelPageId()
+            val dsid = DesktopSettings.savedChannelDataSyncId()
+            val auth = DesktopSettings.savedChannelAuthUser()
+            Innertube.selectChannel(pid, dsid, auth)
+            activeChannelSelection.value = "${pid}|${dsid}"
+        }
         InnerTubeXResolver.init(DesktopSettings.homeDir, DesktopSettings.innerTubeXStore, poTokenProvider = null)
         PlayerPlatform.install(playerHost)
 
@@ -533,7 +544,7 @@ class DesktopAppController {
 
         scope.launch {
             Innertube.ensureVisitorData()
-            refreshAccount()
+            refreshAccountAsync()
             loadHome(reset = true)
             loadExplore()
             if (signedIn.value) {
@@ -623,7 +634,14 @@ class DesktopAppController {
                     is GoogleDesktopAuth.Result.Success -> {
                         googleSignInStatus.value = null
                         googleSignInInProgress.value = false
-                        applySessionCookie(res.cookieHeader)
+                        applySessionCookie(
+                            rawCookie = res.cookieHeader,
+                            pageId = res.pageId,
+                            dataSyncId = res.dataSyncId,
+                            authUser = res.authUser,
+                            visitorData = res.visitorData,
+                            clientVersion = res.clientVersion,
+                        )
                         onCompleted?.invoke()
                     }
                     GoogleDesktopAuth.Result.Cancelled -> {
@@ -815,6 +833,10 @@ class DesktopAppController {
     }
 
     fun refreshAccount() {
+        scope.launch { refreshAccountAsync() }
+    }
+
+    private suspend fun refreshAccountAsync() {
         val cookie = DesktopSettings.savedCookie()
         signedIn.value = !cookie.isNullOrBlank()
         Innertube.cookie = cookie
@@ -822,27 +844,47 @@ class DesktopAppController {
             account.value = null
             accountChannels.value = emptyList()
             activeChannelSelection.value = null
+            Innertube.selectChannel(null, null, null)
             libraryState.value = UiState.Success(LibraryPage(emptyList(), emptyList(), emptyList()))
+            libraryPlaylists.value = emptyList()
+            userPlaylists.value = emptyList()
             return
         }
-        scope.launch {
-            YtMusicRepository.account().onSuccess { acc ->
-                account.value = acc
-                if (DesktopSettings.userName.value.isBlank() && acc.name.isNotBlank()) {
-                    DesktopSettings.setUserName(acc.name)
-                }
+        YtMusicRepository.account().onSuccess { acc ->
+            account.value = acc
+            if (DesktopSettings.userName.value.isBlank() && acc.name.isNotBlank()) {
+                DesktopSettings.setUserName(acc.name)
             }
-            YtMusicRepository.accountChannels().onSuccess { list ->
-                accountChannels.value = list
-                if (activeChannelSelection.value == null) {
-                    val active = list.firstOrNull { it.activeOnWeb } ?: list.firstOrNull()
-                    activeChannelSelection.value = active?.let { "${it.pageId}|${it.dataSyncId}" }
+        }
+        YtMusicRepository.accountChannels().onSuccess { list ->
+            accountChannels.value = list
+            if (list.isEmpty()) return@onSuccess
+            val savedPid = DesktopSettings.savedChannelPageId()
+            val savedDsid = DesktopSettings.savedChannelDataSyncId()
+            val matchedSaved = if (DesktopSettings.hasSavedChannelSelection()) {
+                list.firstOrNull { it.pageId == savedPid && it.dataSyncId == savedDsid }
+            } else {
+                null
+            }
+            val chosen = matchedSaved ?: list.firstOrNull { it.activeOnWeb } ?: list.firstOrNull()
+            if (chosen != null) {
+                val chosenKey = "${chosen.pageId}|${chosen.dataSyncId}"
+                val prevKey = activeChannelSelection.value
+                activeChannelSelection.value = chosenKey
+                Innertube.selectChannel(chosen.pageId, chosen.dataSyncId)
+                if (matchedSaved == null) {
+                    DesktopSettings.setSelectedChannel(chosen.pageId, chosen.dataSyncId, null)
+                }
+                if (prevKey != null && prevKey != chosenKey) {
+                    loadHome(reset = true)
+                    loadLibrary()
                 }
             }
         }
     }
 
     fun switchAccountChannel(channel: AccountChannel) {
+        DesktopSettings.setSelectedChannel(channel.pageId, channel.dataSyncId, null)
         Innertube.selectChannel(channel.pageId, channel.dataSyncId)
         activeChannelSelection.value = "${channel.pageId}|${channel.dataSyncId}"
         account.value = account.value?.copy(
@@ -850,37 +892,71 @@ class DesktopAppController {
             email = channel.subtitle,
             thumbnailUrl = channel.thumbnailUrl ?: account.value?.thumbnailUrl,
         ) ?: Account(channel.name, channel.subtitle, channel.thumbnailUrl)
+        libraryPlaylists.value = emptyList()
+        userPlaylists.value = emptyList()
+        libraryState.value = UiState.Loading
         loadHome(reset = true)
         loadLibrary()
         showToast("Switched to ${channel.name}")
     }
 
-    fun applySessionCookie(rawCookie: String) {
+    fun applySessionCookie(
+        rawCookie: String,
+        pageId: String? = null,
+        dataSyncId: String? = null,
+        authUser: String? = null,
+        visitorData: String? = null,
+        clientVersion: String? = null,
+    ) {
         val cleaned = rawCookie.trim()
         if (cleaned.isBlank()) {
             showToast("Paste a valid YouTube Music cookie string first.")
             return
         }
         DesktopSettings.setCookie(cleaned)
+        DesktopSettings.setSelectedChannel(pageId, dataSyncId, authUser)
         Innertube.cookie = cleaned
+        if (pageId != null || dataSyncId != null || authUser != null || visitorData != null || clientVersion != null) {
+            Innertube.adoptSessionScope(
+                pageId = pageId,
+                dataSyncId = dataSyncId,
+                authUser = authUser,
+                visitorData = visitorData,
+                clientVersion = clientVersion,
+                loggedIn = true,
+            )
+            Innertube.selectChannel(pageId, dataSyncId, authUser)
+            activeChannelSelection.value = if (pageId != null || dataSyncId != null) "${pageId}|${dataSyncId}" else null
+        } else {
+            Innertube.selectChannel(null, null, null)
+            activeChannelSelection.value = null
+        }
         StreamResolver.onSessionChanged()
         signedIn.value = true
+        libraryPlaylists.value = emptyList()
+        userPlaylists.value = emptyList()
+        libraryState.value = UiState.Loading
         signInDialogOpen.value = false
-        refreshAccount()
-        loadHome(reset = true)
-        loadLibrary()
+        scope.launch {
+            refreshAccountAsync()
+            loadHome(reset = true)
+            loadLibrary()
+        }
         showToast("Signed in to YouTube Music.")
     }
 
     fun signOut() {
         DesktopSettings.setCookie(null)
+        DesktopSettings.setSelectedChannel(null, null, null)
         Innertube.cookie = null
+        Innertube.selectChannel(null, null, null)
         StreamResolver.onSessionChanged()
         signedIn.value = false
         account.value = null
         accountChannels.value = emptyList()
         activeChannelSelection.value = null
         userPlaylists.value = emptyList()
+        libraryPlaylists.value = emptyList()
         loadHome(reset = true)
         loadLibrary()
         showToast("Signed out of YouTube Music.")
@@ -1003,6 +1079,9 @@ class DesktopAppController {
     fun loadLibrary() {
         if (!signedIn.value) {
             libraryState.value = UiState.Success(LibraryPage(emptyList(), emptyList(), emptyList()))
+            libraryPlaylists.value = emptyList()
+            userPlaylists.value = emptyList()
+            playlistsLoading.value = false
             return
         }
         scope.launch {
@@ -1011,9 +1090,38 @@ class DesktopAppController {
             } else {
                 libraryRefreshing.value = true
             }
-            YtMusicRepository.library().onSuccess { page ->
-                libraryState.value = UiState.Success(page)
-                page.likedSongs.forEach { song ->
+            playlistsLoading.value = true
+
+            val playlistsDeferred = async { YtMusicRepository.libraryPlaylistsAll() }
+            val libraryDeferred = async { YtMusicRepository.library() }
+
+            playlistsDeferred.await().onSuccess { items ->
+                libraryPlaylists.value = items
+                userPlaylists.value = InnertubeParser.parseUserPlaylists(items)
+                val existingLib = (libraryState.value as? UiState.Success)?.data
+                if (existingLib != null && items.isNotEmpty() && existingLib.shelves.none { it.title == YtMusicRepository.PLAYLISTS_SHELF }) {
+                    val updatedShelves = listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, items)) + existingLib.shelves
+                    libraryState.value = UiState.Success(existingLib.copy(shelves = updatedShelves))
+                }
+            }
+            playlistsLoading.value = false
+
+            libraryDeferred.await().onSuccess { page ->
+                val plsSnapshot = libraryPlaylists.value
+                val finalPage = if (plsSnapshot.isNotEmpty() && page.shelves.none { it.title == YtMusicRepository.PLAYLISTS_SHELF }) {
+                    page.copy(shelves = listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, plsSnapshot)) + page.shelves)
+                } else {
+                    page
+                }
+                if (plsSnapshot.isEmpty()) {
+                    val shelfItems = finalPage.shelves.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }?.items.orEmpty()
+                    if (shelfItems.isNotEmpty()) {
+                        libraryPlaylists.value = shelfItems
+                        userPlaylists.value = InnertubeParser.parseUserPlaylists(shelfItems)
+                    }
+                }
+                libraryState.value = UiState.Success(finalPage)
+                finalPage.likedSongs.forEach { song ->
                     likeStatusMap.value = likeStatusMap.value + (song.videoId to LikeStatus.LIKE)
                 }
             }.onFailure { err ->
@@ -1021,9 +1129,39 @@ class DesktopAppController {
                     libraryState.value = UiState.Error(err.message ?: "Failed to load Library")
                 }
             }
-            YtMusicRepository.userPlaylists().onSuccess { pls ->
-                userPlaylists.value = pls
+
+            // If primary channel yielded zero playlists and the Google login owns a Brand / YouTube channel
+            // that wasn't manually pinned yet, auto-probe sibling channels so playlists appear automatically.
+            if (libraryPlaylists.value.isEmpty() && !DesktopSettings.hasSavedChannelSelection()) {
+                val channels = accountChannels.value.ifEmpty {
+                    YtMusicRepository.accountChannels().getOrNull().orEmpty().also { accountChannels.value = it }
+                }
+                if (channels.size > 1) {
+                    val currKey = activeChannelSelection.value
+                    for (candidate in channels) {
+                        val candKey = "${candidate.pageId}|${candidate.dataSyncId}"
+                        if (candKey == currKey) continue
+                        Innertube.selectChannel(candidate.pageId, candidate.dataSyncId)
+                        val probe = YtMusicRepository.libraryPlaylistsAll().getOrNull().orEmpty()
+                        if (probe.isNotEmpty()) {
+                            DesktopSettings.setSelectedChannel(candidate.pageId, candidate.dataSyncId, null)
+                            activeChannelSelection.value = candKey
+                            libraryPlaylists.value = probe
+                            userPlaylists.value = InnertubeParser.parseUserPlaylists(probe)
+                            YtMusicRepository.account().onSuccess { account.value = it }
+                            YtMusicRepository.library().onSuccess { updatedPage ->
+                                val withShelf = if (updatedPage.shelves.none { it.title == YtMusicRepository.PLAYLISTS_SHELF }) {
+                                    updatedPage.copy(shelves = listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, probe)) + updatedPage.shelves)
+                                } else updatedPage
+                                libraryState.value = UiState.Success(withShelf)
+                            }
+                            loadHome(reset = true)
+                            break
+                        }
+                    }
+                }
             }
+
             libraryRefreshing.value = false
         }
     }
@@ -2169,5 +2307,46 @@ class DesktopAppController {
     fun openBasicPreviewDirect() {
         nowPlayingOpen.value = true
         nowPlayingMainFocusRequest.value++
+    }
+
+    companion object {
+        private fun normalizedPlaylistKey(browseId: String?, title: String): String {
+            val cleanId = browseId?.trim()?.removePrefix("VL")?.takeIf { it.isNotBlank() }
+            return cleanId ?: "title:${title.trim().lowercase()}"
+        }
+
+        /**
+         * Combines full YouTube Music library playlist cards (`FEmusic_liked_playlists` including
+         * Liked Music, saved playlists, and mixes), editable [UserPlaylist] entries, and any playlist
+         * shelf items already inside [LibraryPage] into one deduplicated ordered list.
+         */
+        fun mergeYouTubePlaylistCards(
+            libraryPlaylists: List<ShelfItem>,
+            userPlaylists: List<UserPlaylist>,
+            libraryPage: LibraryPage? = null,
+        ): List<ShelfItem> {
+            val directShelf = libraryPage?.shelves
+                ?.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+                ?.items
+                .orEmpty()
+            val extraShelfPlaylists = libraryPage?.shelves
+                ?.flatMap { it.items }
+                ?.filter { item ->
+                    val id = item.browseId.orEmpty()
+                    id.startsWith("VL") || id.startsWith("PL") || id == "LM"
+                }
+                .orEmpty()
+            val userCards = userPlaylists.map {
+                ShelfItem(
+                    title = it.title,
+                    subtitle = it.subtitle.ifBlank { "YouTube Playlist" },
+                    thumbnailUrl = it.thumbnailUrl,
+                    videoId = null,
+                    browseId = it.browseId,
+                )
+            }
+            return (libraryPlaylists + userCards + directShelf + extraShelfPlaylists)
+                .distinctBy { normalizedPlaylistKey(it.browseId, it.title) }
+        }
     }
 }

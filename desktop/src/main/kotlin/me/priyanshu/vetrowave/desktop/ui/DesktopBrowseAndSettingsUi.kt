@@ -915,6 +915,15 @@ fun DesktopSidebar(
     val searchHistory by controller.searchHistory.collectAsState()
     val searchFocusTrigger by controller.searchFocusTrigger.collectAsState()
     val playlists by controller.userPlaylists.collectAsState()
+    val libraryPlaylistItems by controller.libraryPlaylists.collectAsState()
+    val libraryState by controller.libraryState.collectAsState()
+    val sidebarPlaylists = remember(libraryPlaylistItems, playlists, libraryState) {
+        DesktopAppController.mergeYouTubePlaylistCards(
+            libraryPlaylists = libraryPlaylistItems,
+            userPlaylists = playlists,
+            libraryPage = (libraryState as? UiState.Success)?.data,
+        )
+    }
     val account by controller.account.collectAsState()
     val channels by controller.accountChannels.collectAsState()
     val activeChannelSel by controller.activeChannelSelection.collectAsState()
@@ -1456,19 +1465,13 @@ fun DesktopSidebar(
                         label = "All Playlists",
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.PLAYLISTS,
                     ) { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) }
-                    playlists.take(6).forEach { playlist ->
+                    sidebarPlaylists.take(24).forEach { playlist ->
                         SidebarNavItem(
                             icon = Icons.AutoMirrored.Rounded.QueueMusic,
                             label = playlist.title,
                             selected = false,
                         ) {
-                            controller.openBrowseDetail(
-                                browseId = playlist.browseId,
-                                title = playlist.title,
-                                subtitle = playlist.subtitle,
-                                artworkUrl = playlist.thumbnailUrl,
-                                type = BrowseType.PLAYLIST,
-                            )
+                            controller.openShelfItem(playlist, shelfTitle = "Playlists")
                         }
                     }
                 }
@@ -5209,6 +5212,8 @@ fun DesktopLibrarySectionView(
     val signedIn by controller.signedIn.collectAsState()
     val libraryState by controller.libraryState.collectAsState()
     val playlists by controller.userPlaylists.collectAsState()
+    val libraryPlaylistItems by controller.libraryPlaylists.collectAsState()
+    val playlistsLoading by controller.playlistsLoading.collectAsState()
     val currentSong by controller.currentSong.collectAsState()
     val isPlaying by controller.audioEngine.isPlaying.collectAsState()
     val likeMap by controller.likeStatusMap.collectAsState()
@@ -5228,6 +5233,19 @@ fun DesktopLibrarySectionView(
             )
             if (section == DesktopLibrarySection.PLAYLISTS) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (signedIn) {
+                        IconButton(
+                            onClick = { controller.loadLibrary() },
+                            enabled = !playlistsLoading,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            if (playlistsLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh Playlists", modifier = Modifier.size(19.dp))
+                            }
+                        }
+                    }
                     OutlinedButton(
                         onClick = { controller.importPlaylistDialogOpen.value = true },
                         shape = RoundedCornerShape(10.dp),
@@ -5270,6 +5288,98 @@ fun DesktopLibrarySectionView(
                         Text("Sign in to access ${section.label}", style = MaterialTheme.typography.titleMedium)
                         Button(onClick = { controller.signInDialogOpen.value = true }, shape = RoundedCornerShape(10.dp)) {
                             Text("Sign In with Google")
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
+
+        if (section == DesktopLibrarySection.PLAYLISTS) {
+            val ytCards = remember(libraryPlaylistItems, playlists, libraryState) {
+                DesktopAppController.mergeYouTubePlaylistCards(
+                    libraryPlaylists = libraryPlaylistItems,
+                    userPlaylists = playlists,
+                    libraryPage = (libraryState as? UiState.Success)?.data,
+                )
+            }
+            val hasAnything = ytCards.isNotEmpty() || spotifyPlaylists.isNotEmpty() || importedPlaylists.isNotEmpty()
+            if (playlistsLoading && !hasAnything) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (!hasAnything) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (signedIn) "No playlists found on this YouTube Music account yet." else "No playlists yet. Use Import by Link or connect Spotify/Google.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (signedIn) {
+                            OutlinedButton(onClick = { controller.loadLibrary() }, shape = RoundedCornerShape(10.dp)) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Refresh Playlists")
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (importedPlaylists.isNotEmpty()) {
+                        item(key = "imp_hdr") { SearchSectionHeading("Imported Playlists") }
+                        items(importedPlaylists.chunked(3)) { rowItems ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                rowItems.forEach { pl ->
+                                    SearchTopResultCard(
+                                        title = pl.title,
+                                        subtitle = "${pl.sourceLabel} · ${pl.songs.size} tracks",
+                                        artworkUrl = pl.thumbnailUrl,
+                                        circle = false,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { controller.openImportedPlaylist(pl) },
+                                    )
+                                }
+                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    if (spotifyPlaylists.isNotEmpty()) {
+                        item(key = "sp_hdr") { SearchSectionHeading("Spotify Playlists") }
+                        items(spotifyPlaylists.chunked(3)) { rowItems ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                rowItems.forEach { pl ->
+                                    SearchTopResultCard(
+                                        title = pl.name,
+                                        subtitle = pl.owner?.let { "Spotify · $it" } ?: "Spotify Playlist",
+                                        artworkUrl = pl.imageUrl,
+                                        circle = false,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { controller.openSpotifyPlaylist(pl) },
+                                    )
+                                }
+                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    if (ytCards.isNotEmpty()) {
+                        if (importedPlaylists.isNotEmpty() || spotifyPlaylists.isNotEmpty()) {
+                            item(key = "yt_hdr") { SearchSectionHeading("YouTube Music Playlists") }
+                        }
+                        items(ytCards.chunked(3)) { rowItems ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                rowItems.forEach { item ->
+                                    SearchTopResultCard(
+                                        title = item.title,
+                                        subtitle = item.subtitle.ifBlank { "Playlist" },
+                                        artworkUrl = item.thumbnailUrl,
+                                        circle = false,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { controller.openShelfItem(item, shelfTitle = "Playlists") },
+                                    )
+                                }
+                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                 }
@@ -5398,84 +5508,7 @@ fun DesktopLibrarySectionView(
                         }
                     }
 
-                    DesktopLibrarySection.PLAYLISTS -> {
-                        val playlistShelfItems = page.shelves.flatMap { it.items }
-                            .filter { it.browseId?.startsWith("VL") == true || it.browseId?.startsWith("PL") == true || it.browseId == "LM" }
-                        val ytCards = (playlists.map {
-                            ShelfItem(
-                                title = it.title,
-                                subtitle = it.subtitle.ifBlank { "YouTube Playlist" },
-                                thumbnailUrl = it.thumbnailUrl,
-                                videoId = null,
-                                browseId = it.browseId,
-                            )
-                        } + playlistShelfItems).distinctBy { it.browseId ?: it.title }
-                        val hasAnything = ytCards.isNotEmpty() || spotifyPlaylists.isNotEmpty() || importedPlaylists.isNotEmpty()
-                        if (!hasAnything) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("No playlists yet. Use Import by Link or connect Spotify/Google.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        } else {
-                            LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                if (importedPlaylists.isNotEmpty()) {
-                                    item(key = "imp_hdr") { SearchSectionHeading("Imported Playlists") }
-                                    items(importedPlaylists.chunked(3)) { rowItems ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            rowItems.forEach { pl ->
-                                                SearchTopResultCard(
-                                                    title = pl.title,
-                                                    subtitle = "${pl.sourceLabel} · ${pl.songs.size} tracks",
-                                                    artworkUrl = pl.thumbnailUrl,
-                                                    circle = false,
-                                                    modifier = Modifier.weight(1f),
-                                                    onClick = { controller.openImportedPlaylist(pl) },
-                                                )
-                                            }
-                                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                                        }
-                                    }
-                                }
-                                if (spotifyPlaylists.isNotEmpty()) {
-                                    item(key = "sp_hdr") { SearchSectionHeading("Spotify Playlists") }
-                                    items(spotifyPlaylists.chunked(3)) { rowItems ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            rowItems.forEach { pl ->
-                                                SearchTopResultCard(
-                                                    title = pl.name,
-                                                    subtitle = pl.owner?.let { "Spotify · $it" } ?: "Spotify Playlist",
-                                                    artworkUrl = pl.imageUrl,
-                                                    circle = false,
-                                                    modifier = Modifier.weight(1f),
-                                                    onClick = { controller.openSpotifyPlaylist(pl) },
-                                                )
-                                            }
-                                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                                        }
-                                    }
-                                }
-                                if (ytCards.isNotEmpty()) {
-                                    if (importedPlaylists.isNotEmpty() || spotifyPlaylists.isNotEmpty()) {
-                                        item(key = "yt_hdr") { SearchSectionHeading("YouTube Music Playlists") }
-                                    }
-                                    items(ytCards.chunked(3)) { rowItems ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            rowItems.forEach { item ->
-                                                SearchTopResultCard(
-                                                    title = item.title,
-                                                    subtitle = item.subtitle.ifBlank { "Playlist" },
-                                                    artworkUrl = item.thumbnailUrl,
-                                                    circle = false,
-                                                    modifier = Modifier.weight(1f),
-                                                    onClick = { controller.openShelfItem(item) },
-                                                )
-                                            }
-                                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    DesktopLibrarySection.PLAYLISTS -> Unit
 
                     DesktopLibrarySection.ALL -> Unit
                 }

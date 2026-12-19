@@ -2309,12 +2309,11 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("What's New in v2.0.4", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text("What's New in v2.0.5", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            text = "• In-App Self-Updater: Download Now automatically verifies, stages, installs updates in-place, and restarts VetroWave Desktop\n" +
-                "• Readable Update Dialog: Fixed transparent glass bleed-through and formatted release notes cleanly without raw Markdown tags\n" +
-                "• Album & Playlist Gradient Toggle: Added an on-by-default switch under Settings → Appearance so Light Mode users can turn off header gradients\n" +
-                "• Includes all v2.0.3 live Wi-Fi transfer GB/MB/KB byte progress and network hardening",
+            text = "• YouTube Music Playlists Sync Fix: Signed-in YouTube Music playlists (created, saved, mixes, and Liked Music) now load immediately in Playlists & Sidebar without waiting behind full song library pagination\n" +
+                "• Google Sign-In & Channel Persistence: Captures full YouTube Music session scope (`ytcfg`) on sign-in, remembers your selected Google / Brand channel across restarts, and auto-detects Brand Account libraries\n" +
+                "• Includes all v2.0.4 self-updating Install & Restart, readable Update Popup, and Album/Playlist Gradient toggle",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

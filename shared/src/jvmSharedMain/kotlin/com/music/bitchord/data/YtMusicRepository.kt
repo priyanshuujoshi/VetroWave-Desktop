@@ -1152,6 +1152,11 @@ object YtMusicRepository {
         InnertubeParser.parseLibraryItems(Innertube.browse(LIBRARY_PLAYLISTS))
     }
 
+    /** Every page of saved and created playlists in the user's YouTube Music library. */
+    suspend fun libraryPlaylistsAll(): Result<List<ShelfItem>> = call("libraryPlaylistsAll") {
+        libraryItemsPaged(LIBRARY_PLAYLISTS)
+    }
+
     /** Creates a playlist, optionally seeded with [videoIds]; returns its id. */
     suspend fun createPlaylist(
         title: String,

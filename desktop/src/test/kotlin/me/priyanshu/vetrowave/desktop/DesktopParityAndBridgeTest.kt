@@ -1,6 +1,12 @@
 package me.priyanshu.vetrowave.desktop
 
+import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.LibraryPage
+import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.UserPlaylist
 import me.priyanshu.vetrowave.desktop.connect.DesktopWifiAndConnect
+import me.priyanshu.vetrowave.desktop.state.DesktopAppController
 import me.priyanshu.vetrowave.desktop.state.DesktopBarStyle
 import me.priyanshu.vetrowave.desktop.state.DesktopPlayerLayout
 import me.priyanshu.vetrowave.desktop.state.PersistedDesktopConfig
@@ -156,5 +162,44 @@ class DesktopParityAndBridgeTest {
         } finally {
             tmpRoot.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `mergeYouTubePlaylistCards combines libraryPlaylists userPlaylists and shelves with VL normalization`() {
+        val likedMusic = ShelfItem("Liked Music", "Auto playlist", null, null, "VLLM")
+        val savedMix = ShelfItem("Late Night Mix", "24 songs", null, null, "VLRDCLAK5uy_abc")
+        val createdFull = UserPlaylist("PL_CREATED_1", "Road Trip", "20 songs", null)
+        val duplicateWithBareId = ShelfItem("Road Trip", "20 songs", null, null, "PL_CREATED_1")
+        val shelfPlaylist = ShelfItem("Focus Beats", "15 songs", null, null, "VLPL_FOCUS")
+
+        val mergedBeforeLibrary = DesktopAppController.mergeYouTubePlaylistCards(
+            libraryPlaylists = listOf(likedMusic, savedMix),
+            userPlaylists = listOf(createdFull),
+            libraryPage = null,
+        )
+        assertEquals(listOf("VLLM", "VLRDCLAK5uy_abc", "VLPL_CREATED_1"), mergedBeforeLibrary.map { it.browseId })
+
+        val libraryPage = LibraryPage(
+            likedSongs = emptyList(),
+            librarySongs = emptyList(),
+            shelves = listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, listOf(duplicateWithBareId, shelfPlaylist))),
+        )
+        val mergedWithLibrary = DesktopAppController.mergeYouTubePlaylistCards(
+            libraryPlaylists = listOf(likedMusic, savedMix),
+            userPlaylists = listOf(createdFull),
+            libraryPage = libraryPage,
+        )
+        assertEquals(
+            listOf("VLLM", "VLRDCLAK5uy_abc", "VLPL_CREATED_1", "VLPL_FOCUS"),
+            mergedWithLibrary.map { it.browseId },
+        )
+    }
+
+    @Test
+    fun `persisted config stores optional selected google channel fields`() {
+        val defaults = PersistedDesktopConfig()
+        assertEquals(null, defaults.channelPageId)
+        assertEquals(null, defaults.channelDataSyncId)
+        assertEquals(null, defaults.channelAuthUser)
     }
 }
