@@ -194,6 +194,11 @@ class DesktopAppController {
     val updateErrorMessage = MutableStateFlow<String?>(null)
     val downloadedUpdateFile = MutableStateFlow<File?>(null)
     val stagedUpdate = MutableStateFlow<me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.StagedUpdate?>(null)
+    val vioController by lazy {
+        me.priyanshu.vetrowave.desktop.voice.assistant.DesktopVioController(
+            me.priyanshu.vetrowave.desktop.voice.assistant.DesktopAssistantBridge(this),
+        )
+    }
     var onRequestAppRestartExit: (() -> Unit)? = null
     private var updateDownloadJob: Job? = null
 
@@ -603,6 +608,7 @@ class DesktopAppController {
         DesktopLanConnect.shutdown()
         DesktopWifiAndConnect.stop()
         DesktopWindowsMedia.stop()
+        vioController.shutdown()
         audioEngine.close()
     }
 

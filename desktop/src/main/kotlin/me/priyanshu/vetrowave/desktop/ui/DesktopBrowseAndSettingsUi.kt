@@ -127,6 +127,7 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WifiTethering
 import me.priyanshu.vetrowave.desktop.connect.DesktopLanConnect
+import me.priyanshu.vetrowave.desktop.state.DesktopL10n
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -250,6 +251,7 @@ import me.priyanshu.vetrowave.desktop.state.DesktopLogo
 import me.priyanshu.vetrowave.desktop.state.DesktopRoute
 import me.priyanshu.vetrowave.desktop.state.DesktopSearchScope
 import me.priyanshu.vetrowave.desktop.state.DesktopSettings
+import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopVioToolbarButton
 import me.priyanshu.vetrowave.desktop.state.MainRightDrawer
 import me.priyanshu.vetrowave.desktop.theme.DESKTOP_VETRO_THEMES
 import me.priyanshu.vetrowave.desktop.theme.LocalDesktopGlassStyle
@@ -1375,6 +1377,7 @@ fun DesktopSidebar(
             }
 
             // Scrollable navigation body: Exact order Home -> Explore -> Radio -> Library -> Playlists
+            val uiLang = DesktopL10n.activeLang()
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -1384,25 +1387,25 @@ fun DesktopSidebar(
             ) {
                 SidebarNavItem(
                     icon = Icons.Rounded.Home,
-                    label = "Home",
+                    label = DesktopL10n.t(uiLang, "nav_home"),
                     selected = activeRoute == DesktopRoute.HOME && !hasSubPage,
                 ) { controller.navigate(DesktopRoute.HOME) }
 
                 SidebarNavItem(
                     icon = Icons.Rounded.Explore,
-                    label = "Explore",
+                    label = DesktopL10n.t(uiLang, "nav_explore"),
                     selected = activeRoute == DesktopRoute.EXPLORE && !hasSubPage,
                 ) { controller.navigate(DesktopRoute.EXPLORE) }
 
                 SidebarNavItem(
                     icon = Icons.Rounded.Radio,
-                    label = "Radio",
+                    label = DesktopL10n.t(uiLang, "nav_radio"),
                     selected = activeRoute == DesktopRoute.RADIO && !hasSubPage,
                 ) { controller.navigate(DesktopRoute.RADIO) }
 
                 SidebarNavItem(
                     icon = Icons.Rounded.WifiTethering,
-                    label = "Wi-Fi & Connect",
+                    label = DesktopL10n.t(uiLang, "nav_transfer"),
                     selected = activeRoute == DesktopRoute.TRANSFER && !hasSubPage,
                 ) { controller.navigate(DesktopRoute.TRANSFER) }
 
@@ -1410,7 +1413,7 @@ fun DesktopSidebar(
 
                 // Library Section Header
                 SidebarSectionHeader(
-                    title = "Library",
+                    title = DesktopL10n.t(uiLang, "nav_library"),
                     expanded = libraryExpanded,
                     onToggle = { libraryExpanded = !libraryExpanded },
                     onHeaderClick = { controller.navigate(DesktopRoute.LIBRARY) },
@@ -1421,28 +1424,28 @@ fun DesktopSidebar(
                 if (libraryExpanded) {
                     SidebarNavItem(
                         icon = Icons.Rounded.Schedule,
-                        label = "Recently Added",
+                        label = DesktopL10n.t(uiLang, "nav_recent"),
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage &&
                             (activeLibrarySection == DesktopLibrarySection.RECENT || activeLibrarySection == DesktopLibrarySection.ALL),
                     ) { controller.navigateLibrary(DesktopLibrarySection.RECENT) }
                     SidebarNavItem(
                         icon = Icons.Rounded.FavoriteBorder,
-                        label = "Liked Songs",
+                        label = DesktopL10n.t(uiLang, "nav_liked"),
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.LIKED,
                     ) { controller.navigateLibrary(DesktopLibrarySection.LIKED) }
                     SidebarNavItem(
                         icon = Icons.Rounded.Person,
-                        label = "Artists",
+                        label = DesktopL10n.t(uiLang, "nav_artists"),
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.ARTISTS,
                     ) { controller.navigateLibrary(DesktopLibrarySection.ARTISTS) }
                     SidebarNavItem(
                         icon = Icons.Rounded.Album,
-                        label = "Albums",
+                        label = DesktopL10n.t(uiLang, "nav_albums"),
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.ALBUMS,
                     ) { controller.navigateLibrary(DesktopLibrarySection.ALBUMS) }
                     SidebarNavItem(
                         icon = Icons.Rounded.MusicNote,
-                        label = "Songs",
+                        label = DesktopL10n.t(uiLang, "nav_songs"),
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.SONGS,
                     ) { controller.navigateLibrary(DesktopLibrarySection.SONGS) }
                 }
@@ -1451,7 +1454,7 @@ fun DesktopSidebar(
 
                 // Playlists Section Header
                 SidebarSectionHeader(
-                    title = "Playlists",
+                    title = DesktopL10n.t(uiLang, "nav_playlists"),
                     expanded = playlistsExpanded,
                     onToggle = { playlistsExpanded = !playlistsExpanded },
                     onHeaderClick = { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) },
@@ -1462,7 +1465,7 @@ fun DesktopSidebar(
                 if (playlistsExpanded) {
                     SidebarNavItem(
                         icon = Icons.Rounded.GridView,
-                        label = "All Playlists",
+                        label = DesktopL10n.t(uiLang, "nav_all_playlists"),
                         selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.PLAYLISTS,
                     ) { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) }
                     sidebarPlaylists.take(24).forEach { playlist ->
@@ -3635,6 +3638,17 @@ fun DesktopBottomDockedBar(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+
+                val vioState by controller.vioController.state.collectAsState()
+                val vioReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
+                if (vioState.betaEnabled) {
+                    Spacer(Modifier.width(4.dp))
+                    DesktopVioToolbarButton(
+                        state = vioState,
+                        reduceMotion = vioReduceMotion,
+                        onClick = { controller.vioController.onTapTrigger() },
+                    )
+                }
             }
         }
     }
@@ -4156,6 +4170,16 @@ private fun DesktopPlayerControllerBar(
                             )
                         }
                     }
+                }
+
+                val vioState by controller.vioController.state.collectAsState()
+                val vioReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
+                if (vioState.betaEnabled) {
+                    DesktopVioToolbarButton(
+                        state = vioState,
+                        reduceMotion = vioReduceMotion,
+                        onClick = { controller.vioController.onTapTrigger() },
+                    )
                 }
             }
         }

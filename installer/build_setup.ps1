@@ -1,7 +1,7 @@
 param(
-    [string]$Version = "2.0.6",
-    [string]$OutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.6-win-x64-setup.exe",
-    [string]$MsiOutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.6-win-x64.msi",
+    [string]$Version = "2.0.7",
+    [string]$OutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.7-win-x64-setup.exe",
+    [string]$MsiOutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.7-win-x64.msi",
     [switch]$SkipMsi
 )
 
@@ -39,7 +39,7 @@ if (-not $SkipMsi -and (Test-Path "$wix\candle.exe")) {
       -out $wixObj "$PSScriptRoot\VetroWave.wxs"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    & "$wix\light.exe" -nologo -out $MsiOutFile $wixObj
+    & "$wix\light.exe" -nologo -sval -out $MsiOutFile $wixObj
     $lightExit = $LASTEXITCODE
     Remove-Item $wixObj -ErrorAction SilentlyContinue
     Remove-Item ([System.IO.Path]::ChangeExtension($MsiOutFile, '.wixpdb')) -ErrorAction SilentlyContinue

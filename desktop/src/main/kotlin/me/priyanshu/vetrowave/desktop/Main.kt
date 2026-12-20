@@ -151,6 +151,8 @@ import me.priyanshu.vetrowave.desktop.ui.WindowsFullscreenHelper
 import me.priyanshu.vetrowave.desktop.ui.WindowsTaskbarControls
 import me.priyanshu.vetrowave.desktop.ui.glassContainerColor
 import me.priyanshu.vetrowave.desktop.ui.glassSpecularBorder
+import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopSiriPerimeterGlow
+import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopVioBottomOverlay
 
 fun main() {
     System.setProperty("skiko.renderApi", "OPENGL")
@@ -367,6 +369,29 @@ fun main() {
             DisposableEffect(taskbar, taskbarEnabled) {
                 if (taskbarEnabled) taskbar.install()
                 onDispose { taskbar.dispose() }
+            }
+            val awtWin = this.window
+            DisposableEffect(awtWin) {
+                controller.vioController.setWindowFocused(awtWin.isFocused && awtWin.isVisible)
+                val focusListener = object : java.awt.event.WindowFocusListener {
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {
+                        controller.vioController.setWindowFocused(awtWin.isVisible)
+                    }
+                    override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
+                        controller.vioController.setWindowFocused(false)
+                    }
+                }
+                val stateListener = java.awt.event.WindowStateListener { e ->
+                    val minimized = (e.newState and java.awt.Frame.ICONIFIED) != 0
+                    controller.vioController.setWindowFocused(!minimized && awtWin.isFocused && awtWin.isVisible)
+                }
+                awtWin.addWindowFocusListener(focusListener)
+                awtWin.addWindowStateListener(stateListener)
+                onDispose {
+                    controller.vioController.setWindowFocused(false)
+                    awtWin.removeWindowFocusListener(focusListener)
+                    awtWin.removeWindowStateListener(stateListener)
+                }
             }
             LaunchedEffect(isPlaying, taskbarLiked, taskbarSong?.videoId, taskbarEnabled) {
                 if (taskbarEnabled) {
@@ -587,6 +612,14 @@ private fun VetroWaveDesktopRoot(
                     }
 
                     DesktopModals(controller = controller)
+
+                    val rootVioState by controller.vioController.state.collectAsState()
+                    val rootReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
+                    DesktopSiriPerimeterGlow(
+                        visible = rootVioState.betaEnabled && rootVioState.activeGlowVisible,
+                        audioLevel = rootVioState.audioLevel,
+                        reduceMotion = rootReduceMotion,
+                    )
 
                     if (toast != null) {
                         Surface(
@@ -902,6 +935,21 @@ private fun MainDesktopWorkspace(
             )
         }
     }
+
+    val vioState by controller.vioController.state.collectAsState()
+    val vioReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
+    DesktopVioBottomOverlay(
+        state = vioState,
+        reduceMotion = vioReduceMotion,
+        onDismiss = { controller.vioController.cancelActiveCapture() },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .zIndex(26f)
+            .padding(
+                horizontal = 24.dp,
+                vertical = if (barStyle == DesktopBarStyle.TOP_BAR) 22.dp else 108.dp,
+            ),
+    )
     }
 }
 
@@ -1313,6 +1361,14 @@ private fun DesktopFullscreenPlayerWindow(
                         onToggleFullscreen = onToggleFullscreen,
                     )
                     DesktopModals(controller = controller)
+
+                    val rootVioState by controller.vioController.state.collectAsState()
+                    val rootReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
+                    DesktopSiriPerimeterGlow(
+                        visible = rootVioState.betaEnabled && rootVioState.activeGlowVisible,
+                        audioLevel = rootVioState.audioLevel,
+                        reduceMotion = rootReduceMotion,
+                    )
                 }
             }
         }

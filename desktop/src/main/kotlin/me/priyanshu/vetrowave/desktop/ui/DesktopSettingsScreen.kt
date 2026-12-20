@@ -43,6 +43,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.AutoAwesome
+import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopVioSettingsSection
+import me.priyanshu.vetrowave.desktop.state.DesktopL10n
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -158,90 +161,112 @@ import java.io.File
 import java.net.URI
 
 private enum class DesktopSettingsCategory(
+    val l10nKey: String,
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
     val keywords: String,
 ) {
     GENERAL(
+        "cat_general",
         "Account & Integrations",
         "Google YouTube Music, Spotify sync, playlist link import, ListenBrainz & Discord RPC.",
         Icons.Rounded.Person,
         "account integrations profile name login google spotify playlist import discord listenbrainz lastfm",
     ),
     LISTEN_TOGETHER(
+        "cat_listen_together",
         "Listen Together",
         "Host or join synced music parties across VetroWave devices.",
         Icons.Rounded.Groups,
         "listen together jam party sync friends code host",
     ),
     SOURCES(
+        "cat_sources",
         "Sources & Audio Mix",
         "Lyrics providers, direct stream on Wi-Fi, audio-first playback, smart mix & fades.",
         Icons.Rounded.GraphicEq,
         "sources direct stream wifi lyrics provider apple music lrclib mix fade",
     ),
     DOWNLOADS(
+        "cat_downloads",
         "Downloads",
         "Desktop offline cache quality, audio-only download format and media folder.",
         Icons.Rounded.Download,
         "download quality audio cache offline",
     ),
     PLAYBACK(
+        "cat_playback",
         "Playback",
         "How to fade songs in and out, 10-band EQ, quality, autoplay, shuffle & output DAC.",
         Icons.Rounded.PlayCircleOutline,
         "playback crossfade fade equaliser eq volume quality output device loudness autoplay shuffle repeat",
     ),
     CONTENT_PREFERENCES(
+        "cat_content",
         "Content Preferences",
         "Explicit content restrictions, lyrics translation language and offset calibration.",
         Icons.Rounded.VisibilityOff,
         "content preferences restrictions explicit translation lyrics offset",
     ),
     APPEARANCE(
+        "cat_appearance",
         "Appearance",
         "Light & dark modes, VetroWave glass, logos, all color themes & Custom Theme studio.",
         Icons.Rounded.Palette,
         "appearance theme color custom glass frosted clear solid logo artwork seekbar vinyl",
     ),
     PERFORMANCE(
+        "cat_performance",
         "Performance",
         "Reduce animations, blur level, blend effects, taskbar controls & Mini Player behavior.",
         Icons.Rounded.Speed,
         "performance animation blur blend taskbar mini player always on top",
     ),
     LOCAL_MUSIC(
+        "cat_local",
         "Local Music & Storage",
         "Manage media directories, ~/.vetrowave files and desktop cache cleanup.",
         Icons.Rounded.Folder,
         "local music storage files folder directory cache clear",
     ),
     NETWORK(
+        "cat_network",
         "Network",
         "Direct Wi-Fi streaming preference, metered guard and HTTP proxy settings.",
         Icons.Rounded.Wifi,
         "network proxy wifi metered ipv4",
     ),
     BACKUP_RESTORE(
+        "cat_backup",
         "Backup & Restore",
         "Export or import full VetroWave settings JSON, clear search or playback session.",
         Icons.Rounded.Backup,
         "backup restore export import json reset clear history",
     ),
     MISCELLANEOUS(
+        "cat_misc",
         "Miscellaneous",
         "Word-synced lyrics, player chrome toggles, stats for nerds and debug flags.",
         Icons.Rounded.Tune,
         "misc miscellaneous nerd stats volume bar handle total duration",
     ),
+    VIO_BETA(
+        "cat_vio",
+        "Vio (Beta)",
+        "Foreground-only voice assistant with wake names, Groq Whisper BYOK & Siri glow.",
+        Icons.Rounded.AutoAwesome,
+        "vio voice assistant beta wake word groq whisper api key hands free siri",
+    ),
     UPDATES(
+        "cat_updates",
         "Updates",
-        "Current VetroWave 2.0.3 build info and latest GitHub release downloads.",
+        "Current VetroWave 2.0.7 build info and latest GitHub release downloads.",
         Icons.Rounded.SystemUpdate,
         "updates version release github download changelog",
     ),
     LANGUAGE(
+        "cat_language",
         "Language",
         "Choose interface language and default synced lyrics translation language.",
         Icons.Rounded.Language,
@@ -305,8 +330,9 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (cat == null) {
+            val uiLang = DesktopL10n.activeLang()
             Text(
-                text = "Settings",
+                text = DesktopL10n.t(uiLang, "nav_settings"),
                 style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -522,6 +548,7 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                             DesktopSettingsCategory.BACKUP_RESTORE,
                             DesktopSettingsCategory.LANGUAGE,
                             DesktopSettingsCategory.MISCELLANEOUS,
+                            DesktopSettingsCategory.VIO_BETA,
                             DesktopSettingsCategory.UPDATES,
                         )
                     }
@@ -644,6 +671,7 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
                 DesktopSettingsCategory.NETWORK -> NetworkSettingsSection(controller)
                 DesktopSettingsCategory.BACKUP_RESTORE -> BackupRestoreSection(controller)
                 DesktopSettingsCategory.MISCELLANEOUS -> MiscellaneousSettingsSection(controller)
+                DesktopSettingsCategory.VIO_BETA -> DesktopVioSettingsSection(controller = controller.vioController, onSettingsMutated = { controller.vioController.syncFromSettings() })
                 DesktopSettingsCategory.UPDATES -> UpdatesAboutSection(controller)
                 DesktopSettingsCategory.LANGUAGE -> LanguageSettingsSection(controller)
             }
@@ -658,9 +686,10 @@ private fun AppleSettingsCategoryRow(
     category: DesktopSettingsCategory,
     onClick: () -> Unit,
 ) {
+    val uiLang = DesktopL10n.activeLang()
     AppleSettingsCustomRow(
         icon = category.icon,
-        title = category.title,
+        title = DesktopL10n.t(uiLang, category.l10nKey),
         subtitle = category.subtitle,
         onClick = onClick,
     )
@@ -2255,7 +2284,8 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
         }
     }
 
-    DesktopSettingsGroupCard("VetroWave Updates & GitHub Releases") {
+    val uiLang = DesktopL10n.activeLang()
+    DesktopSettingsGroupCard(DesktopL10n.t(uiLang, "updates_title")) {
         Text("VetroWave Desktop $currentVersion", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         Text(
             text = "Audio runs through ffmpeg to Java Sound 48 kHz / 16-bit stereo PCM. Licensed under GNU GPL-3.0.",
@@ -2266,13 +2296,13 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
         if (rel != null) {
             val isNewer = controller.compareSemverVersion(rel.version, currentVersion) > 0
             Text(
-                text = if (isNewer) "Update available: ${rel.version}" else "Up to date (${rel.version} is latest Windows Desktop build on GitHub).",
+                text = if (isNewer) DesktopL10n.f(uiLang, "updates_available", rel.version) else DesktopL10n.f(uiLang, "updates_uptodate", rel.version),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (isNewer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (checkedOnce && checkError == null) {
             Text(
-                text = "Up to date on VetroWave Desktop $currentVersion (no newer Windows Desktop release found on GitHub).",
+                text = DesktopL10n.f(uiLang, "updates_uptodate", currentVersion),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2292,28 +2322,28 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
                     Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(if (checking) "Checking GitHub..." else "Check for Updates")
+                Text(if (checking) DesktopL10n.t(uiLang, "updates_checking") else DesktopL10n.t(uiLang, "updates_check_btn"))
             }
             if (rel != null && controller.compareSemverVersion(rel.version, currentVersion) > 0) {
                 OutlinedButton(onClick = { controller.updatePopupVisible.value = true }) {
                     Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Open Update Popup")
+                    Text(DesktopL10n.t(uiLang, "updates_open_popup"))
                 }
             } else {
                 OutlinedButton(onClick = { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") }) {
                     Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Open GitHub Releases")
+                    Text(DesktopL10n.t(uiLang, "updates_open_github"))
                 }
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("What's New in v2.0.6", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(DesktopL10n.f(uiLang, "whats_new_in", currentVersion), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            text = "• Self-Updater ZIP Extraction Fix: Fixed a staging error (`runtime\\legal\\java.base\\ADDITIONAL_LICENSE_INFO`) where ZIP directory entries using Windows backslashes failed to create subdirectories during in-app updates\n" +
-                "• Release Packaging & Clean Changelog UI: Portable update archives now use standard POSIX `/` paths for seamless upgrades from older versions, and inline HTML tags like `<kbd>` are stripped cleanly in the update dialog\n" +
-                "• Includes all v2.0.5 YouTube Music playlists sync, Google channel persistence, and v2.0.4 self-update & gradient toggle features",
+            text = "• Vio (Beta) Desktop Voice Assistant: Upgraded hands-free wake detection with ring-buffer pre-roll, music-vocal lyric guard, guided 5-phrase calibration, Natural Cloud / 187+ Piper Windows / OpenAI / Gemini / Windows voices, and full multilingual song title announcements (Hindi, Urdu, Spanish, Portuguese, French, Arabic & English)\n" +
+                "• Full App Localization: Switching Interface Language now dynamically updates Sidebar navigation, Settings categories, Updates, and Vio onboarding & overlay prompts across English, Hindi, Spanish, Portuguese, French, Russian & German\n" +
+                "• Clean Concise Song Announcements & Smart Playback: Plays songs, artists, liked songs, playlists & sleep timers with concise \"Playing [Song Name]\" confirmations and 5s no-command auto-close",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2337,23 +2367,25 @@ private fun LanguageSettingsSection(controller: DesktopAppController) {
     val appLanguage by DesktopSettings.appLanguage.collectAsState()
     val translationLang by DesktopSettings.translationLanguage.collectAsState()
 
-    DesktopSettingsGroupCard("App & Lyrics Translation Language") {
-        Text("Interface Language", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val uiLang = DesktopL10n.activeLang()
+    DesktopSettingsGroupCard(DesktopL10n.t(uiLang, "lang_section_title")) {
+        Text(DesktopL10n.t(uiLang, "lang_interface"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("System Default", "English", "Hindi", "Spanish", "Japanese", "Korean").forEach { lang ->
+            listOf("System Default", "English", "Hindi", "Spanish", "Portuguese", "French", "Russian", "German", "Japanese", "Korean").forEach { lang ->
                 DesktopSelectablePill(lang, selected = appLanguage == lang) {
                     DesktopSettings.setAppLanguage(lang)
                 }
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("Default Synced Lyrics Translation Language", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(DesktopL10n.t(uiLang, "lang_lyrics_default"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                "" to "Original Only",
+                "" to DesktopL10n.t(uiLang, "lang_original_only"),
                 "en" to "English",
                 "hi" to "Hindi",
                 "es" to "Spanish",
+                "pt" to "Portuguese",
                 "fr" to "French",
                 "ja" to "Japanese",
                 "ko" to "Korean",
