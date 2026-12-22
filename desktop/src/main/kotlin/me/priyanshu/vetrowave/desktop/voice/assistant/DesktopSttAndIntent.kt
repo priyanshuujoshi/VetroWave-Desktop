@@ -234,16 +234,25 @@ object DesktopOpenAiSttAdapter {
 }
 
 object LocalWhisperHookAdapter {
+    private fun autoDiscoveredPair(): Pair<File, File>? {
+        val vioDir = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "VetroWave/vio")
+        if (!vioDir.isDirectory) return null
+        val bin = listOf("whisper-cli.exe", "main.exe").map { File(vioDir, it) }.firstOrNull { it.isFile } ?: return null
+        val model = vioDir.listFiles()?.firstOrNull { it.isFile && it.name.startsWith("ggml-") && it.name.endsWith(".bin") } ?: return null
+        return bin to model
+    }
+
     fun isConfigured(): Boolean {
         val bin = File(DesktopAssistantSettings.localWhisperBinaryPath.value)
         val model = File(DesktopAssistantSettings.localWhisperModelPath.value)
-        return bin.isFile && model.isFile
+        return (bin.isFile && model.isFile) || autoDiscoveredPair() != null
     }
 
     suspend fun transcribe(wavBytes: ByteArray): SttResult = withContext(Dispatchers.IO) {
-        val bin = File(DesktopAssistantSettings.localWhisperBinaryPath.value)
-        val model = File(DesktopAssistantSettings.localWhisperModelPath.value)
-        if (!bin.isFile || !model.isFile) return@withContext SttResult.Error("Local Whisper not configured")
+        val explicitBin = File(DesktopAssistantSettings.localWhisperBinaryPath.value)
+        val explicitModel = File(DesktopAssistantSettings.localWhisperModelPath.value)
+        val (bin, model) = if (explicitBin.isFile && explicitModel.isFile) explicitBin to explicitModel
+        else autoDiscoveredPair() ?: return@withContext SttResult.Error("Local Whisper not configured")
         val tmpWav = File.createTempFile("vio_cmd_", ".wav")
         try {
             tmpWav.writeBytes(wavBytes)
@@ -255,6 +264,56 @@ object LocalWhisperHookAdapter {
             else SttResult.Success(out.lines().last().trim(), null)
         } catch (t: Throwable) {
             SttResult.Error(t.message ?: "Local Whisper hook failed")
+        } finally {
+            tmpWav.delete()
+        }
+    }
+}
+
+object DesktopWindowsSpeechAdapter {
+    @Volatile
+    private var cachedInstalled: Boolean? = null
+
+    fun isAvailable(): Boolean {
+        cachedInstalled?.let { return it }
+        if (!System.getProperty("os.name").orEmpty().lowercase().contains("win")) {
+            cachedInstalled = false
+            return false
+        }
+        val ok = runCatching {
+            val proc = ProcessBuilder(
+                "powershell", "-NoProfile", "-Command",
+                "Add-Type -AssemblyName System.Speech; [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers().Count",
+            ).redirectErrorStream(true).start()
+            val out = proc.inputStream.bufferedReader().readText().trim()
+            proc.waitFor()
+            (out.lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0) > 0
+        }.getOrDefault(false)
+        cachedInstalled = ok
+        return ok
+    }
+
+    suspend fun transcribe(wavBytes: ByteArray): SttResult = withContext(Dispatchers.IO) {
+        if (!isAvailable()) return@withContext SttResult.Error("Windows Speech recognizer not installed")
+        val tmpWav = File.createTempFile("vio_win_stt_", ".wav")
+        try {
+            tmpWav.writeBytes(wavBytes)
+            val safePath = tmpWav.absolutePath.replace("'", "''")
+            val script = """
+                Add-Type -AssemblyName System.Speech
+                ${'$'}rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine
+                ${'$'}rec.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar))
+                ${'$'}rec.SetInputToWaveFile('$safePath')
+                ${'$'}res = ${'$'}rec.Recognize()
+                ${'$'}rec.Dispose()
+                if (${'$'}res) { ${'$'}res.Text }
+            """.trimIndent()
+            val proc = ProcessBuilder("powershell", "-NoProfile", "-Command", script).redirectErrorStream(true).start()
+            val out = proc.inputStream.bufferedReader().readText().trim()
+            proc.waitFor()
+            if (out.isBlank()) SttResult.Error("Didn't catch that") else SttResult.Success(out.lines().last().trim(), null)
+        } catch (t: Throwable) {
+            SttResult.Error(t.message ?: "Windows Speech recognition error")
         } finally {
             tmpWav.delete()
         }
@@ -340,28 +399,51 @@ object DesktopIntentResolver {
             Regex("^(?:please\\s+)?(?:previous|prev|back|go\\s+back|last\\s+song|previous\\s+song)$").matches(lower) -> return AssistantIntent.PreviousTrack
             Regex("^(?:please\\s+)?(?:like|love|favorite|save)(?:\\s+(?:this|the))?(?:\\s+(?:song|track))?$").matches(lower) -> return AssistantIntent.LikeCurrent
             lower.contains("lyrics") -> return AssistantIntent.OpenLyrics
-            lower == "shuffle" || lower == "shuffle on" || lower == "turn on shuffle" -> return AssistantIntent.ToggleShuffle(true)
-            lower == "shuffle off" || lower == "turn off shuffle" -> return AssistantIntent.ToggleShuffle(false)
+            lower == "shuffle" || lower == "shuffle on" || lower == "turn on shuffle" ||
+                lower == "enable shuffle" || lower == "turn shuffle on" ||
+                lower == "shuffle songs" || lower == "shuffle music" || lower == "shuffle my music" -> return AssistantIntent.ToggleShuffle(true)
+            lower == "shuffle off" || lower == "turn off shuffle" || lower == "disable shuffle" || lower == "stop shuffle" -> return AssistantIntent.ToggleShuffle(false)
             lower.contains("what's the time") || lower.contains("what time") || lower == "time" || lower.contains("कितने बजे") -> return AssistantIntent.CurrentTime
-            lower.contains("what's the date") || lower.contains("today's date") -> return AssistantIntent.CurrentDate
-            lower.contains("weather") || lower.contains("temperature") || lower.contains("मौसम") -> {
-                val loc = Regex("(?:in|at|for|में)\\s+([a-zA-Z\\p{L}\\s]{2,30})$", RegexOption.IGNORE_CASE).find(cleaned)?.groupValues?.get(1)?.trim()
-                return AssistantIntent.WeatherQuery(loc)
-            }
+            lower.contains("what's the date") || lower.contains("today's date") || lower.contains("what day is today") -> return AssistantIntent.CurrentDate
             lower.contains("what song") || lower.contains("what is playing") || lower.contains("what's playing") -> return AssistantIntent.WhatIsPlaying
             Regex("^(?:please\\s+)?(?:play|put\\s+on|listen\\s+to|bajao|chalao|toca|reproduce|joue|बजाओ|चलाओ)?\\s*(?:my\\s+)?(?:liked\\s+songs|favorite\\s+songs|पसंदीदा\\s+गाने)$").matches(lower) ->
                 return AssistantIntent.PlayLikedSongs
         }
-        Regex("(?:set\\s+)?volume\\s+(?:to\\s+)?(\\d{1,3})\\s*%?").find(lower)?.let { m ->
+        Regex("(?:skip|forward|seek)\\s+(?:ahead\\s+)?(\\d+)\\s*(?:s|sec|seconds?)").find(lower)?.let { m ->
+            return AssistantIntent.SeekRelativeSeconds(m.groupValues[1].toIntOrNull() ?: 15)
+        }
+        Regex("(?:rewind|back|go\\s+back)\\s+(\\d+)\\s*(?:s|sec|seconds?)").find(lower)?.let { m ->
+            return AssistantIntent.SeekRelativeSeconds(-(m.groupValues[1].toIntOrNull() ?: 15))
+        }
+        if (lower in setOf("restart", "restart song", "restart this song", "play from start", "start over", "replay")) {
+            return AssistantIntent.SeekRelativeSeconds(-36_000)
+        }
+        Regex("(?:set\\s+(?:the\\s+)?|turn\\s+)?volume\\s+(?:to\\s+)?(\\d{1,3})\\s*(?:%|percent)?").find(lower)?.let { m ->
             return AssistantIntent.SetVolumePercent((m.groupValues[1].toIntOrNull() ?: 50).coerceIn(0, 100))
         }
-        if (lower in setOf("cancel sleep timer", "sleep timer off", "stop sleep timer")) return AssistantIntent.CancelSleepTimer
-        if (lower in setOf("stop after this song", "sleep after this song")) return AssistantIntent.SetSleepTimerAfterTrack
-        Regex("(?:sleep\\s+timer|stop\\s+(?:music\\s+)?(?:in|after))\\s+(?:for\\s+|in\\s+)?(\\d{1,3})\\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)?").find(lower)?.let { m ->
+        if (lower in setOf("mute", "mute volume", "volume zero")) return AssistantIntent.SetVolumePercent(0)
+        if (lower in setOf("volume up", "turn up volume", "turn up the volume", "increase volume", "turn it up", "louder")) return AssistantIntent.SetVolumePercent(85)
+        if (lower in setOf("volume down", "turn down volume", "turn down the volume", "decrease volume", "turn it down", "quieter")) return AssistantIntent.SetVolumePercent(35)
+        when {
+            lower in setOf("repeat off", "turn off repeat", "turn repeat off", "disable repeat", "stop repeat", "loop off") ->
+                return AssistantIntent.SetRepeatMode("off")
+            lower in setOf("repeat one", "repeat this song", "repeat song", "loop this song", "loop song", "loop on", "repeat on", "repeat", "enable repeat") ->
+                return AssistantIntent.SetRepeatMode("one")
+            lower in setOf("repeat all", "repeat queue", "repeat playlist", "loop playlist", "loop all") ->
+                return AssistantIntent.SetRepeatMode("all")
+        }
+        if (lower in setOf("cancel sleep timer", "cancel timer", "cancel the sleep timer", "turn off sleep timer", "sleep timer off", "stop sleep timer")) return AssistantIntent.CancelSleepTimer
+        if (lower in setOf("stop after this song", "sleep after this song", "pause after this song")) return AssistantIntent.SetSleepTimerAfterTrack
+        Regex("(?:set\\s+(?:a\\s+|the\\s+)?sleep\\s+timer|set\\s+(?:a\\s+)?timer|sleep\\s+timer|sleep|stop\\s+(?:music|playing)?|pause\\s+(?:music|playing)?)\\s+(?:for\\s+|in\\s+|after\\s+|to\\s+)?(\\d{1,3})\\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|घंटे|मिनट)?").find(lower)?.let { m ->
+            val n = m.groupValues[1].toIntOrNull() ?: 30
+            val u = m.groupValues[2]
+            return AssistantIntent.SetSleepTimerMinutes((if (u.startsWith("h") || u == "घंटे") n * 60 else n).coerceIn(1, 720))
+        }
+        Regex("(?:set\\s+(?:a\\s+|the\\s+)?)?(\\d{1,3})[-\\s]+(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|मिनट)\\s+(?:sleep\\s+)?timer").find(lower)?.let { m ->
             val n = m.groupValues[1].toIntOrNull() ?: 30
             return AssistantIntent.SetSleepTimerMinutes((if (m.groupValues[2].startsWith("h")) n * 60 else n).coerceIn(1, 720))
         }
-        Regex("^(?:please\\s+)?add\\s+(?:this\\s+)?(?:(?:song|track)\\s+)?to\\s+(?:my\\s+)?(?:playlist\\s+)?(.+)$", RegexOption.IGNORE_CASE).find(cleaned)?.let { m ->
+        Regex("^(?:please\\s+|can\\s+you\\s+)?(?:add|put|save)\\s+(?:this\\s+|the\\s+current\\s+)?(?:(?:song|track)\\s+)?(?:to|in|into)\\s+(?:my\\s+)?(?:playlist\\s+)?(.+)$", RegexOption.IGNORE_CASE).find(cleaned)?.let { m ->
             val pl = m.groupValues[1].replace(Regex("\\s+playlist$", RegexOption.IGNORE_CASE), "").trim()
             if (pl.isNotEmpty()) return AssistantIntent.AddToPlaylist(pl)
         }
@@ -411,6 +493,28 @@ object DesktopIntentResolver {
         }
     }
 
+    fun parseWeatherQuery(rawTranscript: String, wakeWord: WakeWord): AssistantIntent.WeatherQuery? {
+        val cleaned = WakeWordMatcher.stripWakeGreeting(rawTranscript, wakeWord).trim().trimEnd('.', '!', '?')
+        val lower = cleaned.lowercase()
+        if (lower.contains("weather") || lower.contains("temperature") || lower.contains("forecast") ||
+            lower.contains("mausam") || lower.contains("मौसम") || lower.contains("तापमान")
+        ) {
+            val loc = Regex("\\b(?:in|at|for|में|का)\\s+([\\p{L}\\s]{2,30})$", RegexOption.IGNORE_CASE).find(cleaned)?.groupValues?.get(1)?.trim()
+                ?.takeIf { it.lowercase() !in setOf("today", "now", "right now", "outside", "आज") }
+            return AssistantIntent.WeatherQuery(loc)
+        }
+        return null
+    }
+
+    private fun localizeApiKeyRequiredReply(langFamily: String): String = when (langFamily.lowercase()) {
+        "hi" -> "मौसम और स्मार्ट सवालों के लिए Vio Settings में फ्री Groq, Gemini या OpenAI API कुंजी जोड़ें। गाना चलाना, स्लीप टाइमर और बेसिक कंट्रोल बिना कुंजी के काम करते हैं।"
+        "es" -> "Agrega una clave API de Groq, Gemini u OpenAI en Ajustes de Vio para el clima y preguntas complejas. Los controles básicos funcionan sin clave."
+        "pt" -> "Adicione uma chave API do Groq, Gemini ou OpenAI nas Configurações do Vio para clima e perguntas complexas. Controles básicos funcionam sem chave."
+        "fr" -> "Ajoutez une clé API Groq, Gemini ou OpenAI dans les paramètres Vio pour la météo et les questions complexes. Les commandes de base fonctionnent sans clé."
+        "ru" -> "Добавьте ключ Groq, Gemini или OpenAI в настройках Vio для погоды и сложных вопросов. Базовые команды работают без ключа."
+        else -> "Add a free Groq, Gemini, or OpenAI API key in Vio Settings for weather and smart questions. Basic music controls and timers work on-device without a key."
+    }
+
     suspend fun resolveWithFallback(
         transcript: String,
         wakeWord: WakeWord,
@@ -423,6 +527,18 @@ object DesktopIntentResolver {
         val cleaned = WakeWordMatcher.stripWakeGreeting(transcript, wakeWord)
         if (cleaned.isBlank()) return ResolvedDesktopAssistantResult(AssistantIntent.Unknown)
 
+        val groqK = DesktopAssistantSettings.groqKey.value.trim()
+        val oaiK = DesktopAssistantSettings.openAiKey.value.trim()
+        val gemK = DesktopAssistantSettings.geminiKey.value.trim()
+        val hasAnyKey = groqK.isNotEmpty() || oaiK.isNotEmpty() || gemK.isNotEmpty()
+        if (!hasAnyKey) {
+            return ResolvedDesktopAssistantResult(
+                AssistantIntent.SpeakReply(localizeApiKeyRequiredReply(detectLanguageFamily(cleaned))),
+            )
+        }
+
+        parseWeatherQuery(transcript, wakeWord)?.let { return ResolvedDesktopAssistantResult(it) }
+
         if (DesktopAssistantSettings.llmFallbackEnabled.value) {
             val prompt = """
                 You are ${wakeWord.displayName}, the warm voice assistant inside VetroWave Desktop Music${userName?.takeIf { it.isNotBlank() }?.let { ", helping $it" } ?: ""}.
@@ -433,10 +549,10 @@ object DesktopIntentResolver {
                 If the user says "play ..." or names a song title, ALWAYS emit @play <song name>.
             """.trimIndent()
 
-            DesktopAssistantSettings.groqKey.value.trim().takeIf { it.isNotEmpty() }?.let { k ->
+            groqK.takeIf { it.isNotEmpty() }?.let { k ->
                 queryChat("https://api.groq.com/openai/v1/chat/completions", k, "llama-3.3-70b-versatile", cleaned, prompt, history)?.let { return it }
             }
-            DesktopAssistantSettings.openAiKey.value.trim().takeIf { it.isNotEmpty() }?.let { k ->
+            oaiK.takeIf { it.isNotEmpty() }?.let { k ->
                 queryChat("https://api.openai.com/v1/chat/completions", k, "gpt-4o-mini", cleaned, prompt, history)?.let { return it }
             }
         }
@@ -638,6 +754,7 @@ class DesktopVioController(
     private fun evaluateStage1() {
         val st = _state.value
         val hasStt = LocalWhisperHookAdapter.isConfigured() ||
+            DesktopWindowsSpeechAdapter.isAvailable() ||
             DesktopAssistantSettings.groqKey.value.isNotBlank() ||
             DesktopAssistantSettings.geminiKey.value.isNotBlank() ||
             DesktopAssistantSettings.openAiKey.value.isNotBlank()
@@ -716,7 +833,25 @@ class DesktopVioController(
             val local = LocalWhisperHookAdapter.transcribe(wav)
             if (local is SttResult.Success) return local
         }
-        return SttResult.Error("Add Groq, Gemini or OpenAI API key in Vio Settings")
+        if (DesktopWindowsSpeechAdapter.isAvailable()) {
+            val winRes = DesktopWindowsSpeechAdapter.transcribe(wav)
+            if (winRes is SttResult.Success) return winRes
+        }
+        return SttResult.Error("No mic speech recognizer active — type a command below, configure Whisper CLI, or add an API key")
+    }
+
+    fun submitTextCommand(commandText: String) {
+        val raw = commandText.trim()
+        if (raw.isBlank() || !_state.value.betaEnabled) return
+        val wake = _state.value.wakeWord
+        stage1Job?.cancel(); stage2Job?.cancel(); dismissJob?.cancel()
+        stage2Job = scope.launch {
+            _state.update { it.copy(overlayVisible = true, transcript = "\"$raw\"", phase = AssistantPhase.THINKING, statusText = DesktopL10n.t(DesktopL10n.resolveLangCode(), "thinking")) }
+            val resolved = DesktopIntentResolver.resolveWithFallback(raw, wake, bridge.currentTrackSummary(), bridge.listenerName(), history.toList())
+            val (msg, err, spokenLang) = executeIntent(resolved.intent, resolved.customReply, raw)
+            history.addLast(raw to msg); while (history.size > 4) history.removeFirst()
+            finish(msg, speak = DesktopAssistantSettings.speakResponses.value, isError = err, languageHint = spokenLang)
+        }
     }
 
     private fun startStage2Session(fromWakeWord: Boolean, wakeTranscript: String?) {

@@ -40,6 +40,12 @@ class DesktopVioAssistantTest {
         assertEquals(AssistantIntent.NextTrack, DesktopIntentResolver.parseLocal("next song", WakeWord.VIO))
         assertEquals(AssistantIntent.SetVolumePercent(65), DesktopIntentResolver.parseLocal("set volume 65%", WakeWord.VIO))
         assertEquals(AssistantIntent.SetSleepTimerMinutes(20), DesktopIntentResolver.parseLocal("set sleep timer for 20 minutes", WakeWord.VIO))
+        assertEquals(AssistantIntent.SetSleepTimerMinutes(15), DesktopIntentResolver.parseCommandOnly("set a 15 minute sleep timer", WakeWord.VIO))
+        assertEquals(AssistantIntent.CancelSleepTimer, DesktopIntentResolver.parseCommandOnly("turn off sleep timer", WakeWord.VIO))
+        assertEquals(AssistantIntent.SeekRelativeSeconds(-36_000), DesktopIntentResolver.parseCommandOnly("restart this song", WakeWord.VIO))
+        assertEquals(AssistantIntent.SetVolumePercent(85), DesktopIntentResolver.parseCommandOnly("turn up the volume", WakeWord.VIO))
+        assertEquals(AssistantIntent.Unknown, DesktopIntentResolver.parseCommandOnly("what is the weather today", WakeWord.VIO))
+        assertEquals(AssistantIntent.WeatherQuery("Delhi"), DesktopIntentResolver.parseWeatherQuery("weather in Delhi", WakeWord.VIO))
 
         assertEquals("Kesariya", DesktopIntentResolver.conciseSongTitle("Kesariya (From \"Brahmastra\") [Full Video]"))
         assertEquals("Playing Yellow", DesktopIntentResolver.localizePlayAnnouncement(DesktopIntentResolver.conciseSongTitle("Yellow by Coldplay"), "en"))
