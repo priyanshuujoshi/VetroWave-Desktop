@@ -65,13 +65,49 @@ enum class AssistantButtonStyle(val label: String) {
 }
 
 enum class DesktopSttProvider(val label: String) {
-    SMART_AUTO("Automatic (Cloud + Local Whisper)"),
-    GROQ_WHISPER("Groq whisper-large-v3-turbo (BYOK)"),
-    LOCAL_WHISPER_HOOK("Local Whisper Binary (whisper-cli.exe)");
+    SMART_AUTO("Automatic (Local Whisper, then Groq)"),
+    LOCAL_WHISPER_HOOK("Whisper (on this PC, free)"),
+    GROQ_WHISPER("Groq (Cloud · large-v3-turbo)"),
+    ;
 
     companion object {
         fun fromName(raw: String?): DesktopSttProvider =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: SMART_AUTO
+    }
+}
+
+enum class DesktopWhisperModelTier(
+    val id: String,
+    val label: String,
+    val sizeLabel: String,
+    val filename: String,
+    val downloadUrl: String,
+) {
+    TURBO(
+        id = "turbo",
+        label = "Turbo (large-v3-turbo) · 1.6 GB",
+        sizeLabel = "1.6 GB",
+        filename = "ggml-large-v3-turbo.bin",
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin",
+    ),
+    COMPACT_TURBO(
+        id = "compact_turbo",
+        label = "Compact Turbo (large-v3-turbo q5) · 0.6 GB",
+        sizeLabel = "0.6 GB",
+        filename = "ggml-large-v3-turbo-q5_0.bin",
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+    ),
+    BASE(
+        id = "base",
+        label = "Base (slower PCs) · 0.1 GB",
+        sizeLabel = "0.1 GB",
+        filename = "ggml-base.bin",
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+    );
+
+    companion object {
+        fun fromName(raw: String?): DesktopWhisperModelTier =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) || it.id.equals(raw, ignoreCase = true) } ?: COMPACT_TURBO
     }
 }
 

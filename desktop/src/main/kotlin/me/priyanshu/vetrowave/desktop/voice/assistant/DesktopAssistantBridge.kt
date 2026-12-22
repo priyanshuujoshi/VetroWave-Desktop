@@ -34,6 +34,7 @@ data class PersistedDesktopVioConfig(
     val continuousConversation: Boolean = true,
     val buttonStyle: String = AssistantButtonStyle.MIC_WAVE.name,
     val sttProvider: String = DesktopSttProvider.SMART_AUTO.name,
+    val desktopWhisperTier: String = DesktopWhisperModelTier.COMPACT_TURBO.name,
     val speechLanguage: String = AssistantLanguage.AUTO.name,
     val localWhisperBinaryPath: String = "",
     val localWhisperModelPath: String = "",
@@ -68,6 +69,14 @@ data class DesktopPiperStatus(
     val detail: String? = null,
 )
 
+data class DesktopWhisperDownloadStatus(
+    val binaryInstalled: Boolean = false,
+    val installedTiers: Set<String> = emptySet(),
+    val downloading: Boolean = false,
+    val progress: Float = 0f,
+    val detail: String? = null,
+)
+
 /**
  * Encrypted local AES-256-GCM BYOK store (`~/.vetrowave/desktop-vio-secrets.dat`) paired with
  * plain feature settings (`desktop-vio-settings.json`) and redacted debug log output.
@@ -86,6 +95,7 @@ object DesktopAssistantSettings {
     val continuousConversation = MutableStateFlow(config.continuousConversation)
     val buttonStyle = MutableStateFlow(AssistantButtonStyle.fromName(config.buttonStyle))
     val sttProvider = MutableStateFlow(DesktopSttProvider.fromName(config.sttProvider))
+    val desktopWhisperTier = MutableStateFlow(DesktopWhisperModelTier.fromName(config.desktopWhisperTier))
     val speechLanguage = MutableStateFlow(AssistantLanguage.fromName(config.speechLanguage))
     val localWhisperBinaryPath = MutableStateFlow(config.localWhisperBinaryPath)
     val localWhisperModelPath = MutableStateFlow(config.localWhisperModelPath)
@@ -111,6 +121,12 @@ object DesktopAssistantSettings {
 
     private val _piperStatus = MutableStateFlow(DesktopPiperStatus())
     val piperStatus: StateFlow<DesktopPiperStatus> = _piperStatus.asStateFlow()
+    private val _whisperStatus = MutableStateFlow(DesktopWhisperDownloadStatus())
+    val whisperStatus: StateFlow<DesktopWhisperDownloadStatus> = _whisperStatus.asStateFlow()
+
+    fun updateWhisperStatus(mut: (DesktopWhisperDownloadStatus) -> DesktopWhisperDownloadStatus) {
+        _whisperStatus.value = mut(_whisperStatus.value)
+    }
 
     private val logs = ArrayDeque<String>()
     private val timeFmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
@@ -137,6 +153,10 @@ object DesktopAssistantSettings {
 
     fun setSttProvider(provider: DesktopSttProvider) {
         sttProvider.value = provider; saveConfig { it.copy(sttProvider = provider.name) }
+    }
+
+    fun setDesktopWhisperTier(tier: DesktopWhisperModelTier) {
+        desktopWhisperTier.value = tier; saveConfig { it.copy(desktopWhisperTier = tier.name) }
     }
 
     fun setSpeechLanguage(lang: AssistantLanguage) {

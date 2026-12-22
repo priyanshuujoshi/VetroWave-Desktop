@@ -338,6 +338,8 @@ fun DesktopVioSettingsSection(
     val openAiKey by DesktopAssistantSettings.openAiKey.collectAsState()
     val ttsKey by DesktopAssistantSettings.ttsKey.collectAsState()
     val piperStatus by DesktopAssistantSettings.piperStatus.collectAsState()
+    val whisperStatus by DesktopAssistantSettings.whisperStatus.collectAsState()
+    val whisperTier by DesktopAssistantSettings.desktopWhisperTier.collectAsState()
     val piperByLang by DesktopAssistantSettings.piperVoicesByLang.collectAsState()
     val piperVoices by DesktopPiperCatalog.voices.collectAsState()
 
@@ -468,11 +470,72 @@ fun DesktopVioSettingsSection(
                 }
             }
             if (sttProvider == DesktopSttProvider.LOCAL_WHISPER_HOOK || sttProvider == DesktopSttProvider.SMART_AUTO) {
+                Spacer(Modifier.height(10.dp))
+                Text("Whisper Model (Laptop / Desktop)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Choose Turbo (1.6 GB), Compact Turbo (0.6 GB), or Base (0.1 GB). Runs locally via auto-downloaded whisper-cli.exe or falls back to Groq.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DesktopWhisperModelTier.entries.forEach { tier ->
+                        val isSelected = whisperTier == tier
+                        val isInstalled = tier.id in whisperStatus.installedTiers
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else glassContainerColor(0.28f))
+                                .border(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                                .clickable {
+                                    DesktopAssistantSettings.setDesktopWhisperTier(tier)
+                                    onSettingsMutated()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(tier.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                                Text(
+                                    if (isInstalled) "Installed on this PC ✓" else "Optional download · ${tier.sizeLabel}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isInstalled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (isInstalled) {
+                                TextButton(enabled = !whisperStatus.downloading, onClick = {
+                                    DesktopWhisperManager.removeTier(tier)
+                                    onSettingsMutated()
+                                }) { Text("Remove") }
+                            } else {
+                                OutlinedButton(enabled = !whisperStatus.downloading, onClick = {
+                                    scope.launch {
+                                        DesktopWhisperManager.downloadTier(tier)
+                                        onSettingsMutated()
+                                    }
+                                }) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Download")
+                                }
+                            }
+                        }
+                    }
+                }
+                if (whisperStatus.downloading) {
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(progress = { whisperStatus.progress }, modifier = Modifier.fillMaxWidth())
+                }
+                whisperStatus.detail?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = binDraft,
                     onValueChange = { binDraft = it; DesktopAssistantSettings.setLocalWhisperPaths(it, modelDraft) },
-                    label = { Text("Optional Local whisper-cli.exe Path") },
+                    label = { Text("Custom whisper-cli.exe Path (Optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -480,7 +543,7 @@ fun DesktopVioSettingsSection(
                 OutlinedTextField(
                     value = modelDraft,
                     onValueChange = { modelDraft = it; DesktopAssistantSettings.setLocalWhisperPaths(binDraft, it) },
-                    label = { Text("Optional GGML Whisper (.bin) Model Path") },
+                    label = { Text("Custom GGML Whisper (.bin) Path (Optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

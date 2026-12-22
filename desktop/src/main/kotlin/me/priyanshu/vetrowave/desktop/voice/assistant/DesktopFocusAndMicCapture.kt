@@ -135,7 +135,7 @@ class DesktopWakeDetector {
                     }
                 }
 
-                val ring = DesktopPcmRingBuffer((SAMPLE_RATE * 0.45).toInt())
+                val ring = DesktopPcmRingBuffer((SAMPLE_RATE * 0.35).toInt())
                 val phrase = ArrayList<Short>(SAMPLE_RATE * 2)
                 var inPhrase = false
                 var ambientRms = 120.0
@@ -199,16 +199,16 @@ class DesktopWakeDetector {
                         } else {
                             quietFrames++
                         }
-                        val enoughTail = quietFrames >= 9 && speechFrames >= 3
-                        val maxWin = if (playingMusic) (SAMPLE_RATE * 1.45).toInt() else (SAMPLE_RATE * 2.1).toInt()
+                        val enoughTail = quietFrames >= 4 && speechFrames >= 3
+                        val maxWin = if (playingMusic) (SAMPLE_RATE * 1.10).toInt() else (SAMPLE_RATE * 1.00).toInt()
                         val reachedMax = phrase.size >= maxWin
                         if (enoughTail || reachedMax) {
-                            if (phrase.size >= (SAMPLE_RATE * 0.36).toInt() && speechFrames >= 3 && (!playingMusic || now - lastDispatchMs >= 200L)) {
+                            if (phrase.size >= (SAMPLE_RATE * 0.30).toInt() && speechFrames >= 3 && (!playingMusic || now - lastDispatchMs >= 180L)) {
                                 lastDispatchMs = now
                                 candidates.trySend(phrase.toShortArray())
                             }
                             if (playingMusic && reachedMax && !enoughTail) {
-                                val keep = (SAMPLE_RATE * 0.50).toInt().coerceAtMost(phrase.size)
+                                val keep = (SAMPLE_RATE * 0.38).toInt().coerceAtMost(phrase.size)
                                 val tail = ArrayList<Short>(keep)
                                 for (k in (phrase.size - keep) until phrase.size) tail.add(phrase[k])
                                 phrase.clear()
@@ -241,9 +241,9 @@ class DesktopWakeDetector {
 
     suspend fun captureCommandSpeech(
         canRun: () -> Boolean,
-        maxDurationMs: Long = 8_500L,
+        maxDurationMs: Long = 7_500L,
         noSpeechTimeoutMs: Long = 5_000L,
-        silenceTailMs: Long = 1_050L,
+        silenceTailMs: Long = 620L,
         onLevel: (Float) -> Unit,
     ): DesktopCapturedSpeech? = withContext(Dispatchers.IO) {
         val line = openMicLine() ?: return@withContext null
@@ -284,7 +284,7 @@ class DesktopWakeDetector {
                     voicedFrames++
                     if (voicedFrames >= 3) heardSpeech = true
                     lastSpeechMs = now
-                } else if (heardSpeech && (now - lastSpeechMs) >= silenceTailMs && (now - startMs) >= 1_200L) {
+                } else if (heardSpeech && (now - lastSpeechMs) >= silenceTailMs && (now - startMs) >= 650L) {
                     break
                 }
             }

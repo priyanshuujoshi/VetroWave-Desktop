@@ -233,37 +233,183 @@ object DesktopOpenAiSttAdapter {
     }
 }
 
+object DesktopWhisperManager {
+    private const val WIN_BIN_ZIP_URL = "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip"
+
+    fun vioDir(): File = File(
+        System.getenv("LOCALAPPDATA") ?: File(System.getProperty("user.home"), ".vetrowave").absolutePath,
+        "VetroWave/vio",
+    ).apply { mkdirs() }
+
+    fun cliExecutable(): File = File(vioDir(), "whisper-cli.exe")
+    fun modelFile(tier: DesktopWhisperModelTier): File = File(vioDir(), tier.filename)
+    fun isTierInstalled(tier: DesktopWhisperModelTier): Boolean = modelFile(tier).let { it.isFile && it.length() >= 30_000_000L }
+
+    fun refreshStatus() {
+        val binOk = cliExecutable().isFile || File(DesktopAssistantSettings.localWhisperBinaryPath.value).isFile
+        val tiers = DesktopWhisperModelTier.entries.filter(::isTierInstalled).map { it.id }.toSet()
+        DesktopAssistantSettings.updateWhisperStatus {
+            it.copy(binaryInstalled = binOk, installedTiers = tiers)
+        }
+    }
+
+    suspend fun downloadTier(tier: DesktopWhisperModelTier) = withContext(Dispatchers.IO) {
+        refreshStatus()
+        DesktopAssistantSettings.updateWhisperStatus {
+            it.copy(downloading = true, progress = 0.02f, detail = "Preparing ${tier.label}...")
+        }
+        try {
+            val dir = vioDir()
+            if (!cliExecutable().isFile && System.getProperty("os.name").orEmpty().lowercase().contains("win")) {
+                DesktopAssistantSettings.updateWhisperStatus {
+                    it.copy(downloading = true, progress = 0.04f, detail = "Downloading Whisper CPU engine...")
+                }
+                val zipFile = File(dir, "whisper-bin-x64.zip.part")
+                downloadFile(WIN_BIN_ZIP_URL, zipFile) { frac ->
+                    DesktopAssistantSettings.updateWhisperStatus {
+                        it.copy(downloading = true, progress = 0.04f + frac * 0.14f, detail = "Downloading Whisper engine (${(frac * 100).toInt()}%)...")
+                    }
+                }
+                java.util.zip.ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        val leaf = File(entry.name).name
+                        if (!entry.isDirectory && (leaf.endsWith(".exe", true) || leaf.endsWith(".dll", true))) {
+                            if (leaf.equals("whisper-cli.exe", true) || leaf.equals("main.exe", true) ||
+                                leaf.equals("whisper-server.exe", true) || leaf.endsWith(".dll", true)
+                            ) {
+                                File(dir, leaf).outputStream().buffered().use { out -> zis.copyTo(out) }
+                            }
+                        }
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                    }
+                }
+                zipFile.delete()
+            }
+
+            val dest = modelFile(tier)
+            if (!isTierInstalled(tier)) {
+                val part = File(dir, "${tier.filename}.part")
+                downloadFile(tier.downloadUrl, part) { frac, gotMb, totalMb ->
+                    DesktopAssistantSettings.updateWhisperStatus {
+                        val totalText = if (totalMb > 0) " / $totalMb MB" else ""
+                        it.copy(downloading = true, progress = 0.18f + frac * 0.80f, detail = "Downloading ${tier.id}: $gotMb MB$totalText")
+                    }
+                }
+                if (dest.exists()) dest.delete()
+                part.renameTo(dest)
+            }
+
+            DesktopAssistantSettings.setDesktopWhisperTier(tier)
+            if (cliExecutable().isFile) {
+                DesktopAssistantSettings.setLocalWhisperPaths(cliExecutable().absolutePath, dest.absolutePath)
+            }
+            refreshStatus()
+            DesktopAssistantSettings.updateWhisperStatus {
+                it.copy(downloading = false, progress = 1f, detail = "${tier.label} Ready ✓")
+            }
+        } catch (t: Throwable) {
+            DesktopAssistantSettings.log("Whisper download failed: ${t.message}")
+            DesktopAssistantSettings.updateWhisperStatus {
+                it.copy(downloading = false, progress = 0f, detail = "Download failed: ${t.message}")
+            }
+        }
+    }
+
+    fun removeTier(tier: DesktopWhisperModelTier) {
+        val f = modelFile(tier)
+        if (f.exists()) f.delete()
+        if (DesktopAssistantSettings.localWhisperModelPath.value == f.absolutePath) {
+            DesktopAssistantSettings.setLocalWhisperPaths(DesktopAssistantSettings.localWhisperBinaryPath.value, "")
+        }
+        refreshStatus()
+    }
+
+    private fun downloadFile(url: String, dest: File, onFrac: (Float) -> Unit) =
+        downloadFile(url, dest) { frac, _, _ -> onFrac(frac) }
+
+    private fun downloadFile(url: String, dest: File, onProg: (Float, Long, Long) -> Unit) {
+        var cur = url
+        repeat(5) {
+            val conn = (URL(cur).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false; connectTimeout = 10_000; readTimeout = 30_000
+                setRequestProperty("User-Agent", "VetroWave-Desktop-Vio/2.0.7")
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) throw IllegalStateException("Redirect missing location")
+                cur = URL(URL(cur), loc).toString()
+                return@repeat
+            }
+            if (code !in 200..299) {
+                conn.disconnect()
+                throw IllegalStateException("HTTP $code")
+            }
+            val total = conn.contentLengthLong
+            var got = 0L
+            conn.inputStream.buffered().use { inp ->
+                dest.outputStream().buffered().use { out ->
+                    val buf = ByteArray(65_536)
+                    while (true) {
+                        val n = inp.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        got += n
+                        val frac = if (total > 0L) (got.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0.35f
+                        onProg(frac, got / (1024L * 1024L), total.coerceAtLeast(0L) / (1024L * 1024L))
+                    }
+                }
+            }
+            conn.disconnect()
+            return
+        }
+        throw IllegalStateException("Too many redirects")
+    }
+}
+
 object LocalWhisperHookAdapter {
-    private fun autoDiscoveredPair(): Pair<File, File>? {
-        val vioDir = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "VetroWave/vio")
-        if (!vioDir.isDirectory) return null
-        val bin = listOf("whisper-cli.exe", "main.exe").map { File(vioDir, it) }.firstOrNull { it.isFile } ?: return null
-        val model = vioDir.listFiles()?.firstOrNull { it.isFile && it.name.startsWith("ggml-") && it.name.endsWith(".bin") } ?: return null
-        return bin to model
+    private fun resolvedPair(): Pair<File, File>? {
+        val vioDir = DesktopWhisperManager.vioDir()
+        val chosenTier = DesktopAssistantSettings.desktopWhisperTier.value
+        val preferredBin = File(DesktopAssistantSettings.localWhisperBinaryPath.value).takeIf { it.isFile }
+            ?: listOf("whisper-cli.exe", "main.exe").map { File(vioDir, it) }.firstOrNull { it.isFile }
+            ?: return null
+        val preferredModel = DesktopWhisperManager.modelFile(chosenTier).takeIf { it.isFile && it.length() >= 30_000_000L }
+            ?: File(DesktopAssistantSettings.localWhisperModelPath.value).takeIf { it.isFile && it.length() >= 30_000_000L }
+            ?: DesktopWhisperModelTier.entries.map(DesktopWhisperManager::modelFile).firstOrNull { it.isFile && it.length() >= 30_000_000L }
+            ?: return null
+        return preferredBin to preferredModel
     }
 
-    fun isConfigured(): Boolean {
-        val bin = File(DesktopAssistantSettings.localWhisperBinaryPath.value)
-        val model = File(DesktopAssistantSettings.localWhisperModelPath.value)
-        return (bin.isFile && model.isFile) || autoDiscoveredPair() != null
-    }
+    fun isConfigured(): Boolean = resolvedPair() != null
 
-    suspend fun transcribe(wavBytes: ByteArray): SttResult = withContext(Dispatchers.IO) {
-        val explicitBin = File(DesktopAssistantSettings.localWhisperBinaryPath.value)
-        val explicitModel = File(DesktopAssistantSettings.localWhisperModelPath.value)
-        val (bin, model) = if (explicitBin.isFile && explicitModel.isFile) explicitBin to explicitModel
-        else autoDiscoveredPair() ?: return@withContext SttResult.Error("Local Whisper not configured")
+    suspend fun transcribe(wavBytes: ByteArray, languageCode: String = "auto"): SttResult = withContext(Dispatchers.IO) {
+        val (bin, model) = resolvedPair() ?: return@withContext SttResult.Error("Local Whisper not configured")
         val tmpWav = File.createTempFile("vio_cmd_", ".wav")
         try {
             tmpWav.writeBytes(wavBytes)
-            val proc = ProcessBuilder(bin.absolutePath, "-m", model.absolutePath, "-f", tmpWav.absolutePath, "-nt")
-                .redirectErrorStream(true).start()
+            val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6).toString()
+            val args = mutableListOf(
+                bin.absolutePath,
+                "-m", model.absolutePath,
+                "-f", tmpWav.absolutePath,
+                "-t", threads,
+                "-nt", "-np",
+            )
+            if (languageCode != "auto" && languageCode.isNotBlank()) {
+                args += listOf("-l", languageCode)
+            }
+            val proc = ProcessBuilder(args).apply { directory(bin.parentFile) }.redirectErrorStream(true).start()
             val out = proc.inputStream.bufferedReader().readText().trim()
             proc.waitFor()
-            if (out.isBlank()) SttResult.Error("Empty local transcript")
-            else SttResult.Success(out.lines().last().trim(), null)
+            val text = out.lines().map { it.trim() }.lastOrNull { it.isNotBlank() && !it.startsWith("[") && !it.startsWith("whisper_") && !it.startsWith("system_info:") }.orEmpty()
+            if (text.isBlank()) SttResult.Error("Empty local transcript")
+            else SttResult.Success(text, null)
         } catch (t: Throwable) {
-            SttResult.Error(t.message ?: "Local Whisper hook failed")
+            SttResult.Error(t.message ?: "Local Whisper failed")
         } finally {
             tmpWav.delete()
         }
@@ -324,9 +470,15 @@ object DesktopIntentResolver {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val barePlayLeadWords = setOf(
-        "play", "pray", "pay", "ple", "pla", "plai", "paly", "playa", "प्ले",
+        "play", "paly", "plai", "प्ले",
         "bajao", "chalao", "sunao", "lagao", "बजाओ", "चलाओ", "सुनाओ",
         "toca", "reproduce", "pon", "joue", "mets",
+    )
+
+    private val nonMusicPlayIdioms = setOf(
+        "games", "a game", "game", "around", "along", "fair", "safe", "it safe",
+        "it cool", "dumb", "dead", "hard to get", "with me", "with fire", "hooky",
+        "by ear", "the fool", "a role", "a part", "sports", "football", "cricket",
     )
 
     fun isBarePlayLeadCommand(rawTranscript: String, wakeWord: WakeWord): Boolean {
@@ -454,12 +606,18 @@ object DesktopIntentResolver {
             if (m.groupValues[1].isNotBlank()) return AssistantIntent.PlayQuery(m.groupValues[1].trim(), "playlist")
         }
         val playMatch = Regex(
-            "^(?:please\\s+|zara\\s+|can\\s+you\\s+|could\\s+you\\s+)?(?:play\\s+kar\\s+do|play\\s+karo|play|pray|pay|ple|pla|plai|paly|playa|put\\s+on|listen\\s+to|queue|bajao|chalao|sunao|lagao|toca|reproduce|pon|joue|mets|प्ले|बजाओ|चलाओ|सुनाओ)\\s+(.+)$",
+            "^(?:please\\s+|just\\s+|now\\s+|ok\\s+|okay\\s+|yeah\\s+|zara\\s+|can\\s+you\\s+|could\\s+you\\s+)?(?:play\\s+kar\\s+do|play\\s+karo|play|paly|plai|put\\s+on|listen\\s+to|queue|bajao|chalao|sunao|lagao|toca|reproduce|pon|joue|mets|प्ले|बजाओ|चलाओ|सुनाओ)\\s+(.+)$",
             RegexOption.IGNORE_CASE,
         ).find(cleaned)
         if (playMatch != null) {
-            val rawTarget = playMatch.groupValues[1].trim()
-            if (rawTarget.isNotEmpty()) {
+            val rawTarget = playMatch.groupValues[1]
+                .replace(Regex("\\s+(?:please|now|right\\s+now)$", RegexOption.IGNORE_CASE), "")
+                .trim()
+            val normIdiom = rawTarget.lowercase()
+            val isNonMusicIdiom = nonMusicPlayIdioms.any { idiom ->
+                normIdiom == idiom || normIdiom.startsWith("$idiom ") || normIdiom.endsWith(" $idiom")
+            }
+            if (rawTarget.isNotEmpty() && !isNonMusicIdiom) {
                 val lowT = rawTarget.lowercase()
                 if (lowT in setOf("my liked songs", "liked songs", "favorite songs")) return AssistantIntent.PlayLikedSongs
                 val kind = when {
@@ -546,7 +704,7 @@ object DesktopIntentResolver {
                 Reply concisely in the SAME language the user spoke (English, Hindi, Urdu, Spanish, Portuguese, French, Arabic, or Russian). Never say "I don't know".
                 To control VetroWave, put ONE tag at the start of line 1 followed by a short 1-sentence spoken confirmation on the next line:
                 @play <song name> | @play_artist <artist> | @play_playlist <name> | @play_liked | @pause | @resume | @next | @previous | @like | @lyrics | @shuffle <on|off> | @repeat <one|all|off> | @sleep_timer <mins> | @add_playlist <name> | @volume <0-100> | @time | @date | @weather <city>
-                If the user says "play ..." or names a song title, ALWAYS emit @play <song name>.
+                ONLY emit @play when the user EXPLICITLY asks to play, put on, or listen to a song/artist/playlist. NEVER emit @play during normal conversation.
             """.trimIndent()
 
             groqK.takeIf { it.isNotEmpty() }?.let { k ->
@@ -665,6 +823,7 @@ class DesktopVioController(
 
     init {
         DesktopAssistantSettings.refreshPiperStatus(ttsEngine.installedPiperIds())
+        DesktopWhisperManager.refreshStatus()
         syncFromSettings()
     }
 
@@ -814,7 +973,11 @@ class DesktopVioController(
         val oai = DesktopAssistantSettings.openAiKey.value.trim()
 
         if (pref == DesktopSttProvider.LOCAL_WHISPER_HOOK && LocalWhisperHookAdapter.isConfigured()) {
-            val local = LocalWhisperHookAdapter.transcribe(wav)
+            val local = LocalWhisperHookAdapter.transcribe(wav, lang.whisperCode)
+            if (local is SttResult.Success && local.text.isNotBlank()) return local
+        }
+        if (pref == DesktopSttProvider.SMART_AUTO && LocalWhisperHookAdapter.isConfigured()) {
+            val local = LocalWhisperHookAdapter.transcribe(wav, lang.whisperCode)
             if (local is SttResult.Success && local.text.isNotBlank()) return local
         }
         if (groq.isNotBlank() && DesktopGroqWhisperAdapter.remainingCooldownSeconds() == 0) {
@@ -830,14 +993,14 @@ class DesktopVioController(
             if (r is SttResult.Success) return r
         }
         if (LocalWhisperHookAdapter.isConfigured()) {
-            val local = LocalWhisperHookAdapter.transcribe(wav)
+            val local = LocalWhisperHookAdapter.transcribe(wav, lang.whisperCode)
             if (local is SttResult.Success) return local
         }
         if (DesktopWindowsSpeechAdapter.isAvailable()) {
             val winRes = DesktopWindowsSpeechAdapter.transcribe(wav)
             if (winRes is SttResult.Success) return winRes
         }
-        return SttResult.Error("No mic speech recognizer active — type a command below, configure Whisper CLI, or add an API key")
+        return SttResult.Error("Download a Whisper model or add Groq API key in Vio Settings")
     }
 
     fun submitTextCommand(commandText: String) {
@@ -895,7 +1058,7 @@ class DesktopVioController(
 
                 if (fromWakeWord && inlineCmd == null && pendingPlayPrefix == null && !isFollowUp) {
                     ttsEngine.playWakeAck(wake.gender)
-                    delay(140)
+                    delay(85)
                     _state.update { it.copy(statusText = DesktopL10n.t(DesktopL10n.resolveLangCode(), "listening")) }
                 }
 
@@ -904,6 +1067,7 @@ class DesktopVioController(
                 } else {
                     val cap = detector.captureCommandSpeech(
                         canRun = { _state.value.windowFocused && _state.value.overlayVisible && _state.value.betaEnabled },
+                        silenceTailMs = if (pendingPlayPrefix != null) 820L else 620L,
                         onLevel = { lvl -> _state.update { it.copy(audioLevel = lvl) } },
                     )
                     if (!_state.value.windowFocused || !_state.value.overlayVisible) {
