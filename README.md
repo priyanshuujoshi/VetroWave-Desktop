@@ -12,7 +12,7 @@
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest"><img src="https://img.shields.io/github/v/release/priyanshuujoshi/VetroWave-Desktop?style=for-the-badge&labelColor=0d1117" alt="Latest Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/priyanshuujoshi/VetroWave-Desktop?style=for-the-badge&labelColor=0d1117" alt="License GPL-3.0" /></a>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"><img src="https://img.shields.io/github/downloads/priyanshuujoshi/VetroWave-Desktop/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
-    <a href="https://bitchord-listen-together.onrender.com/api/stats/live"><img src="https://bitchord-listen-together.onrender.com/api/stats/live/badge.svg" alt="Listening now" /></a>
+    <a href="https://vetrowave-presence.pages.dev/api/stats/live"><img src="https://vetrowave-presence.pages.dev/api/stats/live/badge.svg" alt="Listening now" /></a>
   </p>
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
