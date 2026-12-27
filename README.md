@@ -16,7 +16,7 @@
   </p>
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.6%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.8%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
     <a href="https://github.com/priyanshuujoshi/VetroWave">
       <img src="https://img.shields.io/badge/Companion-VetroWave%20Android-10b981?style=for-the-badge&logo=android&logoColor=white" alt="VetroWave Android" />
@@ -26,8 +26,8 @@
     </a>
   </p>
   <p>
-    <a href="#update-highlights--whats-new-in-v206"><strong>What's New</strong></a> &nbsp;·&nbsp;
-    <a href="#feature-comparison-v205--v206"><strong>v2.0.5 vs v2.0.6</strong></a> &nbsp;·&nbsp;
+    <a href="#update-highlights--whats-new-in-v208"><strong>What's New</strong></a> &nbsp;·&nbsp;
+    <a href="#feature-comparison-v205--v206"><strong>Changelog</strong></a> &nbsp;·&nbsp;
     <a href="#visual-showcase"><strong>Showcase</strong></a> &nbsp;·&nbsp;
     <a href="#themes--appearance-options"><strong>Themes</strong></a> &nbsp;·&nbsp;
     <a href="#download--installation"><strong>Download</strong></a> &nbsp;·&nbsp;
@@ -43,7 +43,14 @@
 
 ---
 
-## Update Highlights & What's New in v2.0.6
+## Update Highlights & What's New in v2.0.8
+
+- **Vio (Beta) Voice Assistant on PC:** Built-in voice assistant with hands-free wake word, custom auto-recording global hotkey, parallel offline English &amp; Hindi speech recognition (`Parakeet TDT v3` + `AI4Bharat IndicConformer`), song search, and playback/window commands.
+- **Karaoke &amp; Smart AutoMix:** Real-time mid-side vocal reduction (250 Hz – 4.2 kHz) and equal-power Smart AutoMix transitions with bass swap &amp; tempo folding.
+- **Redesigned Settings &amp; Theme Studio:** Clean centered translucent cards across every page with live **Theme &amp; accent** preview, Custom Theme Studio, compact segmented pills, and deep sub-setting search.
+- **Live Audio Pipeline:** View the real-time signal chain (Source → DSP → EQ/Karaoke/AutoMix → Output DAC) directly from the Audio Output sheet.
+
+### Previous (`v2.0.6`)
 
 <div align="center">
   <img src="screenshots/release-highlights.png" alt="VetroWave Desktop v2.0.6 Feature Highlights" width="100%" />
