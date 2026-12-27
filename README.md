@@ -12,9 +12,12 @@
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest"><img src="https://img.shields.io/github/v/release/priyanshuujoshi/VetroWave-Desktop?style=for-the-badge&labelColor=0d1117" alt="Latest Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/priyanshuujoshi/VetroWave-Desktop?style=for-the-badge&labelColor=0d1117" alt="License GPL-3.0" /></a>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases"><img src="https://img.shields.io/github/downloads/priyanshuujoshi/VetroWave-Desktop/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
-    <a href="https://vetrowave-presence.pages.dev/api/stats/live"><img src="https://vetrowave-presence.pages.dev/api/stats/live/badge.svg" alt="Listening now" /></a>
+    <a href="https://vetrowave-presence.pages.dev/api/stats/live"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fvetrowave-presence.pages.dev%2Fapi%2Fstats%2Flive%3Fformat%3Djson&query=%24.total&style=for-the-badge&label=LISTENING%20NOW&labelColor=0d1117&color=10b981" alt="Listening now" /></a>
   </p>
   <p>
+    <a href="https://vetrowave.pages.dev">
+      <img src="https://img.shields.io/badge/Website-vetrowave.pages.dev-38bdf8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website" />
+    </a>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
       <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.8%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
@@ -224,16 +227,16 @@ VetroWave Desktop ships with deep theming controls so you can adapt every pane, 
 <div align="center">
   <p>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.6%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.8%20Latest%20Release-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
   </p>
 </div>
 
-1. Click **Download for Windows** above to open the latest **`v2.0.6`** release on GitHub.
+1. Click **Download for Windows** above to open the latest **`v2.0.8`** release on GitHub.
 2. Pick your preferred Windows x64 package:
-   - **`VetroWave-Desktop-v2.0.6-win-x64-setup.exe`** *(Recommended — compact ~154 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
-   - **`VetroWave-Desktop-v2.0.6-win-x64.msi`** *(~762 KB MSI package launching the identical branded Dark Glass Setup Wizard + `/qn` silent deploy)*
-   - **`VetroWave-Desktop-v2.0.6-win-x64-portable.zip`** *(Zero-install offline portable archive)*
+   - **`VetroWave-Desktop-v2.0.8-win-x64-setup.exe`** *(Recommended — compact ~128 KB VetroWave Dark Glass Setup Wizard with instant offline/web install & uninstaller)*
+   - **`VetroWave-Desktop-v2.0.8-win-x64.msi`** *(~720 KB MSI package launching the identical branded Dark Glass Setup Wizard + `/qn` silent deploy)*
+   - **`VetroWave-Desktop-v2.0.8-win-x64-portable.zip`** *(Zero-install offline portable archive)*
 3. Existing installs update automatically in-app (**Download Now → Install & Restart**) from **Settings → Updates** (<kbd>F1</kbd>).
 
 ### Option B — Build From Source
