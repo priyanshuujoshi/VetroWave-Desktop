@@ -1,7 +1,7 @@
 param(
-    [string]$Version = "2.0.8",
-    [string]$OutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.8-win-x64-setup.exe",
-    [string]$MsiOutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.8-win-x64.msi",
+    [string]$Version = "2.0.9",
+    [string]$OutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.9-win-x64-setup.exe",
+    [string]$MsiOutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.9-win-x64.msi",
     [switch]$SkipMsi
 )
 
