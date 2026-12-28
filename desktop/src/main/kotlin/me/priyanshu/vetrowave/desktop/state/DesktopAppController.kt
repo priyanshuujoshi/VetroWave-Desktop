@@ -188,7 +188,7 @@ class DesktopAppController {
     val sleepTimerAfterTrack = MutableStateFlow(false)
     val searchFocusTrigger = MutableStateFlow(0)
 
-    val currentAppVersion = "2.0.8"
+    val currentAppVersion = "2.0.9"
     val availableUpdate = MutableStateFlow<DesktopReleaseInfo?>(null)
     val updatePopupVisible = MutableStateFlow(false)
     val updateDownloading = MutableStateFlow(false)

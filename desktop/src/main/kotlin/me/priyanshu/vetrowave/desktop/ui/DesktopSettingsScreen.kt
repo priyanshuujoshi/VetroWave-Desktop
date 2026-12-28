@@ -2908,12 +2908,27 @@ private fun BackupRestoreSection(controller: DesktopAppController) {
 @Composable
 private fun UpdatesAboutSection(controller: DesktopAppController) {
     val scope = rememberCoroutineScope()
-    val currentVersion = "2.1.0"
+    val currentVersion = controller.currentAppVersion
+    val available by controller.availableUpdate.collectAsState()
     var checking by remember { mutableStateOf(false) }
-    var latestInfo by remember { mutableStateOf<String?>(null) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+    var whatsNewExpanded by remember { mutableStateOf(false) }
+
+    fun isRemoteNewer(remoteTag: String, current: String): Boolean {
+        val r = remoteTag.removePrefix("v").trim().split('.').map { it.toIntOrNull() ?: 0 }
+        val c = current.removePrefix("v").trim().split('.').map { it.toIntOrNull() ?: 0 }
+        val n = maxOf(r.size, c.size)
+        for (i in 0 until n) {
+            val rv = r.getOrElse(i) { 0 }
+            val cv = c.getOrElse(i) { 0 }
+            if (rv != cv) return rv > cv
+        }
+        return false
+    }
 
     fun checkGitHubUpdates() {
         checking = true
+        statusText = "Checking for updates..."
         scope.launch {
             val res = withContext(Dispatchers.IO) {
                 runCatching {
@@ -2923,45 +2938,86 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
                         .build()
                     Http.client.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                        val obj = Json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject
-                        val tag = obj["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val assets = obj["assets"]?.jsonArray?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }.orEmpty()
-                        tag to assets
+                        val body = resp.body?.string().orEmpty()
+                        me.priyanshu.vetrowave.desktop.update.DesktopSelfUpdater.parseReleaseFromGitHubJson(
+                            jsonBody = body,
+                            fallbackVersion = currentVersion,
+                        )
                     }
                 }
             }
-            res.onSuccess { (tag, assets) ->
-                latestInfo = if (tag.isNotBlank()) "Latest: $tag (${assets.size} files)" else "Up to date"
+            res.onSuccess { info ->
+                if (info != null && isRemoteNewer(info.version, currentVersion)) {
+                    controller.availableUpdate.value = info
+                    statusText = "Update available: ${info.version}"
+                } else {
+                    controller.availableUpdate.value = null
+                    statusText = "You're up to date (v$currentVersion)"
+                }
             }.onFailure {
-                latestInfo = "Could not reach GitHub releases (${it.message ?: "offline"})."
+                statusText = "Could not check updates (${it.message ?: "offline"})"
             }
             checking = false
         }
     }
 
-    SettingsCard("VERSION") {
+    SettingsCard("UPDATES") {
         SettingsCardRow(
-            title = "VetroWave Desktop $currentVersion",
-            subtitle = latestInfo ?: "Desktop edition · GPL-3.0",
+            title = "Check for updates",
+            subtitle = statusText ?: if (available != null) "Update available: ${available?.version}" else "You're on v$currentVersion",
             icon = Icons.Rounded.SystemUpdate,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (checking) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     }
-                    SettingsPillButton("Check", primary = true, enabled = !checking) { checkGitHubUpdates() }
+                    SettingsPillButton(
+                        text = if (checking) "Checking..." else "Check",
+                        primary = true,
+                        enabled = !checking,
+                    ) { checkGitHubUpdates() }
                 }
             },
         )
+        available?.let { info ->
+            SettingsRowDivider(startInset = 49)
+            SettingsCardRow(
+                title = "Update available (${info.version})",
+                subtitle = "Download & install automatically",
+                icon = Icons.Rounded.Download,
+                trailing = {
+                    SettingsPillButton("Install", primary = true) {
+                        controller.updatePopupVisible.value = true
+                    }
+                },
+            )
+        }
         SettingsRowDivider(startInset = 49)
         SettingsCardRow(
-            title = "What's new",
-            subtitle = "View recent release highlights",
+            title = "What's new in v$currentVersion",
+            subtitle = if (whatsNewExpanded) "Tap to collapse" else "View highlights for this version",
             icon = Icons.Rounded.AutoAwesome,
             trailing = {
-                SettingsPillButton("Open") { controller.updatePopupVisible.value = true }
+                SettingsPillButton(if (whatsNewExpanded) "Hide" else "View") {
+                    whatsNewExpanded = !whatsNewExpanded
+                }
             },
         )
+        AnimatedVisibility(visible = whatsNewExpanded) {
+            Text(
+                text = "• Redesigned Library with Replay stat cards, Downloads & Local music\n" +
+                    "• 13-slide Replay '26 story with per-slide music & Share poster\n" +
+                    "• Cross-device Cloudflare stats sync preserving listening patterns\n" +
+                    "• Smooth streaming animated cover art with Appearance toggle\n" +
+                    "• Floating pill Phone button, Forget devices & 10-device Listen Together party\n" +
+                    "• Vio hands-free fix, 8s Best Part auto-hide & full-screen menu options",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 49.dp, end = 16.dp, bottom = 14.dp),
+            )
+        }
         SettingsRowDivider(startInset = 49)
         SettingsCardRow(
             title = "GitHub releases",
