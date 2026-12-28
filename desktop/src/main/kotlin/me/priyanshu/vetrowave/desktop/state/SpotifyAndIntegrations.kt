@@ -544,7 +544,7 @@ object DesktopPlaylistImporter {
  * Speaks the identical HTTP + WebSocket protocol with BitChord & VetroWave mobile devices.
  */
 object DesktopListenTogether {
-    const val DEFAULT_SERVER = "https://bitchord-listen-together.onrender.com"
+    const val DEFAULT_SERVER = "https://vetrowave-party.vetrowave.workers.dev"
 
     enum class Connection { OFFLINE, CONNECTING, LIVE }
     enum class ServerHealth { UNKNOWN, CHECKING, ONLINE, OFFLINE }

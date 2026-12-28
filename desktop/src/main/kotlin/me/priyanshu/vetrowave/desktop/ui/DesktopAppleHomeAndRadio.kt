@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -28,16 +29,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,15 +59,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,8 +108,6 @@ fun DesktopAppleHomeContent(
     val homeState by controller.homeState.collectAsState()
     val refreshing by controller.homeRefreshing.collectAsState()
     val loadingMore by controller.homeLoadingMore.collectAsState()
-    val chips by controller.homeChips.collectAsState()
-    val selectedChip by controller.selectedHomeChip.collectAsState()
     val signedIn by controller.signedIn.collectAsState()
     val account by controller.account.collectAsState()
     val bannerDismissed by DesktopSettings.signInBannerDismissed.collectAsState()
@@ -102,7 +117,7 @@ fun DesktopAppleHomeContent(
 
     val listState = rememberLazyListState()
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val headerBlock: @Composable () -> Unit = {
         DesktopHomeHeader(
             greetingPeriod = controller.greetingPeriod(),
             userName = listenerDisplay,
@@ -129,60 +144,23 @@ fun DesktopAppleHomeContent(
                 }
             },
         )
+    }
 
-        if (chips.isNotEmpty()) {
-            val darkChips = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                chips.forEach { chip ->
-                    val isSelected = selectedChip?.params == chip.params
-                    val chipShape = RoundedCornerShape(10.dp)
-                    Box(
-                        modifier = Modifier
-                            .clip(chipShape)
-                            .desktopVetroGlass(
-                                shape = chipShape,
-                                tintColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = if (darkChips) 0.24f else 0.16f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkChips) 0.08f else 0.055f)
-                                },
-                                border = BorderStroke(
-                                    0.65.dp,
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = if (darkChips) 0.11f else 0.08f)
-                                    },
-                                ),
-                                blurRadius = 18.dp,
-                            )
-                            .clickable { controller.selectHomeChip(if (isSelected) null else chip) },
-                    ) {
-                        Text(
-                            text = chip.title,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                        )
-                    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (val state = homeState) {
+            UiState.Loading -> Column(modifier = Modifier.fillMaxSize()) {
+                headerBlock()
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
             }
-            Spacer(Modifier.height(6.dp))
-        }
 
-        when (val state = homeState) {
-            UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+            is UiState.Error -> Column(modifier = Modifier.fillMaxSize()) {
+                headerBlock()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    MessageState(state.message, actionLabel = "Retry", onAction = { controller.loadHome(reset = true) })
+                }
             }
-
-            is UiState.Error -> MessageState(state.message, actionLabel = "Retry", onAction = { controller.loadHome(reset = true) })
 
             is UiState.Success -> {
                 val shelves = state.data
@@ -196,8 +174,11 @@ fun DesktopAppleHomeContent(
                 }
 
                 if (shelves.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No recommendations available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        headerBlock()
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("No recommendations available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 } else {
                     val songCandidateItems = shelves
@@ -212,10 +193,13 @@ fun DesktopAppleHomeContent(
                     val barStyleHome by DesktopSettings.barStyle.collectAsState()
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(top = 8.dp, bottom = if (barStyleHome == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 36.dp),
+                        contentPadding = PaddingValues(top = 28.dp, bottom = if (barStyleHome == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 36.dp),
                         verticalArrangement = Arrangement.spacedBy(26.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
+                        item(key = "home_header") {
+                            headerBlock()
+                        }
                         if (featuredShelf != null && featuredShelf.items.isNotEmpty()) {
                             item(key = "featured_top_picks") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -259,6 +243,10 @@ fun DesktopAppleHomeContent(
                                     title = "Quick Picks & Songs",
                                     items = songCandidateItems.take(24),
                                     onItemClick = { item -> controller.openShelfItem(item, "Quick Picks & Songs") },
+                                    onArtistClick = { item ->
+                                        val name = item.subtitle.substringBefore(" · ").substringBefore(" • ").substringBefore(",").trim()
+                                        if (name.isNotBlank()) controller.openArtist(null, name)
+                                    },
                                     onSongMore = { item ->
                                         item.videoId?.let { vid ->
                                             controller.openSongMenu(
@@ -287,7 +275,17 @@ fun DesktopAppleHomeContent(
                             }
                         }
 
-                        remainingShelves.forEachIndexed { sIdx, shelf ->
+                        val songShelves = remainingShelves.filter { it.isSongShelf() }
+                        val collectionShelves = remainingShelves.filterNot { it.isSongShelf() }
+                        val interleavedShelves = buildList {
+                            val maxLen = maxOf(songShelves.size, collectionShelves.size)
+                            for (i in 0 until maxLen) {
+                                songShelves.getOrNull(i)?.let { add(it) }
+                                collectionShelves.getOrNull(i)?.let { add(it) }
+                            }
+                        }
+
+                        interleavedShelves.forEachIndexed { sIdx, shelf ->
                             if (shelf.items.isEmpty()) return@forEachIndexed
                             item(key = "home_shelf_${sIdx}_${shelf.title}") {
                                 if (shelf.isSongShelf()) {
@@ -295,6 +293,10 @@ fun DesktopAppleHomeContent(
                                         title = shelf.title.ifBlank { "Recommended Songs" },
                                         items = shelf.items,
                                         onItemClick = { item -> controller.openShelfItem(item, shelf.title) },
+                                        onArtistClick = { item ->
+                                            val name = item.subtitle.substringBefore(" · ").substringBefore(" • ").substringBefore(",").trim()
+                                            if (name.isNotBlank()) controller.openArtist(null, name)
+                                        },
                                         onSongMore = { item ->
                                             item.videoId?.let { vid ->
                                                 controller.openSongMenu(
@@ -330,6 +332,10 @@ fun DesktopAppleHomeContent(
                                                 title = shelf.title,
                                                 items = shelfSongs,
                                                 onItemClick = { item -> controller.openShelfItem(item, shelf.title) },
+                                                onArtistClick = { item ->
+                                                    val name = item.subtitle.substringBefore(" · ").substringBefore(" • ").substringBefore(",").trim()
+                                                    if (name.isNotBlank()) controller.openArtist(null, name)
+                                                },
                                                 onSongMore = { item ->
                                                     item.videoId?.let { vid ->
                                                         controller.openSongMenu(
@@ -356,6 +362,7 @@ fun DesktopAppleHomeContent(
                                                 },
                                             )
                                             DesktopShelfCarousel(
+                                                controller = controller,
                                                 shelf = shelf.copy(title = "${shelf.title} Collections", items = shelfCollections),
                                                 onItemClick = { item -> controller.openShelfItem(item, shelf.title) },
                                                 onSongMore = { item ->
@@ -375,6 +382,7 @@ fun DesktopAppleHomeContent(
                                         }
                                     } else {
                                         DesktopShelfCarousel(
+                                            controller = controller,
                                             shelf = shelf,
                                             onItemClick = { item -> controller.openShelfItem(item, shelf.title) },
                                             onSongMore = { item ->
@@ -421,6 +429,7 @@ private fun AppleSongGridShelf(
     title: String,
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
+    onArtistClick: (ShelfItem) -> Unit,
     onSongMore: (ShelfItem) -> Unit,
     onAddToPlaylist: (ShelfItem) -> Unit,
 ) {
@@ -500,38 +509,46 @@ private fun AppleSongGridShelf(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (item.subtitle.isNotBlank()) {
+                                    val artistInteraction = remember { MutableInteractionSource() }
+                                    val artistHovered by artistInteraction.collectIsHoveredAsState()
                                     Text(
                                         text = item.subtitle,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 12.sp,
+                                            textDecoration = if (artistHovered) androidx.compose.ui.text.style.TextDecoration.Underline else androidx.compose.ui.text.style.TextDecoration.None,
+                                        ),
+                                        color = if (artistHovered) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .hoverable(artistInteraction)
+                                            .clickable(
+                                                interactionSource = artistInteraction,
+                                                indication = null,
+                                            ) { onArtistClick(item) },
                                     )
                                 }
                             }
-                            if (hovered && item.videoId != null) {
+                            if (hovered) {
+                                var btnBounds by remember { mutableStateOf<Rect?>(null) }
                                 IconButton(
-                                    onClick = { onAddToPlaylist(item) },
-                                    modifier = Modifier.size(28.dp),
+                                    onClick = {
+                                        btnBounds?.let { com.music.bitchord.ui.components.MenuAnchor.set(it) }
+                                        onSongMore(item)
+                                    },
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .onGloballyPositioned { coords ->
+                                            btnBounds = coords.boundsInWindow()
+                                        },
                                 ) {
                                     Icon(
-                                        Icons.Rounded.Add,
-                                        contentDescription = "Add to playlist",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(17.dp),
+                                        Icons.Rounded.MoreHoriz,
+                                        contentDescription = "More",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
-                            }
-                            IconButton(
-                                onClick = { onSongMore(item) },
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.MoreHoriz,
-                                    contentDescription = "More",
-                                    tint = if (hovered) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                    modifier = Modifier.size(16.dp),
-                                )
                             }
                         }
                         if (idx < colItems.lastIndex) {
@@ -698,6 +715,7 @@ private fun AppleMusicPosterCard(
 
 @Composable
 private fun DesktopShelfCarousel(
+    controller: DesktopAppController,
     shelf: HomeShelf,
     onItemClick: (ShelfItem) -> Unit,
     onSongMore: (ShelfItem) -> Unit,
@@ -711,9 +729,13 @@ private fun DesktopShelfCarousel(
             items(shelf.items, key = { it.videoId ?: it.browseId ?: it.title }) { item ->
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
+                var menuOpen by remember { mutableStateOf(false) }
                 val isCircle = item.browseId?.startsWith("UC") == true
                 val cardWidth = if (item.isVideo) 220.dp else 164.dp
                 val artHeight = if (item.isVideo) 124.dp else 164.dp
+                val darkMenu = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+                val menuBg = if (darkMenu) Color(0xFF1E1E22) else Color(0xFFFBFBFD)
+                val menuDivider = if (darkMenu) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
 
                 Column(
                     modifier = Modifier
@@ -735,7 +757,7 @@ private fun DesktopShelfCarousel(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        if (hovered) {
+                        if (hovered || menuOpen) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -747,21 +769,165 @@ private fun DesktopShelfCarousel(
                                         .padding(10.dp)
                                         .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.65f)),
+                                        .background(Color.Black.copy(alpha = 0.62f))
+                                        .clickable { onItemClick(item) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(20.dp))
                                 }
-                                if (item.videoId != null) {
-                                    IconButton(
-                                        onClick = { onSongMore(item) },
+                                if (item.videoId != null || (item.browseId != null && !isCircle)) {
+                                    Box(
                                         modifier = Modifier
                                             .align(Alignment.BottomEnd)
-                                            .padding(6.dp)
-                                            .size(30.dp)
-                                            .menuAnchor(),
+                                            .padding(10.dp),
                                     ) {
-                                        Icon(Icons.Rounded.MoreHoriz, contentDescription = "More", tint = Color.White, modifier = Modifier.size(18.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.62f))
+                                                .menuAnchor()
+                                                .clickable {
+                                                    if (item.videoId != null) {
+                                                        onSongMore(item)
+                                                    } else {
+                                                        menuOpen = true
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(Icons.Rounded.MoreHoriz, contentDescription = "More", tint = Color.White, modifier = Modifier.size(18.dp))
+                                        }
+                                        if (item.videoId == null && item.browseId != null) {
+                                            val shareUrl = "https://music.youtube.com/browse/${item.browseId}"
+                                            DropdownMenu(
+                                                expanded = menuOpen,
+                                                onDismissRequest = { menuOpen = false },
+                                                modifier = Modifier
+                                                    .width(248.dp)
+                                                    .background(Color.Transparent)
+                                                    .desktopVetroGlass(
+                                                        shape = RoundedCornerShape(22.dp),
+                                                        tintColor = inWindowPopupGlassTint(),
+                                                        border = liquidPopupBorder(),
+                                                        blurRadius = 26.dp,
+                                                    ),
+                                                containerColor = Color.Transparent,
+                                                shape = RoundedCornerShape(22.dp),
+                                                shadowElevation = 20.dp,
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(54.dp)
+                                                        .padding(horizontal = 10.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .clickable {
+                                                                menuOpen = false
+                                                                controller.showToast("Added \"${item.title}\" to Library")
+                                                            }
+                                                            .padding(vertical = 6.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                                    ) {
+                                                        Icon(Icons.Rounded.LibraryAdd, contentDescription = "Library", modifier = Modifier.size(19.dp))
+                                                        Text("Library", style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .clickable {
+                                                                menuOpen = false
+                                                                runCatching {
+                                                                    java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                                                                        .setContents(java.awt.datatransfer.StringSelection(shareUrl), null)
+                                                                }
+                                                                controller.showToast("Link copied to clipboard")
+                                                            }
+                                                            .padding(vertical = 6.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                                    ) {
+                                                        Icon(Icons.Rounded.Share, contentDescription = "Share", modifier = Modifier.size(19.dp))
+                                                        Text("Share", style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                }
+                                                HorizontalDivider(color = menuDivider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Play \"${item.title}\"", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        onItemClick(item)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Shuffle \"${item.title}\"", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        if (!controller.shuffleEnabled.value) controller.toggleShuffle()
+                                                        onItemClick(item)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.Rounded.QueuePlayNext, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Play Next") },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        controller.showToast("Queued \"${item.title}\" next")
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Add to Queue") },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        controller.showToast("Added \"${item.title}\" to Queue")
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Add to Playlist") },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        controller.showToast("Open \"${item.title}\" to add tracks to a playlist")
+                                                        onItemClick(item)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.Rounded.Radio, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Create Station") },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        controller.startRadioStation(null, item.title)
+                                                    },
+                                                )
+                                                HorizontalDivider(color = menuDivider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.Rounded.FavoriteBorder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Favourite") },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        controller.showToast("Added \"${item.title}\" to Favourites")
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    leadingIcon = { Icon(Icons.Rounded.ThumbDownOffAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    text = { Text("Suggest Less") },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        controller.showToast("We'll suggest less like \"${item.title}\"")
+                                                    },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

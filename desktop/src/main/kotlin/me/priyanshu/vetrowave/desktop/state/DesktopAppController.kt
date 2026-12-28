@@ -59,6 +59,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.presence.Presence
+import com.music.bitchord.data.presence.PresencePlatform
 import okhttp3.Request
 import me.priyanshu.vetrowave.desktop.audio.DesktopAudioEngine
 import me.priyanshu.vetrowave.desktop.audio.ShuffleDeck
@@ -142,7 +144,7 @@ class DesktopAppController {
     val playerHost = DesktopPlayerHost(
         engine = audioEngine,
         onToast = ::showToast,
-        onOpenOutputPicker = { showOutputPicker.value = true },
+        onOpenOutputPicker = { if (!nowPlayingOpen.value) showOutputPicker.value = true },
     )
 
     val route = MutableStateFlow(DesktopRoute.HOME)
@@ -159,6 +161,9 @@ class DesktopAppController {
     val miniPlayerOpen = MutableStateFlow(false)
     val miniPlayerDrawer = MutableStateFlow(MiniPlayerDrawer.NONE)
     val mainRightDrawer = MutableStateFlow(MainRightDrawer.NONE)
+    /** Observed by Main.kt to call the exact same `applyFullscreen(enable)` function as the on-screen button. */
+    val isFullscreen = MutableStateFlow(false)
+    val fullscreenRequest = MutableStateFlow<Boolean?>(null)
     val playHistory = MutableStateFlow<List<Song>>(emptyList())
 
     fun toggleMainRightDrawer(target: MainRightDrawer) {
@@ -183,7 +188,7 @@ class DesktopAppController {
     val sleepTimerAfterTrack = MutableStateFlow(false)
     val searchFocusTrigger = MutableStateFlow(0)
 
-    val currentAppVersion = "2.0.6"
+    val currentAppVersion = "2.0.8"
     val availableUpdate = MutableStateFlow<DesktopReleaseInfo?>(null)
     val updatePopupVisible = MutableStateFlow(false)
     val updateDownloading = MutableStateFlow(false)
@@ -201,6 +206,7 @@ class DesktopAppController {
     }
     var onRequestAppRestartExit: (() -> Unit)? = null
     private var updateDownloadJob: Job? = null
+    private val presence = Presence(PresencePlatform.Pc, UUID.randomUUID().toString(), enabled = true)
 
     fun checkUpdatesQuietlyOnStartup() {
         scope.launch {
@@ -375,8 +381,8 @@ class DesktopAppController {
     fun remainingSleepTimerMs(): Long? =
         sleepTimerDeadlineMs.value?.let { (it - monotonicMs()).coerceAtLeast(0L) }
 
-    fun openSongMenu(song: Song) {
-        songMenuAnchor.value = com.music.bitchord.ui.components.MenuAnchor.consume()
+    fun openSongMenu(song: Song, explicitAnchor: androidx.compose.ui.geometry.Rect? = null) {
+        songMenuAnchor.value = explicitAnchor ?: com.music.bitchord.ui.components.MenuAnchor.consume()
         songMenuTarget.value = song
     }
 
@@ -388,11 +394,15 @@ class DesktopAppController {
     val appMenuOpen = MutableStateFlow(false)
     val profileMenuOpen = MutableStateFlow(false)
     val devicesMenuOpen = MutableStateFlow(false)
+    val searchDropdownOpen = MutableStateFlow(false)
+    val searchDropdownAnchor = MutableStateFlow<androidx.compose.ui.geometry.Rect?>(null)
+    val nowPlayingLyricsOpen = MutableStateFlow(false)
 
     fun dismissChromeMenus() {
         appMenuOpen.value = false
         profileMenuOpen.value = false
         devicesMenuOpen.value = false
+        searchDropdownOpen.value = false
     }
 
     // Session & Account
@@ -486,6 +496,21 @@ class DesktopAppController {
 
         restoreLastPlaybackSession()
         startupReady.value = true
+        presence.setOpen(true)
+        scope.launch(Dispatchers.IO) {
+            accountStatsKey()?.let { DesktopStatsStore.syncWithCloud(it) }
+        }
+        scope.launch(Dispatchers.IO) {
+            while (true) {
+                kotlinx.coroutines.delay(15_000L)
+                val playing = audioEngine.isPlaying.value
+                val track = currentSong.value
+                if (playing && track != null) {
+                    DesktopStatsStore.recordListeningMs(track, 15_000L)
+                }
+                DesktopStatsStore.maybePeriodicSync(accountStatsKey())
+            }
+        }
         DesktopWifiAndConnect.attachController(this)
         DesktopLanConnect.init(this)
 
@@ -601,15 +626,44 @@ class DesktopAppController {
         }
     }
 
+    fun accountStatsKey(): String? {
+        val raw = account.value?.name?.takeIf { it.isNotBlank() }
+            ?: DesktopSettings.savedChannelPageId()?.takeIf { it.isNotBlank() }
+        return if (signedIn.value) raw else null
+    }
+
+    val replayDialogOpen = MutableStateFlow(false)
+    val replayStoryOpen = MutableStateFlow(false)
+    /** 0 = closed, 1 = Replay '26 Year-in-Review (13 slides), 2 = Period Recap (5 slides) */
+    val replayStoryMode = MutableStateFlow(0)
+    /** null | "DOWNLOADS" | "MOST_PLAYED" | "FORGOTTEN" | "HEAVY_ROTATION" */
+    val localLibraryPage = MutableStateFlow<String?>(null)
+
+    private val shutDownOnce = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun shutdown() {
-        persistPlaybackSession()
+        if (!shutDownOnce.compareAndSet(false, true)) return
+        // Stop local media & UI hooks immediately so closing feels instant
         signInJob?.cancel()
-        playerHost.videoEngine.stop()
-        DesktopLanConnect.shutdown()
-        DesktopWifiAndConnect.stop()
-        DesktopWindowsMedia.stop()
-        vioController.shutdown()
-        audioEngine.close()
+        playbackJob?.cancel()
+        lyricsJob?.cancel()
+        runCatching { audioEngine.close() }
+        runCatching { playerHost.videoEngine.stop() }
+        runCatching { DesktopWindowsMedia.stop() }
+        runCatching { DesktopLanConnect.shutdown() }
+        runCatching { DesktopWifiAndConnect.stop() }
+        runCatching { vioController.shutdown() }
+        persistPlaybackSession()
+        // Best-effort quick cloud flush (already persisted locally to desktop-stats.json)
+        val statsKey = accountStatsKey()
+        runCatching {
+            kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.withTimeoutOrNull(1_200L) {
+                    if (statsKey != null) DesktopStatsStore.syncWithCloud(statsKey)
+                }
+            }
+        }
+        runCatching { presence.closeBlocking() }
     }
 
     private fun publishWindowsMediaNow() {
@@ -1285,6 +1339,28 @@ class DesktopAppController {
         openBrowseDetail(albumId, type = BrowseType.ALBUM)
     }
 
+    fun openAlbumByName(name: String, artist: String = "") {
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || cleanName.equals("Unknown Album", ignoreCase = true)) return
+        val query = if (artist.isNotBlank()) "$cleanName $artist" else cleanName
+        scope.launch {
+            val found = YtMusicRepository.search(query, SearchFilter.ALBUMS).getOrNull()
+                ?.filterIsInstance<SearchResult.Browse>()
+                ?.firstOrNull { it.item.browseId.isNotBlank() }
+                ?.item?.browseId
+            if (!found.isNullOrBlank()) {
+                openAlbum(found)
+            } else {
+                searchQuery.value = query
+                searchFilter.value = SearchFilter.ALBUMS
+                nowPlayingOpen.value = false
+                route.value = DesktopRoute.SEARCH
+                subPage.value = null
+                submitSearch()
+            }
+        }
+    }
+
     fun loadMoreDetailSongs() {
         val page = (detailState.value as? UiState.Success)?.data ?: return
         val token = page.continuation ?: return
@@ -1692,6 +1768,7 @@ class DesktopAppController {
         val rawSong = stamped[idx]
         restoredPendingPositionMs = positionMs.coerceAtLeast(0L)
         currentSong.value = rawSong
+        DesktopStatsStore.recordPlayStart(rawSong)
         playHistory.value = (listOf(rawSong) + playHistory.value.filterNot { it.videoId == rawSong.videoId }).take(60)
         persistPlaybackSession()
         loadLyricsFor(rawSong)
@@ -2115,6 +2192,7 @@ class DesktopAppController {
         val rawSong = queue.value.getOrNull(index) ?: return
         restoredPendingPositionMs = 0L
         currentSong.value = rawSong
+        DesktopStatsStore.recordPlayStart(rawSong)
         playHistory.value = (listOf(rawSong) + playHistory.value.filterNot { it.videoId == rawSong.videoId }).take(60)
         persistPlaybackSession()
         loadLyricsFor(rawSong)
@@ -2124,6 +2202,8 @@ class DesktopAppController {
             DesktopListenTogether.setTrack(rawSong, positionMs = 0L, isPlaying = true)
         }
         scope.launch(Dispatchers.IO) {
+            DesktopCanvasCache.prewarm(rawSong)
+            queue.value.getOrNull(index + 1)?.let { DesktopCanvasCache.prewarm(it) }
             DesktopScrobbleAndPresence.submitListenBrainz(rawSong, nowPlaying = true)
             DesktopScrobbleAndPresence.updateDiscordPresence(rawSong, true)
         }
@@ -2147,6 +2227,22 @@ class DesktopAppController {
                     }
                 } else {
                     song
+                }
+
+                if (song.videoId.startsWith("local:")) {
+                    val localPath = song.videoId.removePrefix("local:")
+                    currentSong.value = song
+                    audioEngine.loadAndPlay(
+                        url = localPath,
+                        headers = emptyMap(),
+                        knownDurationMs = song.durationMillis(),
+                        loudnessDb = null,
+                        startPositionMs = startPosMs,
+                    )
+                    if (!playOnReady) {
+                        audioEngine.pause()
+                    }
+                    return@launch
                 }
 
                 val activeSong = resolvedSong
@@ -2307,12 +2403,19 @@ class DesktopAppController {
 
     fun openLyricsDirect() {
         nowPlayingOpen.value = true
+        nowPlayingLyricsOpen.value = true
         nowPlayingLyricsFocusRequest.value++
     }
 
     fun openBasicPreviewDirect() {
         nowPlayingOpen.value = true
-        nowPlayingMainFocusRequest.value++
+        if (mainRightDrawer.value == MainRightDrawer.LYRICS) {
+            nowPlayingLyricsOpen.value = true
+            nowPlayingLyricsFocusRequest.value++
+        } else {
+            nowPlayingLyricsOpen.value = false
+            nowPlayingMainFocusRequest.value++
+        }
     }
 
     companion object {

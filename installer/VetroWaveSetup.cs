@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -21,10 +23,10 @@ namespace VetroWaveSetup
 {
     public class Program
     {
-        private const string AppVersion = "2.0.7";
-        private const string PackageFileName = "VetroWave-Desktop-v2.0.7-win-x64-portable.zip";
+        private const string AppVersion = "2.0.8";
+        private const string PackageFileName = "VetroWave-Desktop-v2.0.8-win-x64-portable.zip";
         private const string DownloadUrl =
-            "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/download/v2.0.7/VetroWave-Desktop-v2.0.7-win-x64-portable.zip";
+            "https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/download/v2.0.8/VetroWave-Desktop-v2.0.8-win-x64-portable.zip";
         private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VetroWave";
 
         [STAThread]
@@ -39,6 +41,7 @@ namespace VetroWaveSetup
             bool verifyOnly = false;
             string capturePath = null;
             string previewPage = null;
+            string langOverride = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -71,7 +74,13 @@ namespace VetroWaveSetup
                 {
                     previewPage = args[++i];
                 }
+                else if (string.Equals(arg, "--lang", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    langOverride = args[++i];
+                }
             }
+
+            SetupL10n.Init(langOverride);
 
             if (silentMode)
             {
@@ -396,6 +405,311 @@ namespace VetroWaveSetup
             }
         }
 
+        private static class SetupL10n
+        {
+            public static readonly string[] SupportedOrder = new[]
+            {
+                "en", "hi", "es", "pt", "fr", "de", "ru", "ja", "ko", "it", "tr", "id", "vi", "th", "pl", "sv", "zh", "ar", "ur"
+            };
+
+            public static string Lang = "en";
+
+            private static readonly Dictionary<string, string> NativeNames = new Dictionary<string, string>
+            {
+                { "en", "English" }, { "hi", "हिन्दी" }, { "es", "Español" }, { "pt", "Português" },
+                { "fr", "Français" }, { "de", "Deutsch" }, { "ru", "Русский" }, { "ja", "日本語" },
+                { "ko", "한국어" }, { "it", "Italiano" }, { "tr", "Türkçe" }, { "id", "Bahasa" },
+                { "vi", "Tiếng Việt" }, { "th", "ไทย" }, { "pl", "Polski" }, { "sv", "Svenska" },
+                { "zh", "中文" }, { "ar", "العربية" }, { "ur", "اردو" }
+            };
+
+            private static readonly Dictionary<string, Dictionary<string, string>> Maps = new Dictionary<string, Dictionary<string, string>>
+            {
+                { "en", new Dictionary<string, string> {
+                    { "win_title", "VetroWave Desktop Setup" },
+                    { "win_uninstall", "Uninstall VetroWave Desktop" },
+                    { "hdr_title", "VetroWave Desktop" },
+                    { "hdr_uninstall", "Uninstall VetroWave" },
+                    { "hdr_sub", "Light Setup Wizard" },
+                    { "hdr_sub_uninst", "Clean Uninstaller" },
+                    { "hero_title", "Music, Crafted in Clear Liquid Glass." },
+                    { "hero_sub", "Lightweight installer pulls verified x64 runtime files directly from GitHub Releases or local package next to Setup." },
+                    { "f1_t", "Vio (Beta) Voice Assistant & Liquid Glass" },
+                    { "f1_s", "Multilingual voice control, 187+ Piper voices, 27+ Aura themes & centered art" },
+                    { "f2_t", "Word-Synced Motion Lyrics & Borderless Video" },
+                    { "f2_s", "Apple Music syllable lyrics + slide-out Lyrics, Queue & Video fallback" },
+                    { "f3_t", "Phone Handoff, LAN Transfer & Full Localization" },
+                    { "f3_s", "Sync playback with VetroWave Mobile & drop music over Wi-Fi in any language" },
+                    { "customize", "Customize" },
+                    { "express", "Express Install" },
+                    { "back", "Back" },
+                    { "cancel", "Cancel" },
+                    { "close", "Close" },
+                    { "done", "Done" },
+                    { "retry", "Retry" },
+                    { "install_now", "Install Now" },
+                    { "uninstall_now", "Uninstall Now" },
+                    { "installing", "Installing..." },
+                    { "removing", "Removing..." },
+                    { "launch_app", "Launch VetroWave" },
+                    { "browse", "Browse" },
+                    { "folder_lbl", "Install Folder" },
+                    { "space_hint", "Estimated footprint: ~390 MB extracted • No admin UAC prompt required" },
+                    { "desk_t", "Create Desktop shortcut" },
+                    { "desk_s", "Pin quick-launch icon to Desktop" },
+                    { "start_t", "Add to Start Menu" },
+                    { "start_s", "Register VetroWave Desktop in Programs list" },
+                    { "launch_t", "Launch after setup" },
+                    { "launch_s", "Open VetroWave Desktop immediately when done" },
+                    { "rm_title", "Remove VetroWave Desktop v" },
+                    { "rm_body", "Removes VetroWave application files, Start Menu shortcut, Desktop shortcut, and Windows Apps entry cleanly. Your personal playlists and settings in AppData remain untouched." },
+                    { "p0", "Connect" }, { "p1", "Download" }, { "p2", "Extract" }, { "p3", "Finalize" },
+                    { "u0", "Stop App" }, { "u1", "Shortcuts" }, { "u2", "Clean Files" }, { "u3", "Done" },
+                    { "prep", "Preparing installation..." },
+                    { "chk_cache", "Checking local archive cache and GitHub Releases..." },
+                    { "extracting", "Extracting VetroWave Desktop..." },
+                    { "finalizing", "Finalizing installation..." },
+                    { "ready_title", "VetroWave Desktop is Ready" },
+                    { "uninst_title", "VetroWave Desktop Uninstalled" },
+                    { "installed_into", "Installed into " },
+                    { "uninst_sub", "Shortcuts and registry entries have been cleanly removed." },
+                    { "footer_meta", "GPL-3.0 • Windows 10/11 (x64) • Multilingual Wizard" },
+                }},
+                { "hi", new Dictionary<string, string> {
+                    { "win_title", "VetroWave डेस्कटॉप सेटअप" }, { "win_uninstall", "VetroWave डेस्कटॉप हटाएं" },
+                    { "hdr_title", "VetroWave डेस्कटॉप" }, { "hdr_uninstall", "VetroWave हटाएं" },
+                    { "hdr_sub", "तेज़ सेटअप विज़ार्ड" }, { "hdr_sub_uninst", "क्लीन अनइंस्टॉलर" },
+                    { "hero_title", "क्लियर लिक्विड ग्लास में संगीत का अनुभव।" },
+                    { "hero_sub", "हल्का इंस्टॉलर GitHub रिलीज़ या पास के ऑफ़लाइन पैकेज से सुरक्षित x64 फ़ाइलें इंस्टॉल करता है।" },
+                    { "f1_t", "Vio (बीटा) वॉइस असिस्टेंट और लिक्विड ग्लास" },
+                    { "f1_s", "बहुभाषी वॉइस कंट्रोल, 187+ Piper आवाज़ें और 27+ Aura थीम" },
+                    { "f2_t", "सिंक्ड लिरिक्स और बॉर्डरलेस वीडियो" },
+                    { "f2_s", "वर्ड-सिंक्ड लिरिक्स + स्लाइड-आउट कतार और वीडियो प्लेबैक" },
+                    { "f3_t", "फ़ोन हैंडऑफ़, Wi-Fi ट्रांसफ़र और पूर्ण अनुवाद" },
+                    { "f3_s", "VetroWave मोबाइल के साथ सिंक करें और हर भाषा में चलाएं" },
+                    { "customize", "कस्टमाइज़" }, { "express", "त्वरित इंस्टॉल" }, { "back", "पीछे" },
+                    { "cancel", "रद्द करें" }, { "close", "बंद करें" }, { "done", "पूर्ण" }, { "retry", "पुनः प्रयास" },
+                    { "install_now", "अभी इंस्टॉल करें" }, { "uninstall_now", "अभी हटाएं" },
+                    { "installing", "इंस्टॉल हो रहा है..." }, { "removing", "हटाया जा रहा है..." },
+                    { "launch_app", "VetroWave खोलें" }, { "browse", "ब्राउज़" },
+                    { "folder_lbl", "इंस्टॉल फ़ोल्डर" },
+                    { "space_hint", "अनुमानित स्पेस: ~390 MB • एडमिन अनुमति की आवश्यकता नहीं" },
+                    { "desk_t", "डेस्कटॉप शॉर्टकट बनाएं" }, { "desk_s", "डेस्कटॉप पर आइकन पिन करें" },
+                    { "start_t", "स्टार्ट मेनू में जोड़ें" }, { "start_s", "प्रोग्राम सूची में VetroWave जोड़ें" },
+                    { "launch_t", "सेटअप के बाद खोलें" }, { "launch_s", "इंस्टॉल पूरा होते ही VetroWave शुरू करें" },
+                    { "rm_title", "VetroWave डेस्कटॉप हटाएं v" },
+                    { "rm_body", "ऐप फ़ाइलें, डेस्कटॉप और स्टार्ट मेनू शॉर्टकट साफ़ हटाता है। AppData में आपकी सेटिंग्स सुरक्षित रहती हैं।" },
+                    { "p0", "कनेक्ट" }, { "p1", "डाउनलोड" }, { "p2", "एक्सट्रैक्ट" }, { "p3", "पूर्ण" },
+                    { "u0", "ऐप बंद" }, { "u1", "शॉर्टकट" }, { "u2", "फ़ाइल सफ़ाई" }, { "u3", "पूर्ण" },
+                    { "prep", "इंस्टॉलेशन तैयार हो रहा है..." },
+                    { "chk_cache", "लोकल कैश और GitHub रिलीज़ की जांच..." },
+                    { "extracting", "VetroWave डेस्कटॉप निकाला जा रहा है..." },
+                    { "finalizing", "इंस्टॉलेशन पूरा किया जा रहा है..." },
+                    { "ready_title", "VetroWave डेस्कटॉप तैयार है" },
+                    { "uninst_title", "VetroWave डेस्कटॉप हटा दिया गया" },
+                    { "installed_into", "इंस्टॉल स्थान: " },
+                    { "uninst_sub", "शॉर्टकट और रजिस्ट्री एंट्री साफ़ हटा दी गई हैं।" },
+                    { "footer_meta", "GPL-3.0 • Windows 10/11 (x64) • बहुभाषी विज़ार्ड" },
+                }},
+                { "es", new Dictionary<string, string> {
+                    { "win_title", "Instalador de VetroWave Desktop" }, { "win_uninstall", "Desinstalar VetroWave Desktop" },
+                    { "hdr_title", "VetroWave Desktop" }, { "hdr_uninstall", "Desinstalar VetroWave" },
+                    { "hdr_sub", "Asistente de instalación" }, { "hdr_sub_uninst", "Desinstalador limpio" },
+                    { "hero_title", "Música diseñada en Cristal Líquido." },
+                    { "hero_sub", "Instalador ligero que descarga archivos x64 verificados desde GitHub Releases o usa el paquete local." },
+                    { "f1_t", "Asistente Vio (Beta) y Cristal Líquido" }, { "f1_s", "Control por voz multilingüe, 187+ voces Piper y 27+ temas Aura" },
+                    { "f2_t", "Letras sincronizadas y Video sin bordes" }, { "f2_s", "Letras palabra por palabra + cola y respaldo de video" },
+                    { "f3_t", "Handoff móvil, Transferencia Wi-Fi y Multidioma" }, { "f3_s", "Sincroniza con VetroWave Mobile y disfruta en tu idioma" },
+                    { "customize", "Personalizar" }, { "express", "Instalación rápida" }, { "back", "Atrás" },
+                    { "cancel", "Cancelar" }, { "close", "Cerrar" }, { "done", "Listo" }, { "retry", "Reintentar" },
+                    { "install_now", "Instalar ahora" }, { "uninstall_now", "Desinstalar ahora" },
+                    { "installing", "Instalando..." }, { "removing", "Eliminando..." },
+                    { "launch_app", "Abrir VetroWave" }, { "browse", "Examinar" }, { "folder_lbl", "Carpeta de instalación" },
+                    { "space_hint", "Espacio estimado: ~390 MB • Sin solicitud de administrador" },
+                    { "desk_t", "Crear acceso directo en el Escritorio" }, { "desk_s", "Fijar icono rápido en el Escritorio" },
+                    { "start_t", "Añadir al Menú Inicio" }, { "start_s", "Registrar VetroWave en la lista de Programas" },
+                    { "launch_t", "Iniciar al finalizar" }, { "launch_s", "Abrir VetroWave Desktop automáticamente al terminar" },
+                    { "rm_title", "Eliminar VetroWave Desktop v" },
+                    { "rm_body", "Elimina los archivos del programa y accesos directos. Tus listas y ajustes personales en AppData se conservan." },
+                    { "p0", "Conectar" }, { "p1", "Descargar" }, { "p2", "Extraer" }, { "p3", "Finalizar" },
+                    { "u0", "Detener" }, { "u1", "Accesos" }, { "u2", "Limpiar" }, { "u3", "Listo" },
+                    { "prep", "Preparando instalación..." }, { "chk_cache", "Comprobando caché local y GitHub Releases..." },
+                    { "extracting", "Extrayendo VetroWave Desktop..." }, { "finalizing", "Finalizando instalación..." },
+                    { "ready_title", "VetroWave Desktop está listo" }, { "uninst_title", "VetroWave Desktop desinstalado" },
+                    { "installed_into", "Instalado en " }, { "uninst_sub", "Accesos directos y entradas del sistema eliminados." },
+                    { "footer_meta", "GPL-3.0 • Windows 10/11 (x64) • Instalador multilingüe" },
+                }},
+                { "pt", new Dictionary<string, string> {
+                    { "win_title", "Instalação do VetroWave Desktop" }, { "hdr_sub", "Assistente de Instalação" },
+                    { "hero_title", "Música em Vidro Líquido Transparente." },
+                    { "hero_sub", "Instalador leve que baixa os arquivos x64 verificados do GitHub Releases ou pacote local." },
+                    { "customize", "Personalizar" }, { "express", "Instalação Expressa" }, { "back", "Voltar" },
+                    { "cancel", "Cancelar" }, { "close", "Fechar" }, { "done", "Concluir" }, { "retry", "Tentar novamente" },
+                    { "install_now", "Instalar Agora" }, { "uninstall_now", "Desinstalar Agora" },
+                    { "installing", "Instalando..." }, { "removing", "Removendo..." }, { "launch_app", "Abrir VetroWave" },
+                    { "browse", "Procurar" }, { "folder_lbl", "Pasta de Instalação" },
+                    { "desk_t", "Criar atalho na Área de Trabalho" }, { "start_t", "Adicionar ao Menu Iniciar" }, { "launch_t", "Iniciar após concluir" },
+                    { "prep", "Preparando instalação..." }, { "ready_title", "VetroWave Desktop está pronto" },
+                    { "installed_into", "Instalado em " }, { "footer_meta", "GPL-3.0 • Windows 10/11 (x64) • Instalador multilíngue" },
+                }},
+                { "fr", new Dictionary<string, string> {
+                    { "win_title", "Installation de VetroWave Desktop" }, { "hdr_sub", "Assistant d'installation" },
+                    { "hero_title", "La musique en Verre Liquide." },
+                    { "hero_sub", "Installeur léger téléchargeant les fichiers x64 vérifiés depuis GitHub Releases ou le paquet local." },
+                    { "customize", "Personnaliser" }, { "express", "Installation Express" }, { "back", "Retour" },
+                    { "cancel", "Annuler" }, { "close", "Fermer" }, { "done", "Terminé" }, { "retry", "Réessayer" },
+                    { "install_now", "Installer" }, { "uninstall_now", "Désinstaller" },
+                    { "installing", "Installation..." }, { "removing", "Suppression..." }, { "launch_app", "Lancer VetroWave" },
+                    { "browse", "Parcourir" }, { "folder_lbl", "Dossier d'installation" },
+                    { "desk_t", "Créer un raccourci Bureau" }, { "start_t", "Ajouter au menu Démarrer" }, { "launch_t", "Lancer après l'installation" },
+                    { "prep", "Préparation de l'installation..." }, { "ready_title", "VetroWave Desktop est prêt" },
+                    { "installed_into", "Installé dans " }, { "footer_meta", "GPL-3.0 • Windows 10/11 (x64) • Installeur multilingue" },
+                }},
+                { "de", new Dictionary<string, string> {
+                    { "win_title", "VetroWave Desktop Setup" }, { "hdr_sub", "Setup-Assistent" },
+                    { "hero_title", "Musik in klarem Liquid Glass." },
+                    { "hero_sub", "Leichtes Setup lädt verifizierte x64-Dateien direkt von GitHub Releases oder lokal." },
+                    { "customize", "Anpassen" }, { "express", "Express-Installation" }, { "back", "Zurück" },
+                    { "cancel", "Abbrechen" }, { "close", "Schließen" }, { "done", "Fertig" }, { "retry", "Wiederholen" },
+                    { "install_now", "Jetzt installieren" }, { "uninstall_now", "Jetzt deinstallieren" },
+                    { "installing", "Wird installiert..." }, { "removing", "Wird entfernt..." }, { "launch_app", "VetroWave starten" },
+                    { "browse", "Durchsuchen" }, { "folder_lbl", "Installationsordner" },
+                    { "desk_t", "Desktop-Verknüpfung erstellen" }, { "start_t", "Zum Startmenü hinzufügen" }, { "launch_t", "Nach Einrichtung starten" },
+                    { "prep", "Installation wird vorbereitet..." }, { "ready_title", "VetroWave Desktop ist bereit" },
+                    { "installed_into", "Installiert in " }, { "footer_meta", "GPL-3.0 • Windows 10/11 (x64) • Mehrsprachiges Setup" },
+                }},
+                { "ru", new Dictionary<string, string> {
+                    { "win_title", "Установка VetroWave Desktop" }, { "hdr_sub", "Мастер установки" },
+                    { "hero_title", "Музыка в стиле Liquid Glass." },
+                    { "customize", "Настроить" }, { "express", "Быстрая установка" }, { "back", "Назад" },
+                    { "cancel", "Отмена" }, { "close", "Закрыть" }, { "done", "Готово" }, { "retry", "Повторить" },
+                    { "install_now", "Установить" }, { "uninstall_now", "Удалить" },
+                    { "installing", "Установка..." }, { "removing", "Удаление..." }, { "launch_app", "Запустить VetroWave" },
+                    { "browse", "Обзор" }, { "folder_lbl", "Папка установки" },
+                    { "desk_t", "Ярлык на рабочем столе" }, { "start_t", "Добавить в меню Пуск" }, { "launch_t", "Запустить после установки" },
+                    { "prep", "Подготовка к установке..." }, { "ready_title", "VetroWave Desktop готов" },
+                    { "installed_into", "Установлено в " },
+                }},
+                { "ja", new Dictionary<string, string> {
+                    { "win_title", "VetroWave Desktop セットアップ" }, { "hdr_sub", "セットアップウィザード" },
+                    { "hero_title", "クリア Liquid Glass で音楽を。" },
+                    { "customize", "カスタマイズ" }, { "express", "今すぐインストール" }, { "back", "戻る" },
+                    { "cancel", "キャンセル" }, { "close", "閉じる" }, { "done", "完了" }, { "retry", "再試行" },
+                    { "install_now", "インストール" }, { "installing", "インストール中..." }, { "launch_app", "VetroWave を起動" },
+                    { "browse", "参照" }, { "folder_lbl", "インストール先フォルダー" },
+                    { "desk_t", "デスクトップにショートカットを作成" }, { "start_t", "スタートメニューに追加" }, { "launch_t", "完了後に起動" },
+                    { "prep", "インストールを準備しています..." }, { "ready_title", "VetroWave Desktop の準備が完了しました" },
+                }},
+                { "ko", new Dictionary<string, string> {
+                    { "win_title", "VetroWave Desktop 설치" }, { "hdr_sub", "설치 마법사" },
+                    { "hero_title", "투명 리퀴드 글래스 음악 경험." },
+                    { "customize", "사용자 지정" }, { "express", "빠른 설치" }, { "back", "뒤로" },
+                    { "cancel", "취소" }, { "close", "닫기" }, { "done", "완료" }, { "retry", "다시 시도" },
+                    { "install_now", "지금 설치" }, { "installing", "설치 중..." }, { "launch_app", "VetroWave 실행" },
+                    { "browse", "찾아보기" }, { "folder_lbl", "설치 폴더" },
+                    { "desk_t", "바탕 화면 바로 가기 만들기" }, { "start_t", "시작 메뉴에 추가" }, { "launch_t", "설치 후 실행" },
+                    { "prep", "설치 준비 중..." }, { "ready_title", "VetroWave Desktop 준비 완료" },
+                }},
+                { "it", new Dictionary<string, string> {
+                    { "win_title", "Installazione di VetroWave Desktop" }, { "customize", "Personalizza" }, { "express", "Installazione rapida" },
+                    { "back", "Indietro" }, { "cancel", "Annulla" }, { "close", "Chiudi" }, { "done", "Fatto" },
+                    { "install_now", "Installa ora" }, { "installing", "Installazione..." }, { "launch_app", "Avvia VetroWave" },
+                    { "ready_title", "VetroWave Desktop è pronto" },
+                }},
+                { "tr", new Dictionary<string, string> {
+                    { "win_title", "VetroWave Desktop Kurulumu" }, { "customize", "Özelleştir" }, { "express", "Hızlı Kurulum" },
+                    { "back", "Geri" }, { "cancel", "İptal" }, { "close", "Kapat" }, { "done", "Bitti" },
+                    { "install_now", "Şimdi Kur" }, { "installing", "Kuruluyor..." }, { "launch_app", "VetroWave'i Başlat" },
+                    { "ready_title", "VetroWave Desktop Hazır" },
+                }},
+                { "id", new Dictionary<string, string> {
+                    { "win_title", "Penginstal VetroWave Desktop" }, { "customize", "Sesuaikan" }, { "express", "Instal Cepat" },
+                    { "back", "Kembali" }, { "cancel", "Batal" }, { "close", "Tutup" }, { "done", "Selesai" },
+                    { "install_now", "Instal Sekarang" }, { "installing", "Menginstal..." }, { "launch_app", "Buka VetroWave" },
+                    { "ready_title", "VetroWave Desktop Siap" },
+                }},
+                { "vi", new Dictionary<string, string> {
+                    { "win_title", "Cài đặt VetroWave Desktop" }, { "customize", "Tùy chỉnh" }, { "express", "Cài đặt nhanh" },
+                    { "back", "Quay lại" }, { "cancel", "Hủy" }, { "close", "Đóng" }, { "done", "Xong" },
+                    { "install_now", "Cài đặt ngay" }, { "installing", "Đang cài đặt..." }, { "launch_app", "Mở VetroWave" },
+                    { "ready_title", "VetroWave Desktop đã sẵn sàng" },
+                }},
+                { "th", new Dictionary<string, string> {
+                    { "win_title", "ติดตั้ง VetroWave Desktop" }, { "customize", "กำหนดเอง" }, { "express", "ติดตั้งด่วน" },
+                    { "back", "ย้อนกลับ" }, { "cancel", "ยกเลิก" }, { "close", "ปิด" }, { "done", "เสร็จสิ้น" },
+                    { "install_now", "ติดตั้งตอนนี้" }, { "installing", "กำลังติดตั้ง..." }, { "launch_app", "เปิด VetroWave" },
+                    { "ready_title", "VetroWave Desktop พร้อมใช้งาน" },
+                }},
+                { "pl", new Dictionary<string, string> {
+                    { "win_title", "Instalator VetroWave Desktop" }, { "customize", "Dostosuj" }, { "express", "Szybka instalacja" },
+                    { "back", "Wstecz" }, { "cancel", "Anuluj" }, { "close", "Zamknij" }, { "done", "Gotowe" },
+                    { "install_now", "Zainstaluj teraz" }, { "installing", "Instalowanie..." }, { "launch_app", "Uruchom VetroWave" },
+                    { "ready_title", "VetroWave Desktop gotowy" },
+                }},
+                { "sv", new Dictionary<string, string> {
+                    { "win_title", "Installation av VetroWave Desktop" }, { "customize", "Anpassa" }, { "express", "Snabbinstallation" },
+                    { "back", "Tillbaka" }, { "cancel", "Avbryt" }, { "close", "Stäng" }, { "done", "Klar" },
+                    { "install_now", "Installera nu" }, { "installing", "Installerar..." }, { "launch_app", "Starta VetroWave" },
+                    { "ready_title", "VetroWave Desktop är redo" },
+                }},
+                { "zh", new Dictionary<string, string> {
+                    { "win_title", "VetroWave Desktop 安装程序" }, { "hdr_sub", "轻量安装向导" },
+                    { "hero_title", "通透液态玻璃音乐体验。" },
+                    { "customize", "自定义" }, { "express", "快速安装" }, { "back", "返回" },
+                    { "cancel", "取消" }, { "close", "关闭" }, { "done", "完成" }, { "retry", "重试" },
+                    { "install_now", "立即安装" }, { "installing", "正在安装..." }, { "launch_app", "启动 VetroWave" },
+                    { "browse", "浏览" }, { "folder_lbl", "安装文件夹" },
+                    { "desk_t", "创建桌面快捷方式" }, { "start_t", "添加到开始菜单" }, { "launch_t", "安装后启动" },
+                    { "prep", "正在准备安装..." }, { "ready_title", "VetroWave Desktop 已就绪" },
+                }},
+                { "ar", new Dictionary<string, string> {
+                    { "win_title", "تثبيت VetroWave Desktop" }, { "customize", "تخصيص" }, { "express", "تثبيت سريع" },
+                    { "back", "رجوع" }, { "cancel", "إلغاء" }, { "close", "إغلاق" }, { "done", "تم" },
+                    { "install_now", "التثبيت الآن" }, { "installing", "جاري التثبيت..." }, { "launch_app", "تشغيل VetroWave" },
+                    { "ready_title", "برنامج VetroWave Desktop جاهز" },
+                }},
+                { "ur", new Dictionary<string, string> {
+                    { "win_title", "VetroWave ڈیسک ٹاپ انسٹالیشن" }, { "customize", "حسب ضرورت" }, { "express", "فوری انسٹال" },
+                    { "back", "واپس" }, { "cancel", "منسوخ" }, { "close", "بند کریں" }, { "done", "مکمل" },
+                    { "install_now", "ابھی انسٹال کریں" }, { "installing", "انسٹال ہو رہا ہے..." }, { "launch_app", "VetroWave کھولیں" },
+                    { "ready_title", "VetroWave ڈیسک ٹاپ تیار ہے" },
+                }}
+            };
+
+            public static void Init(string explicitLang)
+            {
+                string code = !string.IsNullOrWhiteSpace(explicitLang)
+                    ? explicitLang.Trim().ToLowerInvariant()
+                    : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
+                if (code.Contains("-")) code = code.Split('-')[0];
+                Lang = Maps.ContainsKey(code) ? code : "en";
+            }
+
+            public static string T(string key)
+            {
+                Dictionary<string, string> dict;
+                if (Maps.TryGetValue(Lang, out dict))
+                {
+                    string v;
+                    if (dict.TryGetValue(key, out v)) return v;
+                }
+                string fallback;
+                return Maps["en"].TryGetValue(key, out fallback) ? fallback : key;
+            }
+
+            public static string PillText()
+            {
+                string name;
+                return NativeNames.TryGetValue(Lang, out name) ? name : "English";
+            }
+
+            public static void CycleLanguage()
+            {
+                int idx = Array.IndexOf(SupportedOrder, Lang);
+                Lang = SupportedOrder[(idx + 1) % SupportedOrder.Length];
+            }
+        }
+
         private sealed class SetupWindow : Window
         {
             private int _exitCodeResult;
@@ -451,7 +765,7 @@ namespace VetroWaveSetup
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "VetroWave");
 
-                Title = uninstallMode ? "Uninstall VetroWave Desktop" : "VetroWave Desktop Setup";
+                Title = uninstallMode ? SetupL10n.T("win_uninstall") : SetupL10n.T("win_title");
                 Width = 592;
                 Height = 472;
                 WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -537,7 +851,7 @@ namespace VetroWaveSetup
             {
                 try
                 {
-                    using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo_og.png"))
+                    using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo_minimal.png"))
                     {
                         if (s != null)
                         {
@@ -674,7 +988,7 @@ namespace VetroWaveSetup
                 var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
                 titleRow.Children.Add(new TextBlock
                 {
-                    Text = _uninstallMode ? "Uninstall VetroWave" : "VetroWave Desktop",
+                    Text = _uninstallMode ? SetupL10n.T("hdr_uninstall") : SetupL10n.T("hdr_title"),
                     FontFamily = _font,
                     FontSize = 18.5,
                     FontWeight = FontWeights.SemiBold,
@@ -718,7 +1032,7 @@ namespace VetroWaveSetup
                 }
                 subRow.Children.Add(new TextBlock
                 {
-                    Text = _uninstallMode ? "Clean Uninstaller" : "Light Setup Wizard",
+                    Text = _uninstallMode ? SetupL10n.T("hdr_sub_uninst") : SetupL10n.T("hdr_sub"),
                     FontFamily = _font,
                     FontSize = 11.5,
                     Margin = new Thickness(6, -1, 0, 0),
@@ -729,6 +1043,20 @@ namespace VetroWaveSetup
                 header.Children.Add(titleStack);
 
                 var winControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+                var langBtn = CreatePillButton(SetupL10n.PillText() + " ▾", primary: false, onClick: () =>
+                {
+                    if (_busy) return;
+                    SetupL10n.CycleLanguage();
+                    Page cur = _page;
+                    Title = _uninstallMode ? SetupL10n.T("win_uninstall") : SetupL10n.T("win_title");
+                    Content = BuildShell();
+                    ShowPage(cur);
+                });
+                langBtn.Padding = new Thickness(10, 4, 10, 4);
+                langBtn.FontSize = 11;
+                langBtn.Margin = new Thickness(0, 0, 8, 0);
+                winControls.Children.Add(langBtn);
+
                 var minBtn = CreateHeaderButton("—", () => WindowState = WindowState.Minimized);
                 minBtn.Margin = new Thickness(0, 0, 8, 0);
                 var closeBtn = CreateHeaderButton("✕", CancelOrClose);
@@ -748,7 +1076,7 @@ namespace VetroWaveSetup
 
                 _footerMeta = new TextBlock
                 {
-                    Text = "GPL-3.0 • Windows 10/11 (x64) • ~150 KB Wizard",
+                    Text = SetupL10n.T("footer_meta"),
                     FontFamily = _font,
                     FontSize = 11,
                     Foreground = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)),
@@ -757,12 +1085,12 @@ namespace VetroWaveSetup
                 Grid.SetColumn(_footerMeta, 0);
                 footer.Children.Add(_footerMeta);
 
-                _leftBtn = CreatePillButton("Customize", primary: false, onClick: OnLeftClick);
+                _leftBtn = CreatePillButton(SetupL10n.T("customize"), primary: false, onClick: OnLeftClick);
                 _leftBtn.Margin = new Thickness(0, 0, 10, 0);
                 Grid.SetColumn(_leftBtn, 1);
                 footer.Children.Add(_leftBtn);
 
-                _rightBtn = CreatePillButton("Express Install", primary: true, onClick: OnRightClick);
+                _rightBtn = CreatePillButton(SetupL10n.T("express"), primary: true, onClick: OnRightClick);
                 Grid.SetColumn(_rightBtn, 2);
                 footer.Children.Add(_rightBtn);
 
@@ -799,7 +1127,7 @@ namespace VetroWaveSetup
                 var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 stack.Children.Add(new TextBlock
                 {
-                    Text = "Music, Crafted in Clear Liquid Glass.",
+                    Text = SetupL10n.T("hero_title"),
                     FontFamily = _font,
                     FontSize = 19,
                     FontWeight = FontWeights.SemiBold,
@@ -807,7 +1135,7 @@ namespace VetroWaveSetup
                 });
                 stack.Children.Add(new TextBlock
                 {
-                    Text = "Lightweight installer pulls only verified x64 runtime files directly from GitHub Releases or offline package next to Setup.",
+                    Text = SetupL10n.T("hero_sub"),
                     TextWrapping = TextWrapping.Wrap,
                     FontFamily = _font,
                     FontSize = 12,
@@ -816,9 +1144,9 @@ namespace VetroWaveSetup
                     Margin = new Thickness(0, 5, 0, 14)
                 });
 
-                stack.Children.Add(BuildFeatureRow("glass", "Obsidian, Pearl & Clear Liquid Glass UI", "Centered album art mode, DM Sans type & 27+ Aura palettes"));
-                stack.Children.Add(BuildFeatureRow("music", "Word-Synced Motion Lyrics & Borderless Video", "Apple Music syllable lyrics + slide-out corner Lyrics & Queue"));
-                stack.Children.Add(BuildFeatureRow("sync", "Phone Handoff, LAN Transfer & WacOS Island", "Sync playback with VetroWave Mobile & drop music over Wi-Fi"));
+                stack.Children.Add(BuildFeatureRow("glass", SetupL10n.T("f1_t"), SetupL10n.T("f1_s")));
+                stack.Children.Add(BuildFeatureRow("music", SetupL10n.T("f2_t"), SetupL10n.T("f2_s")));
+                stack.Children.Add(BuildFeatureRow("sync", SetupL10n.T("f3_t"), SetupL10n.T("f3_s")));
                 return stack;
             }
 
@@ -912,7 +1240,7 @@ namespace VetroWaveSetup
                 {
                     stack.Children.Add(new TextBlock
                     {
-                        Text = "Remove VetroWave Desktop v" + AppVersion,
+                        Text = SetupL10n.T("rm_title") + AppVersion,
                         FontFamily = _font,
                         FontSize = 17,
                         FontWeight = FontWeights.SemiBold,
@@ -921,7 +1249,7 @@ namespace VetroWaveSetup
                     });
                     stack.Children.Add(new TextBlock
                     {
-                        Text = "Removes the VetroWave application runtime, Start Menu pin, Desktop shortcut, and Windows Apps entry cleanly. Your personal playlists, settings, and cache in AppData remain untouched.",
+                        Text = SetupL10n.T("rm_body"),
                         TextWrapping = TextWrapping.Wrap,
                         FontFamily = _font,
                         FontSize = 12.5,
@@ -933,7 +1261,7 @@ namespace VetroWaveSetup
 
                 stack.Children.Add(new TextBlock
                 {
-                    Text = "Install Folder",
+                    Text = SetupL10n.T("folder_lbl"),
                     FontFamily = _font,
                     FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
@@ -949,7 +1277,7 @@ namespace VetroWaveSetup
                 Grid.SetColumn(_pathBox, 0);
                 pathRow.Children.Add(_pathBox);
 
-                var browseBtn = CreatePillButton("Browse", primary: false, onClick: BrowseFolder);
+                var browseBtn = CreatePillButton(SetupL10n.T("browse"), primary: false, onClick: BrowseFolder);
                 browseBtn.Margin = new Thickness(8, 0, 0, 0);
                 browseBtn.Padding = new Thickness(14, 7, 14, 7);
                 Grid.SetColumn(browseBtn, 1);
@@ -958,7 +1286,7 @@ namespace VetroWaveSetup
 
                 _spaceHint = new TextBlock
                 {
-                    Text = "Estimated disk footprint: ~390 MB extracted • No admin UAC prompt required",
+                    Text = SetupL10n.T("space_hint"),
                     FontFamily = _font,
                     FontSize = 11,
                     Foreground = new SolidColorBrush(Color.FromArgb(135, 255, 255, 255)),
@@ -966,9 +1294,9 @@ namespace VetroWaveSetup
                 };
                 stack.Children.Add(_spaceHint);
 
-                _desktopToggle = AddSwitchRow(stack, "Create Desktop shortcut", "Pin quick-launch icon to Desktop", true);
-                _startMenuToggle = AddSwitchRow(stack, "Add to Start Menu", "Register VetroWave Desktop in Programs list", true);
-                _launchToggle = AddSwitchRow(stack, "Launch after setup", "Open VetroWave Desktop immediately when done", true);
+                _desktopToggle = AddSwitchRow(stack, SetupL10n.T("desk_t"), SetupL10n.T("desk_s"), true);
+                _startMenuToggle = AddSwitchRow(stack, SetupL10n.T("start_t"), SetupL10n.T("start_s"), true);
+                _launchToggle = AddSwitchRow(stack, SetupL10n.T("launch_t"), SetupL10n.T("launch_s"), true);
                 return stack;
             }
 
@@ -1010,8 +1338,8 @@ namespace VetroWaveSetup
 
                 var stageRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 18) };
                 string[] labels = _uninstallMode
-                    ? new[] { "Stop App", "Shortcuts", "Clean Files", "Done" }
-                    : new[] { "Connect", "Download", "Extract", "Finalize" };
+                    ? new[] { SetupL10n.T("u0"), SetupL10n.T("u1"), SetupL10n.T("u2"), SetupL10n.T("u3") }
+                    : new[] { SetupL10n.T("p0"), SetupL10n.T("p1"), SetupL10n.T("p2"), SetupL10n.T("p3") };
                 _stagePills = new Border[4];
                 for (int i = 0; i < 4; i++)
                 {
@@ -1043,7 +1371,7 @@ namespace VetroWaveSetup
 
                 _statusTitle = new TextBlock
                 {
-                    Text = "Preparing installation...",
+                    Text = SetupL10n.T("prep"),
                     FontFamily = _font,
                     FontSize = 16,
                     FontWeight = FontWeights.SemiBold,
@@ -1086,7 +1414,7 @@ namespace VetroWaveSetup
 
                 _statusDetail = new TextBlock
                 {
-                    Text = "Checking local archive cache and GitHub Releases...",
+                    Text = SetupL10n.T("chk_cache"),
                     FontFamily = _font,
                     FontSize = 12,
                     Foreground = new SolidColorBrush(Color.FromArgb(155, 255, 255, 255)),
@@ -1130,7 +1458,7 @@ namespace VetroWaveSetup
 
                 stack.Children.Add(new TextBlock
                 {
-                    Text = _uninstallMode ? "VetroWave Desktop Uninstalled" : "VetroWave Desktop is Ready",
+                    Text = _uninstallMode ? SetupL10n.T("uninst_title") : SetupL10n.T("ready_title"),
                     FontFamily = _font,
                     FontSize = 19,
                     FontWeight = FontWeights.SemiBold,
@@ -1141,8 +1469,8 @@ namespace VetroWaveSetup
                 _finishPathLabel = new TextBlock
                 {
                     Text = _uninstallMode
-                        ? "Shortcuts and registry entries have been cleanly removed."
-                        : "Installed into " + _selectedTargetDir,
+                        ? SetupL10n.T("uninst_sub")
+                        : SetupL10n.T("installed_into") + _selectedTargetDir,
                     FontFamily = _font,
                     FontSize = 12,
                     Foreground = new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)),
@@ -1175,29 +1503,29 @@ namespace VetroWaveSetup
                 {
                     case Page.Welcome:
                         _leftBtn.Visibility = Visibility.Visible;
-                        _leftBtn.Content = "Customize";
+                        _leftBtn.Content = SetupL10n.T("customize");
                         _rightBtn.IsEnabled = true;
-                        _rightBtn.Content = "Express Install";
+                        _rightBtn.Content = SetupL10n.T("express");
                         break;
                     case Page.Customize:
                         _leftBtn.Visibility = Visibility.Visible;
-                        _leftBtn.Content = _uninstallMode ? "Cancel" : "Back";
+                        _leftBtn.Content = _uninstallMode ? SetupL10n.T("cancel") : SetupL10n.T("back");
                         _rightBtn.IsEnabled = true;
-                        _rightBtn.Content = _uninstallMode ? "Uninstall Now" : "Install Now";
+                        _rightBtn.Content = _uninstallMode ? SetupL10n.T("uninstall_now") : SetupL10n.T("install_now");
                         break;
                     case Page.Progress:
                         _leftBtn.Visibility = Visibility.Visible;
-                        _leftBtn.Content = "Cancel";
+                        _leftBtn.Content = SetupL10n.T("cancel");
                         _rightBtn.IsEnabled = false;
-                        _rightBtn.Content = _uninstallMode ? "Removing..." : "Installing...";
+                        _rightBtn.Content = _uninstallMode ? SetupL10n.T("removing") : SetupL10n.T("installing");
                         break;
                     case Page.Finish:
                         _leftBtn.Visibility = _uninstallMode ? Visibility.Collapsed : Visibility.Visible;
-                        _leftBtn.Content = "Close";
+                        _leftBtn.Content = SetupL10n.T("close");
                         _rightBtn.IsEnabled = true;
-                        _rightBtn.Content = _uninstallMode ? "Done" : "Launch VetroWave";
+                        _rightBtn.Content = _uninstallMode ? SetupL10n.T("done") : SetupL10n.T("launch_app");
                         if (!_uninstallMode && _finishPathLabel != null)
-                            _finishPathLabel.Text = "Installed into " + _selectedTargetDir;
+                            _finishPathLabel.Text = SetupL10n.T("installed_into") + _selectedTargetDir;
                         break;
                 }
             }

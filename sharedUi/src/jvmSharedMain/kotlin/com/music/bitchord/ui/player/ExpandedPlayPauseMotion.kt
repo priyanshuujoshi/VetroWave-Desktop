@@ -48,43 +48,43 @@ private object ExpandedPlayPauseSpec {
     const val CircleRemaining = 0.20f
 }
 
-internal fun expandedSymbolScale(weight: Float): Float =
+fun expandedSymbolScale(weight: Float): Float =
     weight.coerceIn(ExpandedPlayPauseSpec.MinimumScale, ExpandedPlayPauseSpec.MaximumScale)
 
-internal fun expandedSymbolAlpha(weight: Float): Float {
+fun expandedSymbolAlpha(weight: Float): Float {
     val w = weight.coerceIn(0f, 1f)
     return w * w * (3f - 2f * w)
 }
 
 /** Fraction of the unchanged icon slot, before the symbol's inner scale transform. */
-internal fun expandedSymbolBlur(weight: Float): Float =
+fun expandedSymbolBlur(weight: Float): Float =
     ExpandedPlayPauseSpec.BlurFraction * (1f - weight.coerceIn(0f, 1f))
 
-internal class ExpandedPlayPauseMotion(
+class ExpandedPlayPauseMotion(
     private val playing: State<Boolean>,
-    internal val visible: State<Boolean>,
-    internal val reduceMotion: State<Boolean>,
+    val visible: State<Boolean>,
+    val reduceMotion: State<Boolean>,
 ) {
-    internal val phase = Animatable(if (playing.value) 1f else 0f,
+    val phase = Animatable(if (playing.value) 1f else 0f,
         visibilityThreshold = ExpandedPlayPauseSpec.Threshold)
     internal var previousPlaying = playing.value
     internal var wasVisible = visible.value
     // Animatable resets its velocity when a keyed effect is cancelled. Retain
     // the last frame's velocity so rapid reversals continue instead of restarting.
     internal var carriedVelocity = 0f
-    internal var taps by mutableIntStateOf(0)
+    var taps by mutableIntStateOf(0)
 
-    internal fun target(): Float = if (playing.value) 1f else 0f
+    fun target(): Float = if (playing.value) 1f else 0f
 
-    internal fun animates(): Boolean = visible.value && wasVisible && !reduceMotion.value
+    fun animates(): Boolean = visible.value && wasVisible && !reduceMotion.value
 
-    internal fun shownPhase(): Float = if (animates()) phase.value else target()
+    fun shownPhase(): Float = if (animates()) phase.value else target()
 
     fun onTap() { taps++ }
 }
 
 @Composable
-internal fun rememberExpandedPlayPauseMotion(
+fun rememberExpandedPlayPauseMotion(
     isPlaying: Boolean,
     active: Boolean,
     reduceMotion: Boolean,
@@ -128,7 +128,7 @@ internal fun rememberExpandedPlayPauseMotion(
  * Native RenderEffect blur is ignored before Android 12; scale/opacity remain.
  */
 @Composable
-internal fun ExpandedPlayPauseGlyph(
+fun ExpandedPlayPauseGlyph(
     motion: ExpandedPlayPauseMotion,
     interactionSource: MutableInteractionSource,
     playPainter: Painter,
@@ -183,7 +183,7 @@ internal fun ExpandedPlayPauseGlyph(
 }
 
 @Composable
-internal fun Modifier.expandedPlayPausePressCircle(
+fun Modifier.expandedPlayPausePressCircle(
     motion: ExpandedPlayPauseMotion,
     interactionSource: MutableInteractionSource,
     tint: Color,

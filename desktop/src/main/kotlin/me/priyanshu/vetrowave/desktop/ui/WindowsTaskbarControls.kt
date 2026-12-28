@@ -490,7 +490,7 @@ object WindowsFullscreenHelper {
     }
 
     /** Applies Windows 11 DWM rounded corners (2 = DWMWCP_ROUND) cleanly without transparent Swing corner artifacts. */
-    fun setWindowCornerPreference(awtWindow: Window, preference: Int = 2) {
+    fun setWindowCornerPreference(awtWindow: Window, preference: Int = 2, borderColorBgr: Int = 0xFFFFFFFE.toInt()) {
         val osName = System.getProperty("os.name").orEmpty()
         if (!osName.contains("Windows", ignoreCase = true)) return
         runCatching {
@@ -499,6 +499,9 @@ object WindowsFullscreenHelper {
             val valRef = com.sun.jna.ptr.IntByReference(preference)
             // DWMWA_WINDOW_CORNER_PREFERENCE = 33
             DwmApiExt.INSTANCE?.DwmSetWindowAttribute(hwnd, 33, valRef, 4)
+            // DWMWA_BORDER_COLOR = 34; match exact popup color or 0xFFFFFFFE (DWMWA_COLOR_NONE)
+            val borderRef = com.sun.jna.ptr.IntByReference(borderColorBgr)
+            DwmApiExt.INSTANCE?.DwmSetWindowAttribute(hwnd, 34, borderRef, 4)
         }
     }
 

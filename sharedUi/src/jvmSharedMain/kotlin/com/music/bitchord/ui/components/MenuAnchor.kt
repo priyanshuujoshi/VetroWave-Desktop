@@ -35,6 +35,8 @@ object MenuAnchor {
         recordedAt = System.nanoTime()
     }
 
+    fun set(bounds: Rect) = record(bounds)
+
     /** The button this opening was a tap on, in window coordinates, or null. */
     fun consume(): Rect? {
         val anchor = bounds?.takeIf { System.nanoTime() - recordedAt < FRESH_NANOS }

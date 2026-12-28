@@ -19,7 +19,7 @@
       <img src="https://img.shields.io/badge/Website-vetrowave.pages.dev-38bdf8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website" />
     </a>
     <a href="https://github.com/priyanshuujoshi/VetroWave-Desktop/releases/latest">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.8%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v2.0.9%20x64-0A84FF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS4zdjkuM0gyVjJ6bTEwLjcgMEgyMnY5LjNoLTkuM1Yyek0yIDEyLjdoOS4zVjIySDJ2LTkuM3ptMTAuNyAwSDIyVjIyaC05LjN2LTkuM3oiLz48L3N2Zz4%3D&logoColor=white" alt="Download for Windows" />
     </a>
     <a href="https://github.com/priyanshuujoshi/VetroWave">
       <img src="https://img.shields.io/badge/Companion-VetroWave%20Android-10b981?style=for-the-badge&logo=android&logoColor=white" alt="VetroWave Android" />
@@ -29,8 +29,7 @@
     </a>
   </p>
   <p>
-    <a href="#update-highlights--whats-new-in-v208"><strong>What's New</strong></a> &nbsp;·&nbsp;
-    <a href="#feature-comparison-v205--v206"><strong>Changelog</strong></a> &nbsp;·&nbsp;
+    <a href="#update-highlights--whats-new-in-v209"><strong>What's New</strong></a> &nbsp;·&nbsp;
     <a href="#visual-showcase"><strong>Showcase</strong></a> &nbsp;·&nbsp;
     <a href="#themes--appearance-options"><strong>Themes</strong></a> &nbsp;·&nbsp;
     <a href="#download--installation"><strong>Download</strong></a> &nbsp;·&nbsp;
@@ -46,71 +45,18 @@
 
 ---
 
-## Update Highlights & What's New in v2.0.8
+## Update Highlights & What's New in v2.0.9
 
-- **Vio (Beta) Voice Assistant on PC:** Built-in voice assistant with hands-free wake word, custom auto-recording global hotkey, parallel offline English &amp; Hindi speech recognition (`Parakeet TDT v3` + `AI4Bharat IndicConformer`), song search, and playback/window commands.
-- **Karaoke &amp; Smart AutoMix:** Real-time mid-side vocal reduction (250 Hz – 4.2 kHz) and equal-power Smart AutoMix transitions with bass swap &amp; tempo folding.
-- **Redesigned Settings &amp; Theme Studio:** Clean centered translucent cards across every page with live **Theme &amp; accent** preview, Custom Theme Studio, compact segmented pills, and deep sub-setting search.
-- **Live Audio Pipeline:** View the real-time signal chain (Source → DSP → EQ/Karaoke/AutoMix → Output DAC) directly from the Audio Output sheet.
+- **Replay '26 & Cross-Device Cloud Stats Sync:** Full 13-slide Year-in-Review story with isolated per-slide soundtrack, album-art tinted stat cards, and free Cloudflare Worker stats sync preserving listening patterns (`hourMs` / `dayMs`) & `memberSinceMs`.
+- **Smooth Animated Cover Art:** Real-time `ffmpeg` streaming motion covers on Now Playing and Album pages with seamless infinite looping and an Appearance toggle.
+- **Revamped Library, Downloads & Local Music:** Artwork-tinted Replay cards, Downloads, On-Device smart playlists, and direct in-app playback + ID3 cover art for local music folders (`%USERPROFILE%\Music\VetroWave`).
+- **Floating Pill Devices, Forget & 10-Device Party:** Quick **Smartphone** icon right in the floating mini-player pill with **Forget / Forget all** for old paired phones and a dedicated Cloudflare-backed **Listen Together · Party** server supporting up to **10 devices**.
+- **Vio Hands-Free & Player Polish:** Fixed trailing-silence wake word rejection (`"Hey Luna"`), 8-second auto-hide for **Best Part**, restored **Hide volume bar** & **Album art & title only** in full-screen `⋯`, and faster clean shutdown.
 
-### Previous (`v2.0.6`)
+### Previous (`v2.0.8`)
 
-<div align="center">
-  <img src="screenshots/release-highlights.png" alt="VetroWave Desktop v2.0.6 Feature Highlights" width="100%" />
-</div>
-
-<br />
-
-- **Self-Updater ZIP Staging Fix:** Fixed a staging failure (`staged-v2.0.x\runtime\legal\java.base\ADDITIONAL_LICENSE_INFO (The system cannot find the path specified)`) caused by Windows backslash directory entries in ZIP archives. Portable release archives are now packaged with POSIX `/` directory separators for seamless in-app upgrades from `v2.0.4+` as well as future releases.
-- **Clean In-App Changelog Formatting:** Strips inline HTML tags (`<kbd>`, etc.) inside the **New update available** modal instead of showing raw markup.
-
-### Previous (`v2.0.5`)
-
-- **YouTube Music Playlists Sync Fix:** Signed-in YouTube Music playlists (user-created, saved, radio mixes, and Liked Music) now fetch concurrently via `libraryPlaylistsAll` and appear immediately inside **All Playlists** and the **Sidebar Playlists** list without blocking behind full Library Songs pagination or failing if non-playlist shelves are still loading.
-- **Google Sign-In Session & Brand Channel Persistence:** Captures live `ytcfg` identity (`DELEGATED_SESSION_ID`, `DATASYNC_ID`, `SESSION_INDEX`) during Chrome sign-in, persists the active Google / Brand channel across restarts, applies `Innertube.selectChannel` before Library loads, and automatically detects Brand Account playlists when switching or resuming sessions.
-
-### Previous (`v2.0.4`)
-
-- **True Self-Updating Install & Auto-Restart:** Clicking **Download Now** in the update prompt downloads & verifies the release archive in the background with live byte progress and reveals **Install & Restart**, which cleanly swaps the app runtime in-place, updates Windows uninstall metadata, and relaunches the new version automatically (like Android) instead of opening a `.zip` in Explorer.
-- **Crystal-Clear Update Dialog & Clean Changelog Formatting:** Fixed excessive transparency bleed-through behind **New update available** in Clear Glass mode and formatted GitHub release notes cleanly without raw Markdown image tags or symbols.
-- **Album & Playlist Background Gradient Toggle:** Added an on-by-default **Album & Playlist Background Gradient** toggle under **Settings → Appearance** so Light Mode users can turn off artwork-sampled header washes while preserving crisp black/accent Play pill contrast.
-
-### Previous (`v2.0.3`)
-
-- **Live Wi-Fi File Transfer Size & Byte Progress:** Dynamically formats every track, staged queue, nearby peer catalog, and batch size in **GB / MB / KB** across both VetroWave Desktop UI and the offline browser portal, showing real-time **bytes transferred / total**, speed (`MB/s`), percentage bar, single-track pull from nearby phones, and a **Cancel** control.
-- **Real-Time Browser XHR Upload Progress:** Phone/browser uploads to Windows now stream via `XMLHttpRequest` (`upload.onprogress`) so senders see live `MB / MB (pct%)` per track instead of static status text.
-- **Stability & Socket Hardening:** Added `CoroutineExceptionHandler` isolation on both Wi-Fi Transfer & LAN Connect scopes, atomic `.part` file staging with auto-cleanup on failed/cancelled transfers, clean thread-pool shutdown on server stop, and guaranteed `HttpURLConnection.disconnect()` cleanup.
-
-### Previous (`v2.0.2`)
-
-- **Default Centered Player, Larger Artwork & Clean Minimal Modes:** Enlarged single-column centered album artwork (`480–490dp`) with proportional controls, cleanly centered grouping when hiding player controls, **Album Art & Title Only** support inside **Lyrics mode** too, hover-only window controls, and **Best Part** chorus-jump pill (YouTube Heatmap & chorus resolution) with crisp clipped glass rendering.
-- **3 Controller Bar Styles & Borderless Fullscreen Video:** Switch smoothly between **Top Bar**, **Bottom Docked Bar**, and **Floating Glass Pill**; watch official videos inside an adaptive borderless player with corner **Lyrics** and **Queue** drawers; refined Mini Player corner radius & custom dark system-tray popup menu.
-- **Consistent DM Sans Typography, Progressive Blur & Theme Studio:** Bundled **DM Sans** font across windows, popups, and context menus; refined `18dp` progressive top fade; Clear/Frosted/Solid Liquid Glass options; **System Default**, **Light**, **Dark** + **27+ Themes**; **Accent-colored iOS Toggle Switches**; phone-style scrollable **Appearance** settings; and **Heart (`♥`)** likes across Artist pages too.
-- **Cross-Device Phone Sync, Offline Wi-Fi Transfer & Windows Integration:** Discover paired phones on LAN for playback handoff & remote control; scan QR (`http://<ip>:8787`) for two-way offline Wi-Fi music file transfer; Windows SMTC / WacOS Dynamic Island metadata publishing; **VetroPerfect Output** audio routing; and background GitHub release update alerts (<kbd>F1</kbd>).
-
----
-
-## Feature Comparison (`v2.0.5 → v2.0.6`)
-
-| Feature Area | Previous (`v2.0.5`) | New (`v2.0.6`) |
-| :--- | :--- | :--- |
-| **In-App Update ZIP Staging** | Failed on Windows `\` directory entries (`java.base\ADDITIONAL_LICENSE_INFO`) | POSIX `/` release ZIP packaging + backslash-safe `DesktopSelfUpdater.extractStagedZip` |
-| **Changelog Dialog Markup** | Rendered literal `<kbd>F1</kbd>` tags | Strips inline HTML tags (`<kbd>`, etc.) cleanly |
-
-### Previous (`v2.0.4 → v2.0.5`)
-
-| Feature Area | Previous (`v2.0.4`) | New (`v2.0.5`) |
-| :--- | :--- | :--- |
-| **Playlists Section Loading** | Blocked behind full `LIBRARY_SONGS` loop & dropped saved mixes/Liked Music | Instant concurrent `libraryPlaylistsAll()` merge showing every playlist in Library + Sidebar |
-| **Google Channel Scope** | Dropped `ytcfg` on sign-in & forgot selected Brand Channel on restart | Captures `ytcfg`, persists selected channel, & auto-detects Brand Account libraries |
-
-### Previous (`v2.0.3 → v2.0.4`)
-
-| Feature Area | Previous (`v2.0.3`) | New (`v2.0.4`) |
-| :--- | :--- | :--- |
-| **In-App Updates** | Downloaded `-portable.zip` and opened Windows Explorer | **Download Now → Install & Restart** automatically swaps files & relaunches new version |
-| **Update Popup Visuals** | Clear glass modal bled underlying artwork & dumped raw Markdown | Crisp readable modal surface, formatted changelog notes, live MB progress & Cancel |
-| **Album & Playlist Gradient** | Header gradient always enabled | On by default; toggleable off in **Settings → Appearance** for Light Mode |
+- **Vio (Beta) Voice Assistant on PC:** Built-in voice assistant with hands-free wake word, custom global hotkey, parallel offline English &amp; Hindi speech recognition (`Parakeet TDT v3` + `AI4Bharat IndicConformer`), and playback/window commands.
+- **Karaoke, Smart AutoMix & Redesigned Settings:** Real-time vocal reduction, Smart AutoMix transitions, live Audio Pipeline view, and translucent Settings cards with Theme &amp; accent preview.
 
 ---
 
@@ -306,6 +252,7 @@ If **VetroWave Desktop** upgrades your daily music listening setup, consider sup
 VetroWave Desktop is free open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md):
 
 - **[`kushagrasinghx/BitChord`](https://github.com/kushagrasinghx/BitChord) (`GPL-3.0`):** Created by **Kushagra Singh** and contributors — forms the core shared Kotlin Multiplatform catalog, InnerTube client, player state architecture, EQ/Automix design, and Listen Together foundation integrated into VetroWave Desktop.
+- **[`TeamBitChord/BitChord-PC`](https://github.com/TeamBitChord/BitChord-PC) (`GPL-3.0`) & [`Bntagaaa/BitChord-Desktop-Revived`](https://github.com/Bntagaaa/BitChord-Desktop-Revived):** Reference implementations for Desktop AutoMix, Apple Music motion artwork, and Replay '26 year-in-review cards.
 - **Apple Music Word-Synced Lyrics Contributors & Architecture:**
   - **[`binimum/am-lyrics`](https://github.com/binimum/am-lyrics)** (`@uimaxbai/am-lyrics` by **binimum / uimaxbai**, `MPL-2.0`) & **BiniLyrics** (`lyrics-api.binimum.org`) — Apple Music syllable/word-synced TTML timing structure, ISRC recording resolution, wipe easing curves, and motion-lyrics visual design.
   - **[`boidushya/better-lyrics`](https://github.com/boidushya/better-lyrics)** (**BetterLyrics** by **Boidushya**) — Keyless Apple Music TTML syllable timing provider (`lyrics-api.boidu.dev`).

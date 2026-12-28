@@ -1,6 +1,7 @@
 package me.priyanshu.vetrowave.desktop.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,18 +13,32 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,53 +56,71 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
-import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopVioSettingsSection
-import me.priyanshu.vetrowave.desktop.state.DesktopL10n
 import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.Gradient
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import java.util.Locale
-import me.priyanshu.vetrowave.desktop.state.DesktopRoute
+import androidx.compose.material.icons.rounded.Window
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,6 +136,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -111,14 +145,17 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.music.bitchord.data.Http
-import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.settings.ArtworkStyle
 import com.music.bitchord.data.settings.AudioQuality
@@ -133,25 +170,23 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import me.priyanshu.vetrowave.desktop.audio.DesktopAudioEngine
 import me.priyanshu.vetrowave.desktop.audio.DesktopPcmDsp
 import me.priyanshu.vetrowave.desktop.state.DesktopAppController
 import me.priyanshu.vetrowave.desktop.state.DesktopAppFont
+import me.priyanshu.vetrowave.desktop.state.DesktopBarStyle
 import me.priyanshu.vetrowave.desktop.state.DesktopIntegrationsStore
+import me.priyanshu.vetrowave.desktop.state.DesktopL10n
 import me.priyanshu.vetrowave.desktop.state.DesktopListenTogether
-import me.priyanshu.vetrowave.desktop.state.DesktopLogo
+import me.priyanshu.vetrowave.desktop.state.DesktopPlayerLayout
+import me.priyanshu.vetrowave.desktop.state.DesktopRoute
 import me.priyanshu.vetrowave.desktop.state.DesktopSettings
 import me.priyanshu.vetrowave.desktop.state.DesktopThemeMode
 import me.priyanshu.vetrowave.desktop.theme.DESKTOP_VETRO_THEMES
-import me.priyanshu.vetrowave.desktop.connect.DesktopWifiAndConnect
-import me.priyanshu.vetrowave.desktop.state.DesktopBarStyle
-import me.priyanshu.vetrowave.desktop.state.DesktopPlayerLayout
-import me.priyanshu.vetrowave.desktop.theme.LocalDesktopGlassStyle
-import me.priyanshu.vetrowave.desktop.theme.VetroThemeFamily
 import me.priyanshu.vetrowave.desktop.theme.desktopSpec
 import me.priyanshu.vetrowave.desktop.theme.generateDesktopLightThemeStops
-import javax.swing.JFileChooser
+import me.priyanshu.vetrowave.desktop.voice.assistant.DeskFeedbackPanel
+import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopVioSettingsSection
 import okhttp3.Request
 import java.awt.Desktop
 import java.awt.Toolkit
@@ -159,120 +194,452 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.net.URI
+import java.util.Locale
 
 private enum class DesktopSettingsCategory(
-    val l10nKey: String,
     val title: String,
-    val subtitle: String,
+    val subtitle: String?,
     val icon: ImageVector,
     val keywords: String,
 ) {
     GENERAL(
-        "cat_general",
-        "Account & Integrations",
-        "Google YouTube Music, Spotify sync, playlist link import, ListenBrainz & Discord RPC.",
+        "Account & integrations",
+        null,
         Icons.Rounded.Person,
-        "account integrations profile name login google spotify playlist import discord listenbrainz lastfm",
+        "account integrations profile avatar name listen as login sign in sign out google youtube premium audio spotify discord rich presence listenbrainz scrobbling import playlist link",
     ),
     LISTEN_TOGETHER(
-        "cat_listen_together",
-        "Listen Together",
-        "Host or join synced music parties across VetroWave devices.",
+        "Listen together",
+        null,
         Icons.Rounded.Groups,
-        "listen together jam party sync friends code host",
-    ),
-    SOURCES(
-        "cat_sources",
-        "Sources & Audio Mix",
-        "Lyrics providers, direct stream on Wi-Fi, audio-first playback, smart mix & fades.",
-        Icons.Rounded.GraphicEq,
-        "sources direct stream wifi lyrics provider apple music lrclib mix fade",
-    ),
-    DOWNLOADS(
-        "cat_downloads",
-        "Downloads",
-        "Desktop offline cache quality, audio-only download format and media folder.",
-        Icons.Rounded.Download,
-        "download quality audio cache offline",
+        "listen together jam party sync friends code host nickname server url relay max listeners create join",
     ),
     PLAYBACK(
-        "cat_playback",
-        "Playback",
-        "How to fade songs in and out, 10-band EQ, quality, autoplay, shuffle & output DAC.",
+        "Playback & audio",
+        null,
         Icons.Rounded.PlayCircleOutline,
-        "playback crossfade fade equaliser eq volume quality output device loudness autoplay shuffle repeat",
+        "playback audio crossfade fade automix smart mix loudness normalization skip silence queue autoplay similar true shuffle repeat stream quality bitrate output device dac vetroperfect equalizer eq 10-band karaoke vocal reduction window close tray stop",
     ),
-    CONTENT_PREFERENCES(
-        "cat_content",
-        "Content Preferences",
-        "Explicit content restrictions, lyrics translation language and offset calibration.",
-        Icons.Rounded.VisibilityOff,
-        "content preferences restrictions explicit translation lyrics offset",
-    ),
-    APPEARANCE(
-        "cat_appearance",
-        "Appearance",
-        "Light & dark modes, VetroWave glass, logos, all color themes & Custom Theme studio.",
-        Icons.Rounded.Palette,
-        "appearance theme color custom glass frosted clear solid logo artwork seekbar vinyl",
-    ),
-    PERFORMANCE(
-        "cat_performance",
-        "Performance",
-        "Reduce animations, blur level, blend effects, taskbar controls & Mini Player behavior.",
-        Icons.Rounded.Speed,
-        "performance animation blur blend taskbar mini player always on top",
-    ),
-    LOCAL_MUSIC(
-        "cat_local",
-        "Local Music & Storage",
-        "Manage media directories, ~/.vetrowave files and desktop cache cleanup.",
-        Icons.Rounded.Folder,
-        "local music storage files folder directory cache clear",
-    ),
-    NETWORK(
-        "cat_network",
-        "Network",
-        "Direct Wi-Fi streaming preference, metered guard and HTTP proxy settings.",
-        Icons.Rounded.Wifi,
-        "network proxy wifi metered ipv4",
-    ),
-    BACKUP_RESTORE(
-        "cat_backup",
-        "Backup & Restore",
-        "Export or import full VetroWave settings JSON, clear search or playback session.",
-        Icons.Rounded.Backup,
-        "backup restore export import json reset clear history",
-    ),
-    MISCELLANEOUS(
-        "cat_misc",
-        "Miscellaneous",
-        "Word-synced lyrics, player chrome toggles, stats for nerds and debug flags.",
-        Icons.Rounded.Tune,
-        "misc miscellaneous nerd stats volume bar handle total duration",
+    SOURCES(
+        "Lyrics & sources",
+        null,
+        Icons.Rounded.GraphicEq,
+        "lyrics sources direct stream wifi broadband catalogue audio video word by word synced blur inactive lines timing offset provider priority drag reorder lrclib apple music",
     ),
     VIO_BETA(
-        "cat_vio",
         "Vio (Beta)",
-        "Foreground-only voice assistant with wake names, Groq Whisper BYOK & Siri glow.",
+        null,
         Icons.Rounded.AutoAwesome,
-        "vio voice assistant beta wake word groq whisper api key hands free siri",
+        "vio voice assistant beta wake word luna groq whisper api key hands free hotkey mic languages offline models tts",
+    ),
+    APPEARANCE(
+        "Appearance",
+        null,
+        Icons.Rounded.Palette,
+        "appearance theme mode light dark system color swatch accent follow artwork font custom theme studio rgb glass style liquid glass progressive top blur controller bar now playing layout artwork style seekbar seek bar hide lyrics preview hide player handle hide volume bar total duration full screen album cover background gradient animated cover art disable artist video artist signatures",
+    ),
+    PERFORMANCE(
+        "Performance",
+        null,
+        Icons.Rounded.Speed,
+        "performance reduce animations reduce dynamic blur disable blend effects mini player always on top taskbar thumbnail controls stats for nerds diagnostic",
+    ),
+    GENERAL_APP(
+        "General",
+        "Language, content, network",
+        Icons.Rounded.Settings,
+        "general language interface translation content explicit filter best part badges queue playback history spotify canvas artwork loops network metered connection guard http proxy host port",
+    ),
+    DOWNLOADS(
+        "Downloads & storage",
+        null,
+        Icons.Rounded.Download,
+        "downloads storage quality offline cache folder local music path add remove app data ~/.vetrowave",
+    ),
+    BACKUP_RESTORE(
+        "Backup & restore",
+        null,
+        Icons.Rounded.Backup,
+        "backup restore export import json clipboard clear search history clear saved last track reset",
+    ),
+    FEEDBACK(
+        "Send feedback",
+        null,
+        Icons.Rounded.Email,
+        "feedback send feedback bug report email crash logs vio support diagnostics",
     ),
     UPDATES(
-        "cat_updates",
         "Updates",
-        "Current VetroWave 2.0.7 build info and latest GitHub release downloads.",
+        null,
         Icons.Rounded.SystemUpdate,
-        "updates version release github download changelog",
-    ),
-    LANGUAGE(
-        "cat_language",
-        "Language",
-        "Choose interface language and default synced lyrics translation language.",
-        Icons.Rounded.Language,
-        "language locale translation",
+        "updates version release github download changelog whats new",
     ),
 }
+
+// ---------- Shared Design System Helpers ----------
+
+@Composable
+private fun isSettingsDark(): Boolean =
+    MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+
+@Composable
+private fun settingsCardBg(): Color =
+    if (isSettingsDark()) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.70f)
+
+@Composable
+private fun settingsCardBorder(): Color =
+    if (isSettingsDark()) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+
+@Composable
+private fun settingsDividerColor(): Color =
+    if (isSettingsDark()) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text.uppercase(Locale.getDefault()),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 11.sp,
+            letterSpacing = 0.75.sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+        modifier = Modifier.padding(start = 6.dp, bottom = 7.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun SettingsCard(
+    title: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (!title.isNullOrBlank()) {
+            SettingsSectionLabel(title)
+        }
+        Surface(
+            color = settingsCardBg(),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(0.65.dp, settingsCardBorder()),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsRowDivider(startInset: Int = 16) {
+    HorizontalDivider(
+        thickness = 0.6.dp,
+        color = settingsDividerColor(),
+        modifier = Modifier.padding(start = startInset.dp, end = 16.dp),
+    )
+}
+
+@Composable
+private fun SettingsCardRow(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val dark = isSettingsDark()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) {
+            if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.045f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(120),
+        label = "settingsCardRowHover",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bg)
+            .hoverable(interactionSource = interaction)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                modifier = Modifier.padding(end = 14.dp).size(19.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f).padding(end = if (trailing != null) 14.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                )
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    SettingsCardRow(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        onClick = { onCheckedChange(!checked) },
+        trailing = { VetroIosSwitch(checked = checked, onCheckedChange = onCheckedChange) },
+    )
+}
+
+@Composable
+private fun SettingsNavRow(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    SettingsCardRow(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        onClick = onClick,
+        trailing = {
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.size(18.dp),
+            )
+        },
+    )
+}
+
+@Composable
+private fun SettingsPillButton(
+    text: String,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val dark = isSettingsDark()
+    if (primary) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            shape = RoundedCornerShape(18.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (dark) Color.White else MaterialTheme.colorScheme.primary,
+                contentColor = if (dark) Color(0xFF121214) else Color.White,
+            ),
+            modifier = Modifier.height(32.dp),
+        ) {
+            Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    } else {
+        Surface(
+            color = if (dark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.07f),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(0.65.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)),
+            modifier = Modifier
+                .height(32.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(enabled = enabled, onClick = onClick),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.45f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsInlineTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val dark = isSettingsDark()
+    val bg = if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
+    val edge = if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(0.65.dp, edge),
+        modifier = modifier.height(34.dp),
+    ) {
+        Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = 12.dp)) {
+            if (value.isEmpty()) {
+                Text(
+                    placeholder,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+// ---------- Root Settings Screen ----------
+
+private data class DesktopSearchableSetting(
+    val title: String,
+    val subtitle: String,
+    val category: DesktopSettingsCategory?,
+    val icon: ImageVector,
+    val keywords: String = "",
+    val route: DesktopRoute? = null,
+)
+
+private val DESKTOP_SEARCHABLE_SETTINGS = listOf(
+    // Account & integrations
+    DesktopSearchableSetting("Listen as / Display name", "Account & integrations", DesktopSettingsCategory.GENERAL, Icons.Rounded.Person, "profile avatar name"),
+    DesktopSearchableSetting("YouTube Premium audio", "Account & integrations", DesktopSettingsCategory.GENERAL, Icons.Rounded.AutoAwesome, "opus 256 kbps stream"),
+    DesktopSearchableSetting("Spotify", "Account & integrations", DesktopSettingsCategory.GENERAL, Icons.Rounded.GraphicEq, "connect sync playlists cookie sp_dc"),
+    DesktopSearchableSetting("Discord status", "Account & integrations", DesktopSettingsCategory.GENERAL, Icons.Rounded.Groups, "rich presence token"),
+    DesktopSearchableSetting("ListenBrainz", "Account & integrations", DesktopSettingsCategory.GENERAL, Icons.Rounded.Cloud, "scrobbling token"),
+    DesktopSearchableSetting("Import playlist from link", "Account & integrations", DesktopSettingsCategory.GENERAL, Icons.Rounded.Link, "spotify apple music youtube url"),
+    DesktopSearchableSetting("Sign in / Sign out", "Account & integrations", DesktopSettingsCategory.GENERAL, Icons.Rounded.Person, "google account login logout"),
+    // Listen together
+    DesktopSearchableSetting("Party nickname", "Listen together", DesktopSettingsCategory.LISTEN_TOGETHER, Icons.Rounded.Person, "display name"),
+    DesktopSearchableSetting("Max listeners", "Listen together", DesktopSettingsCategory.LISTEN_TOGETHER, Icons.Rounded.Groups, "create party devices"),
+    DesktopSearchableSetting("Join party code", "Listen together", DesktopSettingsCategory.LISTEN_TOGETHER, Icons.Rounded.Link, "6-letter code"),
+    DesktopSearchableSetting("Server URL (Advanced)", "Listen together", DesktopSettingsCategory.LISTEN_TOGETHER, Icons.Rounded.Tune, "custom relay server address"),
+    // Phone connect & transfer
+    DesktopSearchableSetting("Playback handoff", "Phone connect & transfer", null, Icons.Rounded.Smartphone, "switch phone pc lan pair ip", DesktopRoute.TRANSFER),
+    DesktopSearchableSetting("Offline Wi-Fi file transfer", "Phone connect & transfer", null, Icons.Rounded.Wifi, "qr drop send receive mp3 flac", DesktopRoute.TRANSFER),
+    // Playback & audio
+    DesktopSearchableSetting("Crossfade", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, "fade seconds transitions"),
+    DesktopSearchableSetting("Smart AutoMix", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.AutoAwesome, "tempo blend transitions"),
+    DesktopSearchableSetting("Normalize loudness", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.VolumeUp, "loudnessdb volume balance"),
+    DesktopSearchableSetting("Skip silence", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.SkipNext, "trim intro outro"),
+    DesktopSearchableSetting("Autoplay similar", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.QueueMusic, "radio queue"),
+    DesktopSearchableSetting("True shuffle", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Shuffle, "deck no repeats"),
+    DesktopSearchableSetting("Repeat mode", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Repeat, "off all one loop"),
+    DesktopSearchableSetting("Stream quality", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Speed, "audio quality bitrate low medium high"),
+    DesktopSearchableSetting("Output device", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Speaker, "speakers headphones dac windows audio"),
+    DesktopSearchableSetting("VetroPerfect output", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Tune, "bit-exact lossless 48 khz dac"),
+    DesktopSearchableSetting("Equalizer (10-band EQ)", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Equalizer, "frequency bands reset db"),
+    DesktopSearchableSetting("Karaoke mode", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Mic, "vocal reduction mid-side"),
+    DesktopSearchableSetting("When I close", "Playback & audio", DesktopSettingsCategory.PLAYBACK, Icons.Rounded.Window, "minimize system tray stop on exit"),
+    // Lyrics & sources
+    DesktopSearchableSetting("Prefer catalogue audio over video", "Lyrics & sources", DesktopSettingsCategory.SOURCES, Icons.Rounded.MusicNote, "studio track music video"),
+    DesktopSearchableSetting("Direct source stream", "Lyrics & sources", DesktopSettingsCategory.SOURCES, Icons.Rounded.Wifi, "wi-fi broadband direct stream"),
+    DesktopSearchableSetting("Word-by-word synced lyrics", "Lyrics & sources", DesktopSettingsCategory.SOURCES, Icons.Rounded.Lyrics, "syllable timing"),
+    DesktopSearchableSetting("Blur inactive lyric lines", "Lyrics & sources", DesktopSettingsCategory.SOURCES, Icons.Rounded.BlurOn, "depth focus lyrics blur"),
+    DesktopSearchableSetting("Lyrics sync timing offset", "Lyrics & sources", DesktopSettingsCategory.SOURCES, Icons.Rounded.Schedule, "ms delay advance"),
+    DesktopSearchableSetting("Lyrics provider priority", "Lyrics & sources", DesktopSettingsCategory.SOURCES, Icons.Rounded.FormatQuote, "drag reorder apple lrclib order"),
+    // Vio (Beta)
+    DesktopSearchableSetting("Vio wake word & setup", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.AutoAwesome, "luna calibration onboarding"),
+    DesktopSearchableSetting("Press-to-talk hotkey", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.Tune, "custom shortcut ctrl alt v"),
+    DesktopSearchableSetting("Microphone selection", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.Mic, "input capture device"),
+    DesktopSearchableSetting("Languages I speak", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.Language, "english hindi spanish portuguese french"),
+    DesktopSearchableSetting("API Keys (Groq, Gemini, OpenAI)", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.Settings, "byok whisper"),
+    DesktopSearchableSetting("Offline Whisper models", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.Download, "local stt download"),
+    DesktopSearchableSetting("Voice & TTS settings", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.VolumeUp, "gender speed natural voice pack"),
+    DesktopSearchableSetting("Save last command WAV (debug)", "Vio (Beta)", DesktopSettingsCategory.VIO_BETA, Icons.Rounded.GraphicEq, "debug audio recording"),
+    // Appearance
+    DesktopSearchableSetting("Theme mode", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Brightness6, "dark light system"),
+    DesktopSearchableSetting("Color theme", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Palette, "preset swatch amoled frost"),
+    DesktopSearchableSetting("Accent colour", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.ColorLens, "highlight override swatch"),
+    DesktopSearchableSetting("Follow artwork colours", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.AutoAwesome, "dynamic cover palette"),
+    DesktopSearchableSetting("App font", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.TextFields, "typography font"),
+    DesktopSearchableSetting("Custom Theme Studio", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Tune, "rgb sliders custom theme"),
+    DesktopSearchableSetting("Glass style", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Layers, "frosted clear solid"),
+    DesktopSearchableSetting("Liquid Glass", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Layers, "translucent bars popups"),
+    DesktopSearchableSetting("Glass performance", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Speed, "lighter blur"),
+    DesktopSearchableSetting("Progressive top blur", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.BlurOn, "top edge blur"),
+    DesktopSearchableSetting("Controller bar style", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.PlayCircleOutline, "floating bottom top bar"),
+    DesktopSearchableSetting("Now Playing layout", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Layers, "classic centered layout"),
+    DesktopSearchableSetting("Artwork style", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Image, "immersive vinyl framed"),
+    DesktopSearchableSetting("Seek bar style", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Tune, "standard waveform seekbar"),
+    DesktopSearchableSetting("Hide lyrics preview", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Lyrics, "inline lyrics preview"),
+    DesktopSearchableSetting("Hide player handle", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.DragHandle, "grab pill now playing"),
+    DesktopSearchableSetting("Hide volume bar", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.VolumeUp, "minimal full player"),
+    DesktopSearchableSetting("Show total duration", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Schedule, "remaining time length"),
+    DesktopSearchableSetting("Full-screen album & playlist cover", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Image, "full bleed header"),
+    DesktopSearchableSetting("Background gradient", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Gradient, "cover art gradient"),
+    DesktopSearchableSetting("Animated cover art", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.AutoAwesome, "motion cover loops"),
+    DesktopSearchableSetting("Disable artist video", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.VideocamOff, "static portraits"),
+    DesktopSearchableSetting("Artist signatures", "Appearance", DesktopSettingsCategory.APPEARANCE, Icons.Rounded.Draw, "handwritten signature velixir url link api"),
+    // Performance
+    DesktopSearchableSetting("Reduce animations", "Performance", DesktopSettingsCategory.PERFORMANCE, Icons.Rounded.Speed, "aura motion"),
+    DesktopSearchableSetting("Reduce dynamic blur", "Performance", DesktopSettingsCategory.PERFORMANCE, Icons.Rounded.BlurOn, "flat lyrics text"),
+    DesktopSearchableSetting("Disable blend effects", "Performance", DesktopSettingsCategory.PERFORMANCE, Icons.Rounded.Layers, "backdrop blending"),
+    DesktopSearchableSetting("Floating Mini Player always on top", "Performance", DesktopSettingsCategory.PERFORMANCE, Icons.Rounded.Window, "pip window"),
+    DesktopSearchableSetting("Windows taskbar thumbnail controls", "Performance", DesktopSettingsCategory.PERFORMANCE, Icons.Rounded.PlayCircleOutline, "like prev play next hover"),
+    DesktopSearchableSetting("Show Stats for Nerds", "Performance", DesktopSettingsCategory.PERFORMANCE, Icons.Rounded.Tune, "codec sample rate videoid"),
+    // General
+    DesktopSearchableSetting("Interface language", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.Language, "locale english hindi spanish"),
+    DesktopSearchableSetting("Default lyrics translation", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.Translate, "translate lyrics"),
+    DesktopSearchableSetting("Filter explicit tracks", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.VisibilityOff, "restrictions explicit"),
+    DesktopSearchableSetting("Highlight track best part badges", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.AutoAwesome, "chorus replay"),
+    DesktopSearchableSetting("Keep queue & playback history", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.History, "history tab"),
+    DesktopSearchableSetting("Animated Canvas artwork loops", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.Image, "spotify canvas"),
+    DesktopSearchableSetting("Metered connection guard", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.NetworkCheck, "hotspot data saver"),
+    DesktopSearchableSetting("Custom HTTP proxy", "General", DesktopSettingsCategory.GENERAL_APP, Icons.Rounded.Wifi, "proxy host port"),
+    // Downloads & storage
+    DesktopSearchableSetting("Download quality", "Downloads & storage", DesktopSettingsCategory.DOWNLOADS, Icons.Rounded.Download, "offline cache bitrate"),
+    DesktopSearchableSetting("Storage location", "Downloads & storage", DesktopSettingsCategory.DOWNLOADS, Icons.Rounded.Storage, "open folder"),
+    DesktopSearchableSetting("Local music folders", "Downloads & storage", DesktopSettingsCategory.DOWNLOADS, Icons.Rounded.Folder, "add remove music path"),
+    DesktopSearchableSetting("App data folder", "Downloads & storage", DesktopSettingsCategory.DOWNLOADS, Icons.Rounded.FolderOpen, "~/.vetrowave"),
+    // Backup & restore
+    DesktopSearchableSetting("Export settings JSON", "Backup & restore", DesktopSettingsCategory.BACKUP_RESTORE, Icons.Rounded.Backup, "backup clipboard"),
+    DesktopSearchableSetting("Restore from clipboard JSON", "Backup & restore", DesktopSettingsCategory.BACKUP_RESTORE, Icons.Rounded.Restore, "import settings"),
+    DesktopSearchableSetting("Clear search history", "Backup & restore", DesktopSettingsCategory.BACKUP_RESTORE, Icons.Rounded.History, "remove recent searches"),
+    DesktopSearchableSetting("Clear saved last track", "Backup & restore", DesktopSettingsCategory.BACKUP_RESTORE, Icons.Rounded.Delete, "reset session"),
+    // Feedback & updates
+    DesktopSearchableSetting("Send feedback", "Help", DesktopSettingsCategory.FEEDBACK, Icons.Rounded.Email, "bug report crash logs vio email"),
+    DesktopSearchableSetting("Check for updates", "Updates", DesktopSettingsCategory.UPDATES, Icons.Rounded.SystemUpdate, "version github release whats new"),
+)
 
 @Composable
 fun DesktopSettingsScreen(controller: DesktopAppController) {
@@ -283,19 +650,15 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
     LaunchedEffect(requestedKey) {
         val key = requestedKey
         if (!key.isNullOrBlank()) {
-            activeCategory = runCatching { DesktopSettingsCategory.valueOf(key) }.getOrNull()
+            activeCategory = when (key) {
+                "CONTENT_PREFERENCES", "NETWORK", "LANGUAGE" -> DesktopSettingsCategory.GENERAL_APP
+                "LOCAL_MUSIC" -> DesktopSettingsCategory.DOWNLOADS
+                "MISCELLANEOUS" -> DesktopSettingsCategory.PERFORMANCE
+                else -> runCatching { DesktopSettingsCategory.valueOf(key) }.getOrNull()
+            }
             controller.requestedSettingsCategory.value = null
         }
     }
-
-    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    val style = LocalDesktopGlassStyle.current
-    val settingsCardFill = when (style) {
-        GlassStyle.CLEAR -> if (dark) Color(0x12FFFFFF) else Color(0x5CEEF1F6)
-        GlassStyle.FROSTED -> if (dark) Color(0x22FFFFFF) else Color(0xAAEEF1F6)
-        GlassStyle.SOLID -> if (dark) Color(0x14FFFFFF) else Color(0xFFEEF1F6)
-    }
-    val settingsCardEdge = if (dark) Color(0x1FFFFFFF) else Color(0x241D2636)
 
     AnimatedContent(
         targetState = activeCategory,
@@ -311,501 +674,240 @@ fun DesktopSettingsScreen(controller: DesktopAppController) {
         label = "settingsCategoryTransition",
         modifier = Modifier.fillMaxSize(),
     ) { cat ->
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.TopStart,
-    ) {
-    val barStyle by DesktopSettings.barStyle.collectAsState()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = 28.dp,
-                end = 28.dp,
-                top = 26.dp,
-                bottom = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 24.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        if (cat == null) {
-            val uiLang = DesktopL10n.activeLang()
-            Text(
-                text = DesktopL10n.t(uiLang, "nav_settings"),
-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-
-            SettingsHeaderSearchBox(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-            )
-
-            val q = searchQuery.trim().lowercase()
-            if (q.isNotBlank()) {
-                val filtered = DesktopSettingsCategory.entries.filter {
-                    it.title.lowercase().contains(q) ||
-                        it.subtitle.lowercase().contains(q) ||
-                        it.keywords.contains(q)
-                }
-                if (filtered.isEmpty()) {
-                    Text(
-                        text = "No settings categories match \"$searchQuery\".",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    )
-                } else {
-                    Surface(
-                        color = settingsCardFill,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(0.5.dp, settingsCardEdge),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            filtered.forEachIndexed { idx, category ->
-                                if (idx > 0) {
-                                    HorizontalDivider(
-                                        thickness = 0.5.dp,
-                                        color = settingsCardEdge,
-                                        modifier = Modifier.padding(start = 52.dp),
-                                    )
-                                }
-                                AppleSettingsCategoryRow(category = category) {
-                                    activeCategory = category
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Categorized overview groups (left-side aligned, full width)
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "ACCOUNTS & SOCIAL",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-                    )
-                    val topCategories = remember {
-                        listOf(
-                            DesktopSettingsCategory.GENERAL,
-                            DesktopSettingsCategory.LISTEN_TOGETHER,
-                        )
-                    }
-                    Surface(
-                        color = settingsCardFill,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(0.5.dp, settingsCardEdge),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            topCategories.forEachIndexed { idx, category ->
-                                if (idx > 0) {
-                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                                }
-                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
-                            }
-                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                            AppleSettingsCustomRow(
-                                icon = Icons.Rounded.Smartphone,
-                                title = "Cross Control & Wi-Fi Transfer",
-                                subtitle = "Control PC from VetroWave Android on Wi-Fi and transfer music offline",
-                                onClick = { controller.navigate(DesktopRoute.TRANSFER) },
-                            )
-                        }
-                    }
-                }
-
-                // AUDIO QUALITY & PLAYBACK section
-                val directWifi by DesktopSettings.directStreamWifiOnly.collectAsState()
-                val audioQuality by DesktopSettings.audioQuality.collectAsState()
-                val vetroPerfect by DesktopSettings.vetroPerfectOutput.collectAsState()
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "AUDIO QUALITY & PLAYBACK",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-                    )
-                    Surface(
-                        color = settingsCardFill,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(0.5.dp, settingsCardEdge),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            AppleSettingsCategoryRow(category = DesktopSettingsCategory.SOURCES) {
-                                activeCategory = DesktopSettingsCategory.SOURCES
-                            }
-                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                            AppleSettingsCategoryRow(category = DesktopSettingsCategory.PLAYBACK) {
-                                activeCategory = DesktopSettingsCategory.PLAYBACK
-                            }
-                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                            AppleSettingsInlineSwitchRow(
-                                icon = Icons.Rounded.Wifi,
-                                title = "Direct source stream",
-                                subtitle = "Resolve high-bitrate streams directly over Wi-Fi / broadband",
-                                checked = directWifi,
-                                onCheckedChange = { DesktopSettings.setDirectStreamWifiOnly(it) },
-                            )
-                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                            AppleSettingsCustomRow(
-                                icon = Icons.Rounded.GraphicEq,
-                                title = "Audio quality",
-                                subtitle = "Playback bitrate & decoding target",
-                                value = audioQuality.label,
-                                onClick = { activeCategory = DesktopSettingsCategory.PLAYBACK },
-                            )
-                            HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                            AppleSettingsInlineSwitchRow(
-                                icon = Icons.Rounded.Tune,
-                                title = "VetroPerfect output",
-                                subtitle = "Pass bit-exact 48 kHz / lossless PCM frames to your DAC",
-                                checked = vetroPerfect,
-                                onCheckedChange = { DesktopSettings.setVetroPerfectOutput(it) },
-                            )
-                        }
-                    }
-                }
-
-                // APPEARANCE & INTERFACE section
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "APPEARANCE & INTERFACE",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-                    )
-                    val appearanceGroup = remember {
-                        listOf(
-                            DesktopSettingsCategory.APPEARANCE,
-                            DesktopSettingsCategory.PERFORMANCE,
-                        )
-                    }
-                    Surface(
-                        color = settingsCardFill,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(0.5.dp, settingsCardEdge),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            appearanceGroup.forEachIndexed { idx, category ->
-                                if (idx > 0) {
-                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                                }
-                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
-                            }
-                        }
-                    }
-                }
-
-                // LIBRARY & STORAGE section
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "LIBRARY & STORAGE",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-                    )
-                    val libraryGroup = remember {
-                        listOf(
-                            DesktopSettingsCategory.DOWNLOADS,
-                            DesktopSettingsCategory.LOCAL_MUSIC,
-                            DesktopSettingsCategory.CONTENT_PREFERENCES,
-                        )
-                    }
-                    Surface(
-                        color = settingsCardFill,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(0.5.dp, settingsCardEdge),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            libraryGroup.forEachIndexed { idx, category ->
-                                if (idx > 0) {
-                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                                }
-                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
-                            }
-                        }
-                    }
-                }
-
-                // SYSTEM & UPDATES section
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "SYSTEM & UPDATES",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-                    )
-                    val systemGroup = remember {
-                        listOf(
-                            DesktopSettingsCategory.NETWORK,
-                            DesktopSettingsCategory.BACKUP_RESTORE,
-                            DesktopSettingsCategory.LANGUAGE,
-                            DesktopSettingsCategory.MISCELLANEOUS,
-                            DesktopSettingsCategory.VIO_BETA,
-                            DesktopSettingsCategory.UPDATES,
-                        )
-                    }
-                    Surface(
-                        color = settingsCardFill,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(0.5.dp, settingsCardEdge),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            systemGroup.forEachIndexed { idx, category ->
-                                if (idx > 0) {
-                                    HorizontalDivider(thickness = 0.5.dp, color = settingsCardEdge, modifier = Modifier.padding(start = 52.dp))
-                                }
-                                AppleSettingsCategoryRow(category = category) { activeCategory = category }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Left-aligned footer matching overall orientation
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .widthIn(max = 700.dp)
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 124.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                if (cat == null) {
+                    val uiLang = DesktopL10n.activeLang()
                     Text(
-                        text = "VetroWave 2.0.3 · GPL-3.0",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "GitHub",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop") },
-                    )
-                    Text(
-                        text = "Releases",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") },
-                    )
-                    Text(
-                        text = "Setup",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { DesktopSettings.setOnboardingComplete(false) },
-                    )
-                }
-                Text(
-                    text = "VetroWave Desktop (GPL-3.0) · Not affiliated with Google, YouTube, or Apple.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                )
-            }
-        } else {
-            val backInteraction = remember { MutableInteractionSource() }
-            val backHovered by backInteraction.collectIsHoveredAsState()
-            val settingsTint by animateColorAsState(
-                targetValue = if (backHovered) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = tween(160),
-                label = "settingsBreadcrumbTint",
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    IconButton(
-                        onClick = { activeCategory = null },
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back to Settings",
-                            tint = settingsTint,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Text(
-                        text = cat.title,
+                        text = DesktopL10n.t(uiLang, "nav_settings"),
                         style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
+
+                    SettingsHeaderSearchBox(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                    )
+
+                    val q = searchQuery.trim().lowercase()
+                    if (q.isNotBlank()) {
+                        val tokens = q.split(Regex("\\s+")).filter { it.isNotBlank() }
+                        val matchedPages = DesktopSettingsCategory.entries.filter { cat ->
+                            val hay = "${cat.title} ${cat.subtitle.orEmpty()}".lowercase()
+                            tokens.all { hay.contains(it) }
+                        }
+                        val matchedSubSettings = DESKTOP_SEARCHABLE_SETTINGS.filter { item ->
+                            val hay = "${item.title} ${item.subtitle} ${item.keywords}".lowercase()
+                            tokens.all { hay.contains(it) }
+                        }
+                        if (matchedPages.isEmpty() && matchedSubSettings.isEmpty()) {
+                            Text(
+                                text = "No settings match \"$searchQuery\".",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            )
+                        } else {
+                            if (matchedPages.isNotEmpty()) {
+                                SettingsCard("PAGES") {
+                                    matchedPages.forEachIndexed { idx, category ->
+                                        if (idx > 0) SettingsRowDivider(startInset = 49)
+                                        SettingsNavRow(
+                                            title = category.title,
+                                            subtitle = category.subtitle,
+                                            icon = category.icon,
+                                            onClick = { activeCategory = category },
+                                        )
+                                    }
+                                }
+                            }
+                            if (matchedSubSettings.isNotEmpty()) {
+                                SettingsCard("SETTINGS") {
+                                    matchedSubSettings.forEachIndexed { idx, item ->
+                                        if (idx > 0) SettingsRowDivider(startInset = 49)
+                                        SettingsNavRow(
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            icon = item.icon,
+                                            onClick = {
+                                                if (item.route != null) controller.navigate(item.route)
+                                                else if (item.category != null) activeCategory = item.category
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        SettingsCard("ACCOUNT & SOCIAL") {
+                            SettingsNavRow("Account & integrations", "Google, Spotify, Discord & ListenBrainz", icon = Icons.Rounded.Person) { activeCategory = DesktopSettingsCategory.GENERAL }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("Listen together", "Synced music parties with friends", icon = Icons.Rounded.Groups) { activeCategory = DesktopSettingsCategory.LISTEN_TOGETHER }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("Phone connect & transfer", "Handoff & offline Wi-Fi file drop", icon = Icons.Rounded.Smartphone) { controller.navigate(DesktopRoute.TRANSFER) }
+                        }
+
+                        SettingsCard("PLAYBACK") {
+                            SettingsNavRow("Playback & audio", "Crossfade, queue, quality & equalizer", icon = Icons.Rounded.PlayCircleOutline) { activeCategory = DesktopSettingsCategory.PLAYBACK }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("Lyrics & sources", "Sync, stream quality & provider order", icon = Icons.Rounded.GraphicEq) { activeCategory = DesktopSettingsCategory.SOURCES }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("Vio (Beta)", "Voice assistant, hotkey & offline speech", icon = Icons.Rounded.AutoAwesome) { activeCategory = DesktopSettingsCategory.VIO_BETA }
+                        }
+
+                        SettingsCard("APP") {
+                            SettingsNavRow("Appearance", "Themes, glass, font & player style", icon = Icons.Rounded.Palette) { activeCategory = DesktopSettingsCategory.APPEARANCE }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("Performance", "Animations, blur, mini player & taskbar", icon = Icons.Rounded.Speed) { activeCategory = DesktopSettingsCategory.PERFORMANCE }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("General", "Language, content & network", icon = Icons.Rounded.Settings) { activeCategory = DesktopSettingsCategory.GENERAL_APP }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("Downloads & storage", "Quality, local folders & app data", icon = Icons.Rounded.Download) { activeCategory = DesktopSettingsCategory.DOWNLOADS }
+                        }
+
+                        SettingsCard("HELP") {
+                            SettingsNavRow("Backup & restore", "Export, restore & clear saved data", icon = Icons.Rounded.Backup) { activeCategory = DesktopSettingsCategory.BACKUP_RESTORE }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow(
+                                DesktopL10n.t(uiLang, "cat_feedback").takeIf { it != "cat_feedback" } ?: "Send feedback",
+                                "Report bugs with Vio & crash logs",
+                                icon = Icons.Rounded.Email,
+                            ) {
+                                activeCategory = DesktopSettingsCategory.FEEDBACK
+                            }
+                            SettingsRowDivider(startInset = 49)
+                            SettingsNavRow("Updates", "Version info & GitHub releases", icon = Icons.Rounded.SystemUpdate) { activeCategory = DesktopSettingsCategory.UPDATES }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "VetroWave Desktop · GPL-3.0",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "Website",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { openBrowserUrl("https://vetrowave.pages.dev") },
+                            )
+                            Text(
+                                text = "GitHub",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop") },
+                            )
+                            Text(
+                                text = "Reddit",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { openBrowserUrl("https://www.reddit.com/user/zeusliveff/") },
+                            )
+                            Text(
+                                text = "X",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { openBrowserUrl("https://x.com/Priyanshu210808") },
+                            )
+                            Text(
+                                text = "Email",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { openBrowserUrl("mailto:zeusliveff@gmail.com") },
+                            )
+                            Text(
+                                text = "Releases",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") },
+                            )
+                            Text(
+                                text = "Setup",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { DesktopSettings.setOnboardingComplete(false) },
+                            )
+                        }
+                        Text(
+                            text = "Not affiliated with Google, YouTube, or Apple.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        )
+                    }
+                } else {
+                    val backInteraction = remember { MutableInteractionSource() }
+                    val backHovered by backInteraction.collectIsHoveredAsState()
+                    val backTint by animateColorAsState(
+                        targetValue = if (backHovered) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(150),
+                        label = "settingsBackTint",
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        IconButton(
+                            onClick = { activeCategory = null },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to Settings",
+                                tint = backTint,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Text(
+                            text = cat.title,
+                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    when (cat) {
+                        DesktopSettingsCategory.GENERAL -> AccountAndIntegrationsSection(controller)
+                        DesktopSettingsCategory.LISTEN_TOGETHER -> ListenTogetherSettingsSection(controller)
+                        DesktopSettingsCategory.PLAYBACK -> PlaybackSettingsSection(controller)
+                        DesktopSettingsCategory.SOURCES -> LyricsAndSourcesSection(controller)
+                        DesktopSettingsCategory.VIO_BETA -> DesktopVioSettingsSection(
+                            controller = controller.vioController,
+                            onSettingsMutated = { controller.vioController.syncFromSettings() },
+                        )
+                        DesktopSettingsCategory.APPEARANCE -> AppearanceSettingsSection(controller)
+                        DesktopSettingsCategory.PERFORMANCE -> PerformanceSettingsSection()
+                        DesktopSettingsCategory.GENERAL_APP -> GeneralAppSettingsSection(controller)
+                        DesktopSettingsCategory.DOWNLOADS -> DownloadsAndStorageSection(controller)
+                        DesktopSettingsCategory.BACKUP_RESTORE -> BackupRestoreSection(controller)
+                        DesktopSettingsCategory.FEEDBACK -> DeskFeedbackPanel()
+                        DesktopSettingsCategory.UPDATES -> UpdatesAboutSection(controller)
+                    }
                 }
-                SettingsHeaderSearchBox(
-                    query = searchQuery,
-                    onQueryChange = { q ->
-                        searchQuery = q
-                        if (q.isNotBlank()) activeCategory = null
-                    },
-                    modifier = Modifier.width(240.dp),
-                )
-            }
-
-            when (cat) {
-                DesktopSettingsCategory.GENERAL -> GeneralSettingsSection(controller) { activeCategory = DesktopSettingsCategory.LISTEN_TOGETHER }
-                DesktopSettingsCategory.LISTEN_TOGETHER -> ListenTogetherSettingsSection(controller)
-                DesktopSettingsCategory.SOURCES -> SourcesSettingsSection(controller)
-                DesktopSettingsCategory.DOWNLOADS -> DownloadsSettingsSection(controller)
-                DesktopSettingsCategory.PLAYBACK -> PlaybackSettingsSection(controller)
-                DesktopSettingsCategory.CONTENT_PREFERENCES -> ContentPreferencesSection(controller)
-                DesktopSettingsCategory.APPEARANCE -> AppearanceSettingsSection(controller)
-                DesktopSettingsCategory.PERFORMANCE -> PerformanceSettingsSection(controller)
-                DesktopSettingsCategory.LOCAL_MUSIC -> LocalMusicSettingsSection(controller)
-                DesktopSettingsCategory.NETWORK -> NetworkSettingsSection(controller)
-                DesktopSettingsCategory.BACKUP_RESTORE -> BackupRestoreSection(controller)
-                DesktopSettingsCategory.MISCELLANEOUS -> MiscellaneousSettingsSection(controller)
-                DesktopSettingsCategory.VIO_BETA -> DesktopVioSettingsSection(controller = controller.vioController, onSettingsMutated = { controller.vioController.syncFromSettings() })
-                DesktopSettingsCategory.UPDATES -> UpdatesAboutSection(controller)
-                DesktopSettingsCategory.LANGUAGE -> LanguageSettingsSection(controller)
             }
         }
-    }
-    }
-    }
-}
-
-@Composable
-private fun AppleSettingsCategoryRow(
-    category: DesktopSettingsCategory,
-    onClick: () -> Unit,
-) {
-    val uiLang = DesktopL10n.activeLang()
-    AppleSettingsCustomRow(
-        icon = category.icon,
-        title = DesktopL10n.t(uiLang, category.l10nKey),
-        subtitle = category.subtitle,
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun AppleSettingsCustomRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String? = null,
-    value: String? = null,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    val hoverTarget = if (dark) Color(0x1AFFFFFF) else Color(0x1E25324D)
-    val hoverFill by animateColorAsState(
-        targetValue = if (hovered) hoverTarget else Color.Transparent,
-        animationSpec = tween(120),
-        label = "settingsCategoryRowHover",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(hoverFill)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-            modifier = Modifier.size(21.dp),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (!value.isNullOrBlank()) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(
-            Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@Composable
-private fun AppleSettingsInlineSwitchRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    val hoverTarget = if (dark) Color(0x1AFFFFFF) else Color(0x1E25324D)
-    val hoverFill by animateColorAsState(
-        targetValue = if (hovered) hoverTarget else Color.Transparent,
-        animationSpec = tween(120),
-        label = "settingsInlineSwitchHover",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(hoverFill)
-            .clickable(interactionSource = interaction, indication = null) { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-            modifier = Modifier.size(21.dp),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        VetroIosSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -815,13 +917,11 @@ private fun SettingsHeaderSearchBox(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
-    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    val searchFill = if (dark) Color(0x14FFFFFF) else Color(0xFFEEF1F6)
-    val searchEdge = if (dark) Color(0x1FFFFFFF) else Color(0x241D2636)
+    val dark = isSettingsDark()
     Surface(
-        color = searchFill,
+        color = if (dark) Color(0xFF161618) else Color(0xFFEEF1F6),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(0.5.dp, searchEdge),
+        border = BorderStroke(0.65.dp, settingsCardBorder()),
         modifier = modifier.height(40.dp),
     ) {
         Row(
@@ -860,11 +960,10 @@ private fun SettingsHeaderSearchBox(
     }
 }
 
+// ---------- Account & Integrations ----------
+
 @Composable
-private fun GeneralSettingsSection(
-    controller: DesktopAppController,
-    onOpenListenTogether: () -> Unit,
-) {
+private fun AccountAndIntegrationsSection(controller: DesktopAppController) {
     val userName by DesktopSettings.userName.collectAsState()
     val signedIn by controller.signedIn.collectAsState()
     val account by controller.account.collectAsState()
@@ -878,225 +977,282 @@ private fun GeneralSettingsSection(
     val lbToken by DesktopIntegrationsStore.listenBrainzToken.collectAsState()
     val discordEnabled by DesktopIntegrationsStore.discordRpcEnabled.collectAsState()
     val discordToken by DesktopIntegrationsStore.discordToken.collectAsState()
-    val partyState by DesktopListenTogether.state.collectAsState()
 
+    var showNameDialog by remember { mutableStateOf(false) }
+    var showSpotifyDialog by remember { mutableStateOf(false) }
+    var showDiscordDialog by remember { mutableStateOf(false) }
+    var showLbDialog by remember { mutableStateOf(false) }
     var nameField by remember(userName) { mutableStateOf(userName) }
-    var showSpotifyCookieBox by remember { mutableStateOf(false) }
     var spdcField by remember { mutableStateOf("") }
     var lbTokenField by remember(lbToken) { mutableStateOf(lbToken) }
     var discordField by remember(discordToken) { mutableStateOf(discordToken) }
 
-    DesktopSettingsGroupCard("Profile & Google YouTube Music") {
+    val displayTitle = if (signedIn) (account?.name ?: userName.ifBlank { "YouTube Music User" }) else (userName.ifBlank { "Guest" })
+    val displaySub = if (signedIn) account?.email.orEmpty().ifBlank { "Google account synced" } else "Sign in with Google to sync your library"
+
+    // Header card: avatar, name, Listen as dropdown, Sign out/in
+    SettingsCard {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedTextField(
-                value = nameField,
-                onValueChange = { nameField = it },
-                singleLine = true,
-                label = { Text("Display Name") },
-                modifier = Modifier.weight(1f),
-            )
-            Button(onClick = {
-                DesktopSettings.setUserName(nameField)
-                controller.showToast("Updated display name.")
-            }) {
-                Text("Save")
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    text = if (signedIn) "Connected as ${account?.name ?: "YouTube Music user"}" else "Guest Mode",
+                    displayTitle.take(1).uppercase(),
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = if (signedIn) account?.email.orEmpty().ifBlank { "Google cookie synced" } else "Sign in with Google to sync Likes, Recents, and Playlists.",
-                    style = MaterialTheme.typography.labelMedium,
+                    displayTitle,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    displaySub,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (signedIn) {
-                OutlinedButton(onClick = { controller.signOut() }) { Text("Sign Out") }
+            VetroDropdown(
+                selected = "Listen as: $displayTitle",
+                options = listOf("Listen as: $displayTitle", "Edit display name..."),
+                labelFor = { it },
+                onSelect = { opt ->
+                    if (opt == "Edit display name...") showNameDialog = true
+                },
+            )
+            SettingsPillButton(
+                text = if (signedIn) "Sign out" else "Sign in",
+                onClick = { if (signedIn) controller.signOut() else controller.signInDialogOpen.value = true },
+            )
+        }
+    }
+
+    SettingsCard("YOUTUBE MUSIC") {
+        SettingsToggleRow(
+            title = "Premium audio",
+            subtitle = "I have Premium: higher-quality ~256 kbps Opus stream",
+            icon = Icons.Rounded.AutoAwesome,
+            checked = ytPremiumAudio,
+            onCheckedChange = { DesktopSettings.setYoutubePremiumAudio(it) },
+        )
+    }
+
+    SettingsCard("CONNECTED SERVICES") {
+        SettingsCardRow(
+            title = "Spotify",
+            subtitle = spotifyStatus ?: if (spotifyConnected) {
+                val count = (spotifyPlaylistsState as? UiState.Success)?.data?.size ?: 0
+                if (count > 0) "Connected · $count playlists" else "Connected"
             } else {
-                Button(onClick = { controller.signInDialogOpen.value = true }) { Text("Sign In with Google") }
-            }
-        }
-        if (signedIn) {
-            DesktopSettingsToggleRow("YouTube Music Premium Audio", "Request higher Opus stream rung when signed into a Premium session.", ytPremiumAudio) {
-                DesktopSettings.setYoutubePremiumAudio(it)
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { DesktopSettings.setOnboardingComplete(false) }) {
-                Text("Re-run Welcome & Sign-In Flow")
-            }
-            OutlinedButton(onClick = { controller.clearPlayHistory(); controller.showToast("Cleared playback journal.") }) {
-                Text("Clear Playback Journal")
+                "Not connected"
+            },
+            icon = Icons.Rounded.GraphicEq,
+            trailing = {
+                SettingsPillButton(
+                    text = if (spotifyConnected) "Manage" else "Connect",
+                    onClick = { showSpotifyDialog = true },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Discord status",
+            subtitle = when {
+                discordToken.isBlank() -> "Show what you're playing"
+                !discordEnabled -> "Connected · presence off"
+                else -> "Sharing listens on Discord"
+            },
+            icon = Icons.Rounded.Groups,
+            trailing = {
+                SettingsPillButton(
+                    text = if (discordToken.isBlank()) "Connect" else "Manage",
+                    onClick = { showDiscordDialog = true },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "ListenBrainz",
+            subtitle = if (lbEnabled && lbToken.isNotBlank()) "Scrobbling active" else "Enter a token to enable",
+            icon = Icons.Rounded.Cloud,
+            checked = lbEnabled,
+            onCheckedChange = {
+                if (it && lbToken.isBlank()) showLbDialog = true
+                else DesktopIntegrationsStore.setListenBrainz(it, lbToken)
+            },
+        )
+    }
+
+    SettingsCard("LIBRARY") {
+        SettingsCardRow(
+            title = "Import playlist from link",
+            subtitle = if (importedPlaylists.isNotEmpty()) "${importedPlaylists.size} imported · Spotify, Apple Music or YouTube Music"
+            else "Spotify, Apple Music or YouTube Music",
+            icon = Icons.Rounded.Link,
+            trailing = {
+                SettingsPillButton("Import") { controller.importPlaylistDialogOpen.value = true }
+            },
+        )
+    }
+
+    if (showNameDialog) {
+        Dialog(onDismissRequest = { showNameDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = settingsCardBg(),
+                border = BorderStroke(0.75.dp, settingsCardBorder()),
+                modifier = Modifier.width(400.dp),
+            ) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Display name", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = nameField,
+                        onValueChange = { nameField = it },
+                        singleLine = true,
+                        label = { Text("Listen as") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { showNameDialog = false }) { Text("Cancel") }
+                        SettingsPillButton("Save", primary = true, onClick = {
+                            DesktopSettings.setUserName(nameField)
+                            controller.showToast("Updated display name.")
+                            showNameDialog = false
+                        })
+                    }
+                }
             }
         }
     }
 
-    DesktopSettingsGroupCard("Spotify Account & Playlist Import") {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (spotifyConnected) "Spotify Account Connected" else "Connect Spotify Account",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = spotifyStatus ?: if (spotifyConnected) {
-                        val count = (spotifyPlaylistsState as? UiState.Success)?.data?.size ?: 0
-                        if (count > 0) "$count Spotify playlists & Liked Songs ready to browse" else "Fetch your personal Spotify playlists & Liked Songs"
+    if (showSpotifyDialog) {
+        Dialog(onDismissRequest = { showSpotifyDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = settingsCardBg(),
+                border = BorderStroke(0.75.dp, settingsCardBorder()),
+                modifier = Modifier.width(440.dp),
+            ) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Spotify", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (spotifyConnected) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsPillButton("Sync Playlists") { controller.loadSpotifyPlaylists() }
+                            SettingsPillButton("Disconnect") {
+                                controller.disconnectSpotify()
+                                showSpotifyDialog = false
+                            }
+                        }
                     } else {
-                        "Connect your Spotify session to browse & stream your Spotify playlists directly."
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (spotifyConnected) {
-                    OutlinedButton(onClick = { controller.loadSpotifyPlaylists() }) { Text("Sync Playlists") }
-                    OutlinedButton(onClick = { controller.disconnectSpotify() }) { Text("Disconnect") }
-                } else {
-                    Button(enabled = !spotifyConnecting, onClick = { controller.connectSpotify() }) {
-                        Text(if (spotifyConnecting) "Connecting..." else "Connect Spotify")
+                        SettingsPillButton(
+                            text = if (spotifyConnecting) "Connecting..." else "Connect Spotify",
+                            primary = true,
+                            enabled = !spotifyConnecting,
+                            onClick = { controller.connectSpotify() },
+                        )
+                        OutlinedTextField(
+                            value = spdcField,
+                            onValueChange = { spdcField = it },
+                            singleLine = true,
+                            label = { Text("Or paste sp_dc cookie") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                            SettingsPillButton("Save Cookie", enabled = spdcField.isNotBlank()) {
+                                controller.connectSpotifyManualCookie(spdcField)
+                                showSpotifyDialog = false
+                            }
+                        }
                     }
-                    OutlinedButton(onClick = { showSpotifyCookieBox = !showSpotifyCookieBox }) { Text("Paste Cookie") }
+                    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { showSpotifyDialog = false }) { Text("Close") }
+                    }
                 }
             }
         }
-        if (showSpotifyCookieBox && !spotifyConnected) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    }
+
+    if (showDiscordDialog) {
+        Dialog(onDismissRequest = { showDiscordDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = settingsCardBg(),
+                border = BorderStroke(0.75.dp, settingsCardBorder()),
+                modifier = Modifier.width(440.dp),
             ) {
-                OutlinedTextField(
-                    value = spdcField,
-                    onValueChange = { spdcField = it },
-                    singleLine = true,
-                    label = { Text("Paste Spotify sp_dc cookie value") },
-                    modifier = Modifier.weight(1f),
-                )
-                Button(onClick = {
-                    controller.connectSpotifyManualCookie(spdcField)
-                    showSpotifyCookieBox = false
-                }) { Text("Save") }
-            }
-        }
-        if (spotifyConnected) {
-            when (val sp = spotifyPlaylistsState) {
-                is UiState.Loading -> Text("Loading your Spotify playlists...", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                is UiState.Error -> Text(sp.message, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
-                is UiState.Success -> if (sp.data.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        sp.data.take(12).forEach { pl ->
-                            DesktopSelectablePill(pl.name, selected = false) {
-                                controller.openSpotifyPlaylist(pl)
-                            }
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Discord Rich Presence", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = discordField,
+                        onValueChange = { discordField = it },
+                        singleLine = true,
+                        label = { Text("Discord Token") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Enable Rich Presence", style = MaterialTheme.typography.bodyMedium)
+                        VetroIosSwitch(checked = discordEnabled, onCheckedChange = { DesktopIntegrationsStore.setDiscord(it, discordField) })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { showDiscordDialog = false }) { Text("Close") }
+                        SettingsPillButton("Save", primary = true) {
+                            DesktopIntegrationsStore.setDiscord(discordField.isNotBlank(), discordField)
+                            controller.showToast("Saved Discord Rich Presence token.")
+                            showDiscordDialog = false
                         }
                     }
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Import Playlist from Link", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("Paste a Spotify, Apple Music, or YouTube Music playlist URL to match & import all tracks.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Button(onClick = { controller.importPlaylistDialogOpen.value = true }) {
-                Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Paste Playlist Link")
-            }
-        }
-        if (importedPlaylists.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                importedPlaylists.take(8).forEach { pl ->
-                    DesktopSelectablePill("${pl.title} (${pl.songs.size})", selected = false) {
-                        controller.openImportedPlaylist(pl)
+    }
+
+    if (showLbDialog) {
+        Dialog(onDismissRequest = { showLbDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = settingsCardBg(),
+                border = BorderStroke(0.75.dp, settingsCardBorder()),
+                modifier = Modifier.width(440.dp),
+            ) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("ListenBrainz", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = lbTokenField,
+                        onValueChange = { lbTokenField = it },
+                        singleLine = true,
+                        label = { Text("ListenBrainz User Token") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { showLbDialog = false }) { Text("Cancel") }
+                        SettingsPillButton("Save", primary = true) {
+                            DesktopIntegrationsStore.setListenBrainz(lbTokenField.isNotBlank(), lbTokenField)
+                            controller.showToast("Saved ListenBrainz scrobbling configuration.")
+                            showLbDialog = false
+                        }
                     }
                 }
             }
         }
     }
-
-    DesktopSettingsGroupCard("Listen Together, Scrobbling & Rich Presence") {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Listen Together Party", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(
-                    text = if (partyState.inParty) "Active party ${partyState.code} · ${partyState.members.size} listening" else "Listen in real-time sync with mobile & desktop friends.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Button(onClick = onOpenListenTogether) {
-                Text(if (partyState.inParty) "Manage Party (${partyState.code})" else "Open Listen Together")
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = lbTokenField,
-                onValueChange = { lbTokenField = it },
-                singleLine = true,
-                label = { Text("ListenBrainz User Token") },
-                modifier = Modifier.weight(1f),
-            )
-            VetroIosSwitch(
-                checked = lbEnabled,
-                onCheckedChange = { DesktopIntegrationsStore.setListenBrainz(it, lbTokenField) },
-            )
-            OutlinedButton(onClick = {
-                DesktopIntegrationsStore.setListenBrainz(lbTokenField.isNotBlank(), lbTokenField)
-                controller.showToast("Saved ListenBrainz scrobbling configuration.")
-            }) { Text("Save") }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = discordField,
-                onValueChange = { discordField = it },
-                singleLine = true,
-                label = { Text("Discord Rich Presence Token") },
-                modifier = Modifier.weight(1f),
-            )
-            VetroIosSwitch(
-                checked = discordEnabled,
-                onCheckedChange = { DesktopIntegrationsStore.setDiscord(it, discordField) },
-            )
-            OutlinedButton(onClick = {
-                DesktopIntegrationsStore.setDiscord(discordField.isNotBlank(), discordField)
-                controller.showToast("Saved Discord Rich Presence token.")
-            }) { Text("Save") }
-        }
-    }
 }
+
+// ---------- Listen Together ----------
 
 @Composable
 private fun ListenTogetherSettingsSection(controller: DesktopAppController) {
@@ -1116,452 +1272,583 @@ private fun ListenTogetherSettingsSection(controller: DesktopAppController) {
     var serverUrl by remember(savedServer) { mutableStateOf(savedServer) }
     var maxMembers by remember { mutableStateOf(5) }
     var busy by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         DesktopListenTogether.probeHealth()
     }
 
-    DesktopSettingsGroupCard("Party Server & Profile") {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = when (health) {
-                    DesktopListenTogether.ServerHealth.ONLINE -> "Server Online · Ready to Jam"
-                    DesktopListenTogether.ServerHealth.CHECKING -> "Checking party server..."
-                    DesktopListenTogether.ServerHealth.OFFLINE -> "Server Offline or Unreachable"
-                    DesktopListenTogether.ServerHealth.UNKNOWN -> "Tap Probe to verify party server"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = when (health) {
-                    DesktopListenTogether.ServerHealth.ONLINE -> Color(0xFF4ADE80)
-                    DesktopListenTogether.ServerHealth.OFFLINE -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            OutlinedButton(onClick = { DesktopListenTogether.probeHealth() }) { Text("Probe Server") }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = nickname,
-                onValueChange = { nickname = it },
-                singleLine = true,
-                label = { Text("Display Nickname in Party") },
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedTextField(
-                value = serverUrl,
-                onValueChange = { serverUrl = it },
-                singleLine = true,
-                label = { Text("Server URL (blank = default VetroWave relay)") },
-                modifier = Modifier.weight(1.3f),
-            )
-            Button(onClick = {
-                DesktopIntegrationsStore.setListenTogetherConfig(serverUrl, nickname)
-                DesktopListenTogether.probeHealth()
-                controller.showToast("Saved Listen Together preferences.")
-            }) { Text("Save") }
-        }
+    SettingsCard("YOUR PARTY") {
+        SettingsCardRow(
+            title = "Nickname",
+            icon = Icons.Rounded.Person,
+            trailing = {
+                SettingsInlineTextField(
+                    value = nickname,
+                    onValueChange = { nickname = it },
+                    placeholder = "Display name",
+                    modifier = Modifier.width(200.dp),
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Server",
+            icon = Icons.Rounded.Cloud,
+            subtitle = when (health) {
+                DesktopListenTogether.ServerHealth.ONLINE -> "Online · ready to jam"
+                DesktopListenTogether.ServerHealth.CHECKING -> "Checking server..."
+                DesktopListenTogether.ServerHealth.OFFLINE -> "Offline or unreachable"
+                DesktopListenTogether.ServerHealth.UNKNOWN -> "Tap Retry to check server"
+            },
+            trailing = {
+                SettingsPillButton("Retry") {
+                    DesktopIntegrationsStore.setListenTogetherConfig(serverUrl, nickname)
+                    DesktopListenTogether.probeHealth()
+                }
+            },
+        )
     }
 
     if (!partyState.inParty) {
-        DesktopSettingsGroupCard("Start or Join a Synced Listening Party") {
-            Text("Max Listeners", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(2, 3, 4, 5).forEach { count ->
-                    DesktopSelectablePill("$count devices", selected = maxMembers == count) { maxMembers = count }
-                }
-            }
-            Button(
-                enabled = !busy,
-                onClick = {
-                    busy = true
-                    DesktopIntegrationsStore.setListenTogetherConfig(serverUrl, nickname)
-                    scope.launch {
-                        DesktopListenTogether.createParty(nickname, account?.thumbnailUrl, maxMembers)
-                            .onSuccess { code ->
-                                controller.showToast("Started Listen Together party: $code")
-                                controller.currentSong.value?.let {
-                                    DesktopListenTogether.setTrack(it, controller.audioEngine.playbackPosition.positionMs, controller.audioEngine.isPlaying.value)
+        SettingsCard("START A PARTY") {
+            SettingsCardRow(
+                title = "Max listeners",
+                icon = Icons.Rounded.Groups,
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        VetroDropdown(
+                            selected = maxMembers,
+                            options = (2..10).toList(),
+                            labelFor = { "$it devices" },
+                            onSelect = { maxMembers = it },
+                        )
+                        SettingsPillButton(
+                            text = if (busy) "Starting..." else "Create party",
+                            primary = true,
+                            enabled = !busy,
+                            onClick = {
+                                busy = true
+                                DesktopIntegrationsStore.setListenTogetherConfig(serverUrl, nickname)
+                                scope.launch {
+                                    DesktopListenTogether.createParty(nickname, account?.thumbnailUrl, maxMembers)
+                                        .onSuccess { code ->
+                                            controller.showToast("Started Listen Together party: $code")
+                                            controller.currentSong.value?.let {
+                                                DesktopListenTogether.setTrack(it, controller.audioEngine.playbackPosition.positionMs, controller.audioEngine.isPlaying.value)
+                                            }
+                                        }
+                                        .onFailure { controller.showToast(it.message ?: "Failed to create party") }
+                                    busy = false
                                 }
-                            }
-                            .onFailure { controller.showToast(it.message ?: "Failed to create party") }
-                        busy = false
+                            },
+                        )
                     }
                 },
-            ) {
-                Text(if (busy) "Connecting..." else "Create Party")
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = joinCode,
-                    onValueChange = { joinCode = it.uppercase().take(6) },
-                    singleLine = true,
-                    label = { Text("6-Letter Party Code") },
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
-                    enabled = !busy && joinCode.length == 6,
-                    onClick = {
-                        busy = true
-                        DesktopIntegrationsStore.setListenTogetherConfig(serverUrl, nickname)
-                        scope.launch {
-                            DesktopListenTogether.joinParty(joinCode, nickname, account?.thumbnailUrl)
-                                .onSuccess { code -> controller.showToast("Joined party $code!") }
-                                .onFailure { controller.showToast(it.message ?: "Could not join party") }
-                            busy = false
-                        }
-                    },
-                ) { Text("Join Party") }
-            }
+            )
+        }
+
+        SettingsCard("JOIN A PARTY") {
+            SettingsCardRow(
+                title = "Party code",
+                icon = Icons.Rounded.Link,
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        SettingsInlineTextField(
+                            value = joinCode,
+                            onValueChange = { joinCode = it.uppercase().take(6) },
+                            placeholder = "6-letter code",
+                            modifier = Modifier.width(150.dp),
+                        )
+                        SettingsPillButton(
+                            text = "Join",
+                            enabled = !busy && joinCode.length == 6,
+                            onClick = {
+                                busy = true
+                                DesktopIntegrationsStore.setListenTogetherConfig(serverUrl, nickname)
+                                scope.launch {
+                                    DesktopListenTogether.joinParty(joinCode, nickname, account?.thumbnailUrl)
+                                        .onSuccess { code -> controller.showToast("Joined party $code!") }
+                                        .onFailure { controller.showToast(it.message ?: "Could not join party") }
+                                    busy = false
+                                }
+                            },
+                        )
+                    }
+                },
+            )
             partyState.error?.let { err ->
-                Text(err, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                Text(
+                    err,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
             }
         }
     } else {
-        DesktopSettingsGroupCard("Active Party · Code ${partyState.code}") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${partyState.code} · ${partyState.connection.name} (${partyState.roundTripMs} ms)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = partyState.playback.track?.let { "Playing: ${it.title} · ${it.artist}" } ?: "Play any song to broadcast cleanly to everyone",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        val c = partyState.code.orEmpty()
-                        runCatching {
-                            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(c), null)
+        SettingsCard("ACTIVE PARTY · ${partyState.code}") {
+            SettingsCardRow(
+                title = "${partyState.code} · ${partyState.connection.name} (${partyState.roundTripMs} ms)",
+                subtitle = partyState.playback.track?.let { "Playing: ${it.title} · ${it.artist}" } ?: "Play any song to broadcast",
+                trailing = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsPillButton("Copy") {
+                            val c = partyState.code.orEmpty()
+                            runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(c), null) }
+                            controller.showToast("Copied party code $c")
                         }
-                        controller.showToast("Copied party code $c")
-                    }) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Copy Code")
+                        SettingsPillButton("Leave") { scope.launch { DesktopListenTogether.leaveParty() } }
                     }
-                    OutlinedButton(onClick = { scope.launch { DesktopListenTogether.leaveParty() } }) {
-                        Text("Leave Party")
-                    }
-                }
-            }
+                },
+            )
             if (partyState.you?.isHost == true) {
-                DesktopSettingsToggleRow("Host-Only Playback Control", "Lock play, pause, seek, and skips so only you control the queue.", partyState.hostOnlyControl) {
-                    DesktopListenTogether.setHostOnlyControl(it)
+                SettingsRowDivider()
+                SettingsToggleRow(
+                    title = "Host-only playback control",
+                    subtitle = "Only you can play, pause, seek, and skip",
+                    checked = partyState.hostOnlyControl,
+                    onCheckedChange = { DesktopListenTogether.setHostOnlyControl(it) },
+                )
+            }
+            SettingsRowDivider()
+            partyState.members.forEachIndexed { idx, member ->
+                if (idx > 0) SettingsRowDivider()
+                SettingsCardRow(
+                    title = buildString {
+                        append(member.displayName.ifBlank { "Listener" })
+                        if (member.isHost) append(" (Host)")
+                        if (member.memberId == partyState.you?.memberId) append(" · You")
+                    },
+                    trailing = {
+                        Text(
+                            if (member.connected) "Live" else "Reconnecting",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (member.connected) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
+            if (activity.isNotEmpty()) {
+                SettingsRowDivider()
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Recent activity", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    activity.take(5).forEach { act ->
+                        Text("${act.by}: ${act.action} ${act.detail}".trim(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+                    }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-            Text("Listeners (${partyState.members.size}/${partyState.maxMembers})", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            partyState.members.forEach { member ->
+        }
+    }
+
+    SettingsCard {
+        SettingsCardRow(
+            title = "Advanced",
+            subtitle = "Custom server address",
+            icon = Icons.Rounded.Tune,
+            onClick = { showAdvanced = !showAdvanced },
+            trailing = {
+                Icon(
+                    Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp).rotate(if (showAdvanced) 180f else 0f),
+                )
+            },
+        )
+        AnimatedVisibility(visible = showAdvanced) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsRowDivider()
+                SettingsCardRow(
+                    title = "Server URL",
+                    subtitle = "Blank uses default VetroWave relay",
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsInlineTextField(
+                                value = serverUrl,
+                                onValueChange = { serverUrl = it },
+                                placeholder = "https://...",
+                                modifier = Modifier.width(200.dp),
+                            )
+                            SettingsPillButton("Save") {
+                                DesktopIntegrationsStore.setListenTogetherConfig(serverUrl, nickname)
+                                DesktopListenTogether.probeHealth()
+                                controller.showToast("Saved server address.")
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+// ---------- Playback & Audio ----------
+
+@Composable
+private fun PlaybackSettingsSection(controller: DesktopAppController) {
+    val crossfadeSec by DesktopSettings.crossfadeSeconds.collectAsState()
+    val smartFade by DesktopSettings.smartFadeEnabled.collectAsState()
+    val normalizeLoudness by DesktopSettings.normalizeLoudness.collectAsState()
+    val skipSilence by DesktopSettings.skipSilence.collectAsState()
+    val autoplay by DesktopSettings.autoplay.collectAsState()
+    val shuffle by DesktopSettings.shuffleEnabled.collectAsState()
+    val repeatMode by DesktopSettings.repeatMode.collectAsState()
+    val quality by DesktopSettings.audioQuality.collectAsState()
+    val selectedDevice by DesktopSettings.selectedOutputDevice.collectAsState()
+    val vetroPerfect by DesktopSettings.vetroPerfectOutput.collectAsState()
+    val eqEnabled by DesktopSettings.eqEnabled.collectAsState()
+    val eqBands by DesktopSettings.eqBandsDb.collectAsState()
+    val karaokeOn by DesktopSettings.karaokeEnabled.collectAsState()
+    val karaokeAmt by DesktopSettings.karaokeVocalReduction.collectAsState()
+    val minimizeToTray by DesktopSettings.minimizeToTray.collectAsState()
+    val stopOnExit by DesktopSettings.stopOnExit.collectAsState()
+
+    SettingsCard("TRANSITIONS") {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), modifier = Modifier.padding(end = 14.dp).size(19.dp))
+                Text("Crossfade", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                VetroSlider(
+                    value = crossfadeSec.toFloat(),
+                    onValueChange = { DesktopSettings.setCrossfadeSeconds(it.toInt()) },
+                    valueRange = 0f..12f,
+                    modifier = Modifier.width(200.dp),
+                )
+                Text("${crossfadeSec}s", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(26.dp))
+            }
+        }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Smart AutoMix", "Blend tempos & energy smoothly between songs", icon = Icons.Rounded.AutoAwesome, checked = smartFade) { DesktopSettings.setSmartFadeEnabled(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Normalize loudness", "Keep volume consistent across tracks", icon = Icons.Rounded.VolumeUp, checked = normalizeLoudness) { DesktopSettings.setNormalizeLoudness(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Skip silence", "Trim quiet intros and outros automatically", icon = Icons.Rounded.SkipNext, checked = skipSilence) { DesktopSettings.setSkipSilence(it) }
+    }
+
+    SettingsCard("QUEUE") {
+        SettingsToggleRow("Autoplay similar", "Continue playing radio music when queue ends", icon = Icons.Rounded.QueueMusic, checked = autoplay) { DesktopSettings.setAutoplay(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("True shuffle", "Play every track once before reshuffling", icon = Icons.Rounded.Shuffle, checked = shuffle) { DesktopSettings.setShuffleEnabled(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Repeat",
+            subtitle = "Loop off, entire queue, or current track",
+            icon = Icons.Rounded.Repeat,
+            trailing = {
+                val options = listOf(0 to "Off", 1 to "All", 2 to "One")
+                VetroCompactSegmentedPill(
+                    selected = options.firstOrNull { it.first == repeatMode } ?: options.first(),
+                    options = options,
+                    labelFor = { it.second },
+                    onSelect = { DesktopSettings.setRepeatMode(it.first) },
+                )
+            },
+        )
+    }
+
+    SettingsCard("AUDIO OUTPUT") {
+        SettingsCardRow(
+            title = "Stream quality",
+            subtitle = "Preferred audio bitrate for playback",
+            icon = Icons.Rounded.Speed,
+            trailing = {
+                val qualityOptions = listOf(
+                    AudioQuality.LOW to "Low",
+                    AudioQuality.MEDIUM to "Medium",
+                    AudioQuality.HIGH to "High",
+                )
+                VetroCompactSegmentedPill(
+                    selected = qualityOptions.firstOrNull { it.first == quality } ?: qualityOptions.last(),
+                    options = qualityOptions,
+                    labelFor = { it.second },
+                    onSelect = { DesktopSettings.setAudioQuality(it.first) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Output device",
+            subtitle = "Choose speakers, headphones, or DAC",
+            icon = Icons.Rounded.Speaker,
+            trailing = {
+                val devices = remember { listOf<String?>(null) + DesktopAudioEngine.availableOutputDevices() }
+                VetroDropdown(
+                    selected = if (selectedDevice in devices) selectedDevice else null,
+                    options = devices,
+                    labelFor = { it ?: "System default" },
+                    onSelect = { dev ->
+                        DesktopSettings.setSelectedOutputDevice(dev)
+                        controller.showToast("Audio output: ${dev ?: "System default"}")
+                    },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("VetroPerfect output", "Bit-exact 48 kHz PCM output to your DAC", icon = Icons.Rounded.Tune, checked = vetroPerfect) { DesktopSettings.setVetroPerfectOutput(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Equalizer", "Real-time 10-band frequency shaping", icon = Icons.Rounded.Equalizer, checked = eqEnabled) { DesktopSettings.setEqEnabled(it) }
+        AnimatedVisibility(visible = eqEnabled) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsRowDivider(startInset = 49)
+                val labels = DesktopPcmDsp.BAND_LABELS
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("10-band equalizer", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Reset",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { DesktopSettings.setEqBands(List(10) { 0f }) },
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        labels.forEachIndexed { idx, label ->
+                            val db = eqBands.getOrElse(idx) { 0f }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                                Text("${db.toInt()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Karaoke mode", "Reduce vocals in real time while keeping music", icon = Icons.Rounded.Mic, checked = karaokeOn) { DesktopSettings.setKaraokeEnabled(it) }
+        AnimatedVisibility(visible = karaokeOn) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsRowDivider()
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = buildString {
-                            append(member.displayName.ifBlank { "Listener" })
-                            if (member.isHost) append(" (Host)")
-                            if (member.memberId == partyState.you?.memberId) append(" · You")
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (member.connected) "Live" else "Reconnecting",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (member.connected) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (activity.isNotEmpty()) {
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-                Text("Recent Activity", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                activity.take(5).forEach { act ->
-                    Text("${act.by}: ${act.action} ${act.detail}".trim(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Vocal reduction", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        VetroSlider(
+                            value = karaokeAmt,
+                            onValueChange = { DesktopSettings.setKaraokeVocalReduction(it) },
+                            valueRange = 0f..1f,
+                            modifier = Modifier.width(180.dp),
+                        )
+                        Text("${(karaokeAmt * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(38.dp))
+                    }
                 }
             }
         }
     }
+
+    SettingsCard("WINDOW") {
+        SettingsCardRow(
+            title = "When I close",
+            subtitle = "Choose whether closing keeps playing in tray",
+            icon = Icons.Rounded.Window,
+            trailing = {
+                val options = listOf(
+                    "tray" to "Keep in tray",
+                    "stop" to "Stop & exit",
+                    "keep" to "Exit app",
+                )
+                val current = when {
+                    minimizeToTray -> options[0]
+                    stopOnExit -> options[1]
+                    else -> options[2]
+                }
+                VetroCompactSegmentedPill(
+                    selected = current,
+                    options = options,
+                    labelFor = { it.second },
+                    onSelect = { (key, _) ->
+                        when (key) {
+                            "tray" -> {
+                                DesktopSettings.setMinimizeToTray(true)
+                                DesktopSettings.setStopOnExit(false)
+                            }
+                            "stop" -> {
+                                DesktopSettings.setMinimizeToTray(false)
+                                DesktopSettings.setStopOnExit(true)
+                            }
+                            else -> {
+                                DesktopSettings.setMinimizeToTray(false)
+                                DesktopSettings.setStopOnExit(false)
+                            }
+                        }
+                    },
+                )
+            },
+        )
+    }
 }
 
+// ---------- Lyrics & Sources ----------
+
 @Composable
-private fun SourcesSettingsSection(controller: DesktopAppController) {
+private fun LyricsAndSourcesSection(controller: DesktopAppController) {
     val preferMusicOnly by DesktopSettings.preferMusicOnly.collectAsState()
     val directWifi by DesktopSettings.directStreamWifiOnly.collectAsState()
-    val sourceOrder by DesktopSettings.lyricsSourceOrder.collectAsState()
-
-    DesktopSettingsGroupCard("Stream & Media Sources") {
-        DesktopSettingsToggleRow(
-            "Prefer Catalogue Audio Over Video",
-            "Play clean studio tracks by default; switch to official music video per song.",
-            preferMusicOnly,
-        ) { DesktopSettings.setPreferMusicOnly(it) }
-        DesktopSettingsToggleRow(
-            "Direct Stream on Wi-Fi / Broadband",
-            "Resolve direct high-bitrate streams over desktop broadband and Wi-Fi links.",
-            directWifi,
-        ) { DesktopSettings.setDirectStreamWifiOnly(it) }
-    }
-
-    DesktopSettingsGroupCard("Lyrics Provider Priority (Over 10 Sources)") {
-        Text(
-            text = "Top providers are tried first when resolving Apple Music syllable-synced and timed lyrics.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        sourceOrder.forEachIndexed { idx, src ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(glassContainerColor(0.24f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${idx + 1}.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(src.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                }
-                Row {
-                    IconButton(
-                        onClick = {
-                            if (idx > 0) {
-                                val mut = sourceOrder.toMutableList()
-                                val item = mut.removeAt(idx)
-                                mut.add(idx - 1, item)
-                                DesktopSettings.setLyricsSourceOrder(mut)
-                            }
-                        },
-                        enabled = idx > 0,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(
-                        onClick = {
-                            if (idx < sourceOrder.lastIndex) {
-                                val mut = sourceOrder.toMutableList()
-                                val item = mut.removeAt(idx)
-                                mut.add(idx + 1, item)
-                                DesktopSettings.setLyricsSourceOrder(mut)
-                            }
-                        },
-                        enabled = idx < sourceOrder.lastIndex,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DownloadsSettingsSection(controller: DesktopAppController) {
-    val dlQuality by DesktopSettings.downloadQuality.collectAsState()
-    DesktopSettingsGroupCard("Offline Cache & Download Quality") {
-        Text("Preferred Offline Quality", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                AudioQuality.LOW to "Low (~64 kbps)",
-                AudioQuality.MEDIUM to "Medium (~171 kbps)",
-                AudioQuality.HIGH to "High (Best)",
-            ).forEach { (q, label) ->
-                DesktopSelectablePill(label, selected = dlQuality == q) {
-                    DesktopSettings.setDownloadQuality(q)
-                }
-            }
-        }
-        Text(
-            text = "Storage path: ${DesktopSettings.homeDir.absolutePath}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedButton(onClick = { openLocalFolder(DesktopSettings.homeDir.absolutePath, controller) }) {
-            Text("Open VetroWave Media Folder")
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PlaybackSettingsSection(controller: DesktopAppController) {
-    val eqEnabled by DesktopSettings.eqEnabled.collectAsState()
-    val eqBands by DesktopSettings.eqBandsDb.collectAsState()
-    val normalizeLoudness by DesktopSettings.normalizeLoudness.collectAsState()
-    val crossfadeSec by DesktopSettings.crossfadeSeconds.collectAsState()
-    val skipSilence by DesktopSettings.skipSilence.collectAsState()
-    val smartFade by DesktopSettings.smartFadeEnabled.collectAsState()
-    val stopOnExit by DesktopSettings.stopOnExit.collectAsState()
-    val quality by DesktopSettings.audioQuality.collectAsState()
-    val autoplay by controller.autoplayEnabled.collectAsState()
-    val shuffle by controller.shuffleEnabled.collectAsState()
-    val repeat by controller.repeatMode.collectAsState()
-    val selectedDevice by DesktopSettings.selectedOutputDevice.collectAsState()
-
-    DesktopSettingsGroupCard("Mix, Crossfade & Fade Envelope") {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Crossfade Envelope (${crossfadeSec}s)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("Smoothly fade out the ending track and blend into the next song.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Slider(
-                value = crossfadeSec.toFloat(),
-                onValueChange = {
-                    val sec = it.toInt()
-                    DesktopSettings.setCrossfadeSeconds(sec)
-                    controller.audioEngine.setCrossfadeSeconds(sec)
-                },
-                valueRange = 0f..12f,
-                steps = 11,
-                modifier = Modifier.width(220.dp),
-            )
-        }
-        DesktopSettingsToggleRow("Loudness Normalization", "Apply per-track YouTube loudnessDb balancing across transitions.", normalizeLoudness) {
-            DesktopSettings.setNormalizeLoudness(it)
-            controller.audioEngine.setNormalizeLoudness(it)
-        }
-        DesktopSettingsToggleRow("Smart AutoMix Transitions", "Automatically blend track tempos and energy curves between songs.", smartFade) {
-            DesktopSettings.setSmartFadeEnabled(it)
-        }
-        DesktopSettingsToggleRow("Skip Silence", "Trim extended quiet intros/outros smoothly.", skipSilence) {
-            DesktopSettings.setSkipSilence(it)
-        }
-        DesktopSettingsToggleRow("Minimize to System Tray on Close", "Keep VetroWave running quietly in the background tray for instant reopen.", DesktopSettings.minimizeToTray.collectAsState().value) {
-            DesktopSettings.setMinimizeToTray(it)
-        }
-        DesktopSettingsToggleRow("Stop Playback on Window Close", "Stop audio when exiting VetroWave completely.", stopOnExit) {
-            DesktopSettings.setStopOnExit(it)
-        }
-        DesktopSettingsToggleRow("Autoplay Similar Music", "Keep radio music playing automatically after your queue ends.", autoplay) {
-            controller.toggleAutoplay()
-        }
-        DesktopSettingsToggleRow("True Shuffle Deck", "Plays every track once without repeats before reshuffling.", shuffle) {
-            controller.toggleShuffle()
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0 to "Repeat: Off", 1 to "Repeat: All", 2 to "Repeat: One").forEach { (mode, label) ->
-                DesktopSelectablePill(label, selected = repeat == mode) { DesktopSettings.setRepeatMode(mode) }
-            }
-        }
-    }
-
-    DesktopSettingsGroupCard("Audio Quality & Windows Output Device") {
-        Text("Stream Bitrate Preference (48 kHz 16-bit stereo PCM)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                AudioQuality.LOW to "Low (~64 kbps)",
-                AudioQuality.MEDIUM to "Medium (~171 kbps)",
-                AudioQuality.HIGH to "High (Best available)",
-            ).forEach { (q, label) ->
-                DesktopSelectablePill(label, selected = quality == q) { DesktopSettings.setAudioQuality(q) }
-            }
-        }
-        OutlinedButton(onClick = { controller.showOutputPicker.value = true }) {
-            Text("Windows Audio Output: ${selectedDevice ?: "System Default"}")
-        }
-        val vetroPerfect by DesktopSettings.vetroPerfectOutput.collectAsState()
-        DesktopSettingsToggleRow(
-            "VetroPerfect Output",
-            "Route audio cleanly at native format without software resampling or mixer coloration when supported.",
-            vetroPerfect,
-        ) {
-            DesktopSettings.setVetroPerfectOutput(it)
-        }
-    }
-
-    DesktopSettingsGroupCard("10-Band Equalizer (48 kHz Biquad DSP)") {
-        DesktopSettingsToggleRow("Enable 10-Band Equalizer", "Real-time frequency shaping in stereo PCM.", eqEnabled) {
-            DesktopSettings.setEqEnabled(it)
-            controller.audioEngine.setEq(it, eqBands)
-        }
-        if (eqEnabled) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                DesktopPcmDsp.EQ_PRESETS.forEach { (presetName, gains) ->
-                    DesktopSelectablePill(presetName, selected = eqBands == gains) {
-                        DesktopSettings.setEqBands(gains)
-                        controller.audioEngine.setEq(true, gains)
-                    }
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DesktopPcmDsp.BAND_LABELS.forEachIndexed { idx, bandLabel ->
-                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${eqBands.getOrElse(idx) { 0f }.toInt()}dB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        Slider(
-                            value = eqBands.getOrElse(idx) { 0f },
-                            onValueChange = { v ->
-                                val updated = eqBands.toMutableList()
-                                updated[idx] = v
-                                DesktopSettings.setEqBands(updated)
-                                controller.audioEngine.setEq(true, updated)
-                            },
-                            valueRange = -12f..12f,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(bandLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContentPreferencesSection(controller: DesktopAppController) {
-    val explicitFilter by DesktopSettings.explicitContentFilter.collectAsState()
-    val showBestPart by DesktopSettings.showBestPart.collectAsState()
-    val showHistory by DesktopSettings.showQueueHistory.collectAsState()
-    val spotifyCanvas by DesktopSettings.spotifyCanvasEnabled.collectAsState()
+    val syncedLyrics by DesktopSettings.syncedLyrics.collectAsState()
+    val lyricsBlur by DesktopSettings.lyricsBlur.collectAsState()
     val lyricsOffset by DesktopSettings.lyricsOffsetMs.collectAsState()
+    val sourceOrder by DesktopSettings.lyricsSourceOrder.collectAsState()
+    var providersExpanded by remember { mutableStateOf(false) }
 
-    DesktopSettingsGroupCard("Content & Lyrics Preferences") {
-        DesktopSettingsToggleRow("Filter Explicit Tracks Where Available", "Hide tracks marked explicit in browse/radio mixes.", explicitFilter) {
-            DesktopSettings.setExplicitContentFilter(it)
-        }
-        DesktopSettingsToggleRow("Highlight Track Best Part Badges", "Mark chorus and replay highlights inside playlists.", showBestPart) {
-            DesktopSettings.setShowBestPart(it)
-        }
-        DesktopSettingsToggleRow("Keep Queue & Playback History", "Display History tab alongside Playing Next in Queue & Mini Player.", showHistory) {
-            DesktopSettings.setShowQueueHistory(it)
-        }
-        DesktopSettingsToggleRow("Animated Canvas Artwork Loops", "Load looping Spotify Canvas motion visuals when connected.", spotifyCanvas) {
-            DesktopSettings.setSpotifyCanvasEnabled(it)
-        }
+    SettingsCard("SOURCES") {
+        SettingsToggleRow(
+            title = "Prefer catalogue audio over video",
+            subtitle = "Play clean studio tracks by default",
+            icon = Icons.Rounded.MusicNote,
+            checked = preferMusicOnly,
+            onCheckedChange = { DesktopSettings.setPreferMusicOnly(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Direct source stream",
+            subtitle = "Resolve high-bitrate streams over Wi-Fi / broadband",
+            icon = Icons.Rounded.Wifi,
+            checked = directWifi,
+            onCheckedChange = { DesktopSettings.setDirectStreamWifiOnly(it) },
+        )
+    }
+
+    SettingsCard("LYRICS") {
+        SettingsToggleRow(
+            title = "Word-by-word synced lyrics",
+            subtitle = "Syllable highlight timing and smooth auto-scroll",
+            icon = Icons.Rounded.Lyrics,
+            checked = syncedLyrics,
+            onCheckedChange = { DesktopSettings.setSyncedLyrics(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Blur inactive lyric lines",
+            subtitle = "Soft focus blur on surrounding verses",
+            icon = Icons.Rounded.BlurOn,
+            checked = lyricsBlur,
+            onCheckedChange = { DesktopSettings.setLyricsBlur(it) },
+        )
+        SettingsRowDivider(startInset = 49)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Lyrics Sync Timing Offset (${lyricsOffset} ms)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            Slider(
-                value = lyricsOffset.toFloat(),
-                onValueChange = { DesktopSettings.setLyricsOffsetMs(it.toInt()) },
-                valueRange = -3000f..3000f,
-                modifier = Modifier.width(220.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), modifier = Modifier.padding(end = 14.dp).size(19.dp))
+                Text("Sync timing offset", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                VetroSlider(
+                    value = lyricsOffset.toFloat(),
+                    onValueChange = { DesktopSettings.setLyricsOffsetMs(it.toInt()) },
+                    valueRange = -3000f..3000f,
+                    modifier = Modifier.width(180.dp),
+                )
+                Text("${lyricsOffset}ms", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(52.dp))
+            }
+        }
+    }
+
+    // Collapsible compact drag-to-reorder provider priority list
+    SettingsCard("LYRICS PROVIDER PRIORITY") {
+        SettingsCardRow(
+            title = "Provider order",
+            subtitle = "${sourceOrder.size} sources · drag to reorder",
+            icon = Icons.Rounded.FormatQuote,
+            onClick = { providersExpanded = !providersExpanded },
+            trailing = {
+                Icon(
+                    Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp).rotate(if (providersExpanded) 180f else 0f),
+                )
+            },
+        )
+        AnimatedVisibility(visible = providersExpanded) {
+            var dragIdx by remember { mutableStateOf<Int?>(null) }
+            var dragOffsetY by remember { mutableFloatStateOf(0f) }
+            val rowStepPx = with(LocalDensity.current) { 38.dp.toPx() }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                sourceOrder.forEachIndexed { idx, src ->
+                    val isDragging = dragIdx == idx
+                    SettingsRowDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .graphicsLayer { translationY = if (isDragging) dragOffsetY else 0f }
+                            .background(if (isDragging) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                            .padding(horizontal = 16.dp)
+                            .pointerInput(sourceOrder, idx) {
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        dragIdx = idx
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragEnd = {
+                                        dragIdx = null
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragCancel = {
+                                        dragIdx = null
+                                        dragOffsetY = 0f
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val curIdx = dragIdx ?: return@detectVerticalDragGestures
+                                        dragOffsetY += dragAmount
+                                        if (dragOffsetY > rowStepPx && curIdx < sourceOrder.lastIndex) {
+                                            val mut = sourceOrder.toMutableList()
+                                            val item = mut.removeAt(curIdx)
+                                            mut.add(curIdx + 1, item)
+                                            DesktopSettings.setLyricsSourceOrder(mut)
+                                            dragIdx = curIdx + 1
+                                            dragOffsetY -= rowStepPx
+                                        } else if (dragOffsetY < -rowStepPx && curIdx > 0) {
+                                            val mut = sourceOrder.toMutableList()
+                                            val item = mut.removeAt(curIdx)
+                                            mut.add(curIdx - 1, item)
+                                            DesktopSettings.setLyricsSourceOrder(mut)
+                                            dragIdx = curIdx - 1
+                                            dragOffsetY += rowStepPx
+                                        }
+                                    },
+                                )
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("${idx + 1}.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(18.dp))
+                            Text(src.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Icon(
+                            Icons.Rounded.DragHandle,
+                            contentDescription = "Drag to reorder",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
+
+// ---------- Appearance ----------
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1569,7 +1856,6 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
     val themeMode by DesktopSettings.themeMode.collectAsState()
     val preset by DesktopSettings.vetroThemePreset.collectAsState()
     val glassStyle by DesktopSettings.glassStyle.collectAsState()
-    val logo by DesktopSettings.desktopLogo.collectAsState()
     val appFont by DesktopSettings.appFont.collectAsState()
     val accentArgb by DesktopSettings.accentColorArgb.collectAsState()
     val followArt by DesktopSettings.followAlbumArt.collectAsState()
@@ -1581,12 +1867,12 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
     val animatedCanvas by DesktopSettings.animatedCanvas.collectAsState()
     val disableArtistVideo by DesktopSettings.disableArtistVideo.collectAsState()
     val signatureApiEnabled by DesktopSettings.signatureApiEnabled.collectAsState()
-    val reduceAnimation by DesktopSettings.reduceAnimation.collectAsState()
-    val reduceDynamicBlur by DesktopSettings.reduceDynamicBlur.collectAsState()
-    val disableBlendEffects by DesktopSettings.disableBlendEffects.collectAsState()
+    val signatureApiUrl by DesktopSettings.signatureApiUrl.collectAsState()
+    var signatureUrlField by remember(signatureApiUrl) { mutableStateOf(signatureApiUrl) }
     val hideLyricsPreview by DesktopSettings.hideLyricsPreview.collectAsState()
     val hidePlayerHandle by DesktopSettings.hidePlayerHandle.collectAsState()
     val hideVolumeBar by DesktopSettings.hideVolumeBar.collectAsState()
+    val showTotal by DesktopSettings.showTotalDuration.collectAsState()
     val customDark by DesktopSettings.customThemeIsDark.collectAsState()
     val customPrimary by DesktopSettings.customPrimaryArgb.collectAsState()
     val customSecondary by DesktopSettings.customSecondaryArgb.collectAsState()
@@ -1596,807 +1882,1099 @@ private fun AppearanceSettingsSection(controller: DesktopAppController) {
     val playerLayout by DesktopSettings.playerLayout.collectAsState()
     val barStyle by DesktopSettings.barStyle.collectAsState()
 
-    DesktopSettingsGroupCard("Mode, Glass & Visuals") {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(
-                Triple(DesktopThemeMode.LIGHT, "Light", Icons.Rounded.LightMode),
-                Triple(DesktopThemeMode.DARK, "Dark", Icons.Rounded.DarkMode),
-                Triple(DesktopThemeMode.SYSTEM, "System Default", Icons.Rounded.BrightnessAuto),
-            ).forEach { (mode, label, modeIcon) ->
-                val selected = themeMode == mode
-                Surface(
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { DesktopSettings.setThemeMode(mode) },
-                ) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(modeIcon, contentDescription = null, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
-                    }
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("Glass Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassStyle.entries.forEach { g ->
-                DesktopSelectablePill(g.name.lowercase().replaceFirstChar { it.uppercase() }, selected = glassStyle == g) {
-                    DesktopSettings.setGlassStyle(g)
-                }
-            }
-        }
-        DesktopSettingsToggleRow("Liquid Glass", "Apple Music translucent glass material across bars, popups & panels.", liquidGlass) {
-            DesktopSettings.setLiquidGlass(it)
-        }
-        if (liquidGlass) {
-            DesktopSettingsToggleRow("Glass Performance", "Lighter blur passes for smoother frame pacing.", glassPerformance) {
-                DesktopSettings.setGlassPerformance(it)
-            }
-            DesktopSettingsToggleRow("Progressive Top Blur", "Softly blur content beneath the top edge.", progressiveBlur) {
-                DesktopSettings.setProgressiveBlur(it)
-            }
-        }
-        DesktopSettingsToggleRow("Follow Playing Artwork Palette", "Dynamically tint backdrop glow & accents from active cover art.", followArt) {
-            DesktopSettings.setFollowAlbumArt(it)
-        }
-    }
+    var showCustomStudio by remember { mutableStateOf(false) }
+    var showThemeStudio by remember { mutableStateOf(false) }
 
-    val neutralPresets = remember {
-        listOf(
+    val allThemes = remember {
+        (listOf(
             VetroThemePreset.PURE_FROST,
             VetroThemePreset.NORMAL_DARK,
             VetroThemePreset.CLASSIC_GREY,
             VetroThemePreset.AMOLED_PITCH,
             VetroThemePreset.AMOLED_WHITE,
-        ).map { it.desktopSpec() }
+        ).map { it.desktopSpec() } + DESKTOP_VETRO_THEMES).distinctBy { it.preset }
     }
-    DesktopSettingsGroupCard("Neutral Themes") {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            neutralPresets.forEach { spec ->
-                val selected = !followArt && preset == spec.preset
-                Surface(
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.width(188.dp).clip(RoundedCornerShape(12.dp)).clickable {
-                        DesktopSettings.setFollowAlbumArt(false)
-                        DesktopSettings.setVetroThemePreset(spec.preset)
-                        DesktopSettings.setThemeMode(if (spec.preferDark) DesktopThemeMode.DARK else DesktopThemeMode.LIGHT)
+    val accentOptions = remember {
+        listOf(
+            0L to "Match theme",
+            0xFF0A84FFL to "Vetro Blue",
+            0xFFFA2D48L to "Crimson",
+            0xFF10B981L to "Emerald",
+            0xFFA855F7L to "Violet",
+            0xFFF97316L to "Ember",
+            0xFFEC4899L to "Rose",
+            0xFF06B6D4L to "Cyan",
+            0xFFE5E7EBL to "Silver",
+        )
+    }
+
+    SettingsCard("THEME") {
+        SettingsCardRow(
+            title = "Mode",
+            icon = Icons.Rounded.Brightness6,
+            trailing = {
+                VetroCompactSegmentedPill(
+                    selected = themeMode,
+                    options = listOf(DesktopThemeMode.DARK, DesktopThemeMode.SYSTEM, DesktopThemeMode.LIGHT),
+                    labelFor = {
+                        when (it) {
+                            DesktopThemeMode.DARK -> "Dark"
+                            DesktopThemeMode.SYSTEM -> "System"
+                            DesktopThemeMode.LIGHT -> "Light"
+                        }
                     },
+                    onSelect = { DesktopSettings.setThemeMode(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        val activeThemeTitle = (allThemes.firstOrNull { it.preset == preset } ?: allThemes.first()).title
+        val activeAccentTitle = (accentOptions.firstOrNull { it.first == accentArgb } ?: accentOptions.first()).second
+        SettingsNavRow(
+            title = "Theme & accent",
+            subtitle = "$activeThemeTitle · $activeAccentTitle",
+            icon = Icons.Rounded.Palette,
+            onClick = { showThemeStudio = true },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Follow artwork colours",
+            subtitle = "Tint the app from the current cover",
+            icon = Icons.Rounded.AutoAwesome,
+            checked = followArt,
+            onCheckedChange = { DesktopSettings.setFollowAlbumArt(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "App font",
+            subtitle = "Typography used across the app",
+            icon = Icons.Rounded.TextFields,
+            trailing = {
+                VetroDropdown(
+                    selected = appFont,
+                    options = DesktopAppFont.entries,
+                    labelFor = { it.label },
+                    onSelect = { DesktopSettings.setAppFont(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Custom Theme Studio",
+            subtitle = "Make your own colour theme",
+            icon = Icons.Rounded.Tune,
+            trailing = {
+                SettingsPillButton("Open") { showCustomStudio = true }
+            },
+        )
+    }
+
+    SettingsCard("GLASS") {
+        SettingsCardRow(
+            title = "Glass style",
+            subtitle = "Intensity of translucent surfaces",
+            icon = Icons.Rounded.Layers,
+            trailing = {
+                VetroCompactSegmentedPill(
+                    selected = glassStyle,
+                    options = GlassStyle.entries,
+                    labelFor = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                    onSelect = { DesktopSettings.setGlassStyle(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Liquid Glass",
+            subtitle = "Translucent bars, popups and panels",
+            icon = Icons.Rounded.Layers,
+            checked = liquidGlass,
+            onCheckedChange = { DesktopSettings.setLiquidGlass(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Glass performance",
+            subtitle = "Lighter blur for smoother frames",
+            icon = Icons.Rounded.Speed,
+            checked = glassPerformance,
+            onCheckedChange = { DesktopSettings.setGlassPerformance(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Progressive top blur",
+            subtitle = "Softly blur content under the top edge",
+            icon = Icons.Rounded.BlurOn,
+            checked = progressiveBlur,
+            onCheckedChange = { DesktopSettings.setProgressiveBlur(it) },
+        )
+    }
+
+    SettingsCard("PLAYER") {
+        SettingsCardRow(
+            title = "Controller bar",
+            subtitle = "Style and position of playback controls",
+            icon = Icons.Rounded.PlayCircleOutline,
+            trailing = {
+                VetroCompactSegmentedPill(
+                    selected = barStyle,
+                    options = DesktopBarStyle.entries,
+                    labelFor = {
+                        when (it) {
+                            DesktopBarStyle.TOP_BAR -> "Top"
+                            DesktopBarStyle.FLOATING_BOTTOM_PILL -> "Floating"
+                            DesktopBarStyle.BOTTOM_DOCKED -> "Bottom"
+                        }
+                    },
+                    onSelect = { DesktopSettings.setBarStyle(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Now Playing layout",
+            subtitle = "Arrangement of artwork and controls",
+            icon = Icons.Rounded.Layers,
+            trailing = {
+                VetroCompactSegmentedPill(
+                    selected = playerLayout,
+                    options = DesktopPlayerLayout.entries,
+                    labelFor = { it.label },
+                    onSelect = { DesktopSettings.setPlayerLayout(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Artwork style",
+            subtitle = "Framed or immersive edge-to-edge cover",
+            icon = Icons.Rounded.Image,
+            trailing = {
+                VetroCompactSegmentedPill(
+                    selected = artworkStyle,
+                    options = ArtworkStyle.entries,
+                    labelFor = { it.name.replace('_', ' ').lowercase().replaceFirstChar { c -> c.uppercase() } },
+                    onSelect = { DesktopSettings.setArtworkStyle(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Seek bar style",
+            subtitle = "Classic line or audio waveform bar",
+            icon = Icons.Rounded.Tune,
+            trailing = {
+                VetroCompactSegmentedPill(
+                    selected = seekbarStyle,
+                    options = SeekbarStyle.entries,
+                    labelFor = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                    onSelect = { DesktopSettings.setSeekbarStyle(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Hide lyrics preview", "Hide inline lyric preview beneath controls", icon = Icons.Rounded.Lyrics, checked = hideLyricsPreview) { DesktopSettings.setHideLyricsPreview(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Hide player handle", "Hide the top grab pill in Now Playing", icon = Icons.Rounded.DragHandle, checked = hidePlayerHandle) { DesktopSettings.setHidePlayerHandle(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Hide volume bar", "Hide bottom volume slider in full player", icon = Icons.Rounded.VolumeUp, checked = hideVolumeBar) { DesktopSettings.setHideVolumeBar(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Show total duration", "Show total length instead of time remaining", icon = Icons.Rounded.Schedule, checked = showTotal) { DesktopSettings.setShowTotalDuration(it) }
+    }
+
+    SettingsCard("ARTWORK") {
+        SettingsToggleRow("Full-screen album & playlist cover", "Stretch artwork across detail page headers", icon = Icons.Rounded.Image, checked = fullBleedCover) { DesktopSettings.setFullBleedDetailArtwork(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Background gradient",
+            subtitle = "Colours taken from the cover art",
+            icon = Icons.Rounded.Gradient,
+            checked = detailPageGradient,
+            onCheckedChange = { DesktopSettings.setDetailPageGradient(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Animated cover art", "Play motion cover loops when available", icon = Icons.Rounded.AutoAwesome, checked = animatedCanvas) { DesktopSettings.setAnimatedCanvas(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Disable artist video", "Keep static portraits on artist headers", icon = Icons.Rounded.VideocamOff, checked = disableArtistVideo) { DesktopSettings.setDisableArtistVideo(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Artist signatures", "Show handwritten artist signatures when available", icon = Icons.Rounded.Draw, checked = signatureApiEnabled) { DesktopSettings.setSignatureApiEnabled(it) }
+        AnimatedVisibility(visible = signatureApiEnabled) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsRowDivider(startInset = 49)
+                SettingsCardRow(
+                    title = "Signature API URL",
+                    subtitle = "Default: https://artistsignature.velixir.run/",
+                    icon = Icons.Rounded.Link,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsInlineTextField(
+                                value = signatureUrlField,
+                                onValueChange = { signatureUrlField = it },
+                                placeholder = "https://artistsignature.velixir.run/",
+                                modifier = Modifier.width(210.dp),
+                            )
+                            SettingsPillButton("Save") {
+                                DesktopSettings.setSignatureApiUrl(signatureUrlField)
+                                controller.showToast("Saved artist signature link.")
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (showThemeStudio) {
+        val solidDialogBg = if (isSettingsDark()) Color(0xFF141416) else Color(0xFFF6F6F8)
+        val solidBorder = if (isSettingsDark()) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
+        val activeSpec = allThemes.firstOrNull { it.preset == preset } ?: allThemes.first()
+        val previewAccent = if (accentArgb != 0L) Color(accentArgb.toInt()) else activeSpec.accentDark
+        val previewBg = if (activeSpec.preferDark) activeSpec.darkBackground else activeSpec.lightBackground
+        val previewFg = if (activeSpec.preferDark) Color.White else Color(0xFF141416)
+        Dialog(onDismissRequest = { showThemeStudio = false }) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = solidDialogBg,
+                border = BorderStroke(0.8.dp, solidBorder),
+                modifier = Modifier.width(560.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(22.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Theme & accent", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        SettingsPillButton("Done", primary = true) { showThemeStudio = false }
+                    }
+                    // Live Theme Preview Card
+                    Surface(
+                        color = previewBg,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(0.75.dp, solidBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(if (spec.preferDark) spec.darkBackground else spec.lightBackground)
-                                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), CircleShape),
-                        )
-                        Column {
-                            Text(spec.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-                            Text(if (spec.preferDark) "Dark neutral" else "Light neutral", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            activeSpec.secondaryGlow.copy(alpha = 0.24f),
+                                            Color.Transparent,
+                                            previewAccent.copy(alpha = 0.20f),
+                                        ),
+                                    ),
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(activeSpec.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = previewFg)
+                                Text(
+                                    if (accentArgb == 0L) "Live preview · Match theme" else "Live preview · Custom accent",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = previewFg.copy(alpha = 0.72f),
+                                )
+                            }
+                            val pillLum = previewAccent.red * 0.299f + previewAccent.green * 0.587f + previewAccent.blue * 0.114f
+                            val pillFg = if (pillLum > 0.58f) Color(0xFF111114) else Color.White
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(previewAccent)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text("Playing", style = MaterialTheme.typography.labelSmall, color = pillFg, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    DesktopSettingsGroupCard("Color Themes & Custom Theme Studio") {
-        val coloredFamilies = remember { VetroThemeFamily.entries.filter { it != VetroThemeFamily.BASICS } }
-        val activeFamily = remember(preset) {
-            if (preset == VetroThemePreset.CUSTOM || preset.desktopSpec().family == VetroThemeFamily.BASICS) {
-                VetroThemeFamily.AURA
-            } else {
-                preset.desktopSpec().family
-            }
-        }
-        var selectedFamilyTab by remember { mutableStateOf(activeFamily) }
-        var showCustomTab by remember { mutableStateOf(preset == VetroThemePreset.CUSTOM) }
-
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            coloredFamilies.forEach { family ->
-                DesktopSelectablePill(family.label, selected = !showCustomTab && selectedFamilyTab == family) {
-                    showCustomTab = false
-                    selectedFamilyTab = family
-                }
-            }
-            DesktopSelectablePill("Custom Theme Studio", selected = showCustomTab) {
-                showCustomTab = true
-            }
-        }
-
-        if (!showCustomTab) {
-            val filtered = DESKTOP_VETRO_THEMES.filter { it.family == selectedFamilyTab }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                filtered.forEach { spec ->
-                    val selected = !followArt && preset == spec.preset
-                    Surface(
-                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.width(188.dp).clip(RoundedCornerShape(12.dp)).clickable {
-                            DesktopSettings.setFollowAlbumArt(false)
-                            DesktopSettings.setVetroThemePreset(spec.preset)
-                            DesktopSettings.setThemeMode(if (spec.preferDark) DesktopThemeMode.DARK else DesktopThemeMode.LIGHT)
-                        },
-                    ) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(listOf(spec.accentDark, spec.secondaryGlow))))
-                            Column {
-                                Text(spec.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-                                Text(if (spec.preferDark) "Dark base" else "Light base", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SettingsSectionLabel("COLOR THEMES")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        allThemes.forEach { spec ->
+                            val selected = !followArt && preset == spec.preset
+                            Surface(
+                                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else (if (isSettingsDark()) Color(0xFF1F1F23) else Color.White),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(if (selected) 1.5.dp else 0.7.dp, if (selected) MaterialTheme.colorScheme.primary else solidBorder),
+                                modifier = Modifier
+                                    .width(164.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        DesktopSettings.setFollowAlbumArt(false)
+                                        DesktopSettings.setVetroThemePreset(spec.preset)
+                                        DesktopSettings.setThemeMode(if (spec.preferDark) DesktopThemeMode.DARK else DesktopThemeMode.LIGHT)
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush.linearGradient(listOf(spec.accentDark, spec.secondaryGlow)))
+                                            .border(0.6.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                                    )
+                                    Text(
+                                        spec.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    SettingsSectionLabel("ACCENT OVERRIDE")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accentOptions.forEach { (argb, label) ->
+                            val selected = accentArgb == argb
+                            Surface(
+                                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else (if (isSettingsDark()) Color(0xFF1F1F23) else Color.White),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(if (selected) 1.5.dp else 0.7.dp, if (selected) MaterialTheme.colorScheme.primary else solidBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { DesktopSettings.setAccentColorArgb(argb) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(if (argb == 0L) activeSpec.accentDark else Color(argb.toInt())),
+                                    )
+                                    Text(label, style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }
                 }
             }
-        } else {
-            val previewBrush = Brush.linearGradient(
-                listOf(
-                    Color(customBackdrop.toInt()),
-                    Color(customSecondary.toInt()).copy(alpha = 0.7f),
-                    Color(customPrimary.toInt()).copy(alpha = 0.85f),
-                ),
-            )
+        }
+    }
+
+    if (showCustomStudio) {
+        val solidDialogBg = if (isSettingsDark()) Color(0xFF141416) else Color(0xFFF6F6F8)
+        val solidBorder = if (isSettingsDark()) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
+        var selectedSlot by remember { mutableStateOf(0) } // 0=Primary, 1=Secondary, 2=Backdrop
+        val activeSlotColor = when (selectedSlot) {
+            1 -> customSecondary
+            2 -> customBackdrop
+            else -> customPrimary
+        }
+        val activeHsv = remember(activeSlotColor) { argbToHsv(activeSlotColor) }
+        var brightness by remember(selectedSlot, activeSlotColor) { mutableStateOf(activeHsv[2]) }
+        val updateActiveSlot: (Long) -> Unit = { updated ->
+            DesktopSettings.setFollowAlbumArt(false)
+            when (selectedSlot) {
+                0 -> DesktopSettings.setCustomTheme(customDark, updated, customSecondary, customBackdrop)
+                1 -> DesktopSettings.setCustomTheme(customDark, customPrimary, updated, customBackdrop)
+                else -> DesktopSettings.setCustomTheme(customDark, customPrimary, customSecondary, updated)
+            }
+        }
+        Dialog(onDismissRequest = { showCustomStudio = false }) {
             Surface(
-                color = Color.Transparent,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(14.dp)).background(previewBrush),
+                shape = RoundedCornerShape(18.dp),
+                color = solidDialogBg,
+                border = BorderStroke(0.8.dp, solidBorder),
+                modifier = Modifier.width(460.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column {
-                        Text(
-                            "Live Custom Theme Studio",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            if (customDark) "Dark Canvas · Changes apply immediately" else "Light Canvas · Changes apply immediately",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.82f),
-                        )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Custom Theme Studio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        SettingsPillButton("Done", primary = true) { showCustomStudio = false }
                     }
-                    Surface(color = Color(customPrimary.toInt()), shape = CircleShape) {
-                        Text("Active Accent", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
-                    }
-                }
-            }
-            DesktopSettingsToggleRow("Dark Base Canvas", "Turn off for crisp airy light custom surfaces.", customDark) { isDark ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(isDark, customPrimary, customSecondary, customBackdrop)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(0xFFF97316L, 0xFF38BDF8L, 0xFFA855F7L, 0xFF10B981L, 0xFFE11D48L, 0xFFFACC15L, 0xFFEC4899L).forEach { argb ->
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color(argb.toInt()))
-                            .border(if (customPrimary == argb) 2.dp else 1.dp, Color.White, CircleShape)
-                            .clickable {
-                                DesktopSettings.setFollowAlbumArt(false)
-                                val (p, s, b) = generateDesktopLightThemeStops(argb)
-                                DesktopSettings.setCustomTheme(customDark, if (customDark) argb else p, if (customDark) argb else s, if (customDark) customBackdrop else b)
-                            },
+                    val previewBrush = Brush.linearGradient(
+                        listOf(
+                            Color(customBackdrop.toInt()),
+                            Color(customSecondary.toInt()).copy(alpha = 0.7f),
+                            Color(customPrimary.toInt()).copy(alpha = 0.85f),
+                        ),
                     )
-                }
-            }
-            CustomRgbSlidersRow("Primary Accent", customPrimary) { updated ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(customDark, updated, customSecondary, customBackdrop)
-            }
-            CustomRgbSlidersRow("Secondary Aura Glow", customSecondary) { updated ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(customDark, customPrimary, updated, customBackdrop)
-            }
-            CustomRgbSlidersRow("Backdrop Base Tint", customBackdrop) { updated ->
-                DesktopSettings.setFollowAlbumArt(false)
-                DesktopSettings.setCustomTheme(customDark, customPrimary, customSecondary, updated)
-            }
-        }
-    }
-
-    DesktopSettingsGroupCard("Accent Override & Typography") {
-        Text("Accent Override", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                0L to "Match Theme",
-                0xFF0A84FFL to "Vetro Blue",
-                0xFFFA2D48L to "Crimson",
-                0xFF10B981L to "Emerald",
-                0xFFA855F7L to "Violet",
-                0xFFF97316L to "Ember",
-                0xFFEC4899L to "Rose",
-                0xFF06B6D4L to "Cyan",
-                0xFFE5E7EBL to "Silver",
-            ).forEach { (argb, label) ->
-                val selected = accentArgb == argb
-                Surface(
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else glassContainerColor(),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { DesktopSettings.setAccentColorArgb(argb) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    val accentColor = Color(customPrimary.toInt())
+                    val accentLum = accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f
+                    val accentFg = if (accentLum > 0.58f) Color(0xFF111114) else Color.White
+                    Surface(
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(0.75.dp, settingsCardBorder()),
+                        modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp)).background(previewBrush),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(13.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (argb == 0L) Brush.linearGradient(listOf(preset.desktopSpec().accentDark, preset.desktopSpec().secondaryGlow))
-                                    else SolidColor(Color(argb.toInt())),
-                                ),
-                        )
-                        Text(label, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("App Font", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DesktopAppFont.entries.forEach { f ->
-                DesktopSelectablePill(f.label, selected = appFont == f) { DesktopSettings.setAppFont(f) }
-            }
-        }
-    }
-
-    DesktopSettingsGroupCard("Player Bar & Layout") {
-        Text("Music Controller Bar Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DesktopBarStyle.entries.forEach { option ->
-                val selected = barStyle == option
-                val cardShape = RoundedCornerShape(12.dp)
-                Surface(
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(0.24f),
-                    shape = cardShape,
-                    border = BorderStroke(
-                        if (selected) 1.5.dp else 0.75.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                    ),
-                    modifier = Modifier.fillMaxWidth().clip(cardShape).clickable {
-                        DesktopSettings.setBarStyle(option)
-                    },
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(option.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        Text(option.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("Now Playing Layout", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DesktopPlayerLayout.entries.forEach { option ->
-                val selected = playerLayout == option
-                val cardShape = RoundedCornerShape(12.dp)
-                Surface(
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(0.24f),
-                    shape = cardShape,
-                    border = BorderStroke(
-                        if (selected) 1.5.dp else 0.75.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                    ),
-                    modifier = Modifier.weight(1f).clip(cardShape).clickable {
-                        DesktopSettings.setPlayerLayout(option)
-                    },
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(option.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        Text(option.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text("Artwork Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ArtworkStyle.entries.forEach { style ->
-                DesktopSelectablePill(style.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }, artworkStyle == style) {
-                    DesktopSettings.setArtworkStyle(style)
-                }
-            }
-        }
-        Text("Seekbar Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SeekbarStyle.entries.forEach { s ->
-                DesktopSelectablePill(s.name.lowercase().replaceFirstChar { it.uppercase() }, seekbarStyle == s) {
-                    DesktopSettings.setSeekbarStyle(s)
-                }
-            }
-        }
-    }
-
-    DesktopSettingsGroupCard("Desktop App Icon") {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            DesktopLogo.entries.forEach { candidate ->
-                val selected = candidate == logo
-                Surface(
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassContainerColor(),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.width(184.dp).clip(RoundedCornerShape(12.dp)).clickable { DesktopSettings.setDesktopLogo(candidate) },
-                ) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        VetroDesktopLogoBadge(logo = candidate, modifier = Modifier.size(32.dp), cornerRadius = 8.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(candidate.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(candidate.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                if (customDark) "Dark canvas · Live preview" else "Light canvas · Live preview",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Surface(color = accentColor, shape = CircleShape) {
+                                Text("Accent", style = MaterialTheme.typography.labelSmall, color = accentFg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
                         }
                     }
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Dark base canvas", style = MaterialTheme.typography.bodyMedium)
+                        VetroIosSwitch(checked = customDark, onCheckedChange = { isDark ->
+                            DesktopSettings.setFollowAlbumArt(false)
+                            DesktopSettings.setCustomTheme(isDark, customPrimary, customSecondary, customBackdrop)
+                        })
+                    }
+                    // Target slot selector (Primary | Secondary | Backdrop)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        VetroCompactSegmentedPill(
+                            options = listOf(0, 1, 2),
+                            selected = selectedSlot,
+                            labelFor = { slot ->
+                                when (slot) {
+                                    0 -> "Primary"
+                                    1 -> "Secondary"
+                                    else -> "Backdrop"
+                                }
+                            },
+                            onSelect = { selectedSlot = it },
+                        )
+                    }
+                    // Interactive HSV Color Wheel
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        DesktopColorWheel(
+                            hue = activeHsv[0],
+                            saturation = activeHsv[1],
+                            brightness = brightness,
+                            size = 196.dp,
+                            onPick = { h, s ->
+                                updateActiveSlot(hsvToArgb(h, s, brightness))
+                            },
+                        )
+                    }
+                    // Brightness slider under wheel
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("Brightness", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(74.dp))
+                        VetroSlider(
+                            value = brightness,
+                            onValueChange = { v ->
+                                brightness = v.coerceIn(0f, 1f)
+                                updateActiveSlot(hsvToArgb(activeHsv[0], activeHsv[1], brightness))
+                            },
+                            valueRange = 0f..1f,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("${(brightness * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(34.dp))
+                    }
+                    // Quick preset swatches
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0xFFF97316L, 0xFF38BDF8L, 0xFFA855F7L, 0xFF10B981L, 0xFFE11D48L, 0xFFFACC15L, 0xFFEC4899L).forEach { argb ->
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb.toInt()))
+                                    .border(if (customPrimary == argb) 2.dp else 1.dp, Color.White, CircleShape)
+                                    .clickable {
+                                        DesktopSettings.setFollowAlbumArt(false)
+                                        val (p, s, b) = generateDesktopLightThemeStops(argb)
+                                        DesktopSettings.setCustomTheme(customDark, if (customDark) argb else p, if (customDark) argb else s, if (customDark) customBackdrop else b)
+                                    },
+                            )
+                        }
+                    }
+                    // Hex color code inputs below the color wheel
+                    CustomHexColorRow("Primary accent", customPrimary, selected = selectedSlot == 0, onSelect = { selectedSlot = 0 }) { updated ->
+                        DesktopSettings.setFollowAlbumArt(false)
+                        DesktopSettings.setCustomTheme(customDark, updated, customSecondary, customBackdrop)
+                    }
+                    CustomHexColorRow("Secondary aura", customSecondary, selected = selectedSlot == 1, onSelect = { selectedSlot = 1 }) { updated ->
+                        DesktopSettings.setFollowAlbumArt(false)
+                        DesktopSettings.setCustomTheme(customDark, customPrimary, updated, customBackdrop)
+                    }
+                    CustomHexColorRow("Backdrop tint", customBackdrop, selected = selectedSlot == 2, onSelect = { selectedSlot = 2 }) { updated ->
+                        DesktopSettings.setFollowAlbumArt(false)
+                        DesktopSettings.setCustomTheme(customDark, customPrimary, customSecondary, updated)
+                    }
                 }
             }
         }
     }
+}
 
-    DesktopSettingsGroupCard("Artwork & Player Display Options") {
-        DesktopSettingsToggleRow("Full-Screen Album & Playlist Cover", "Stretch artwork backdrops smoothly across detail headers.", fullBleedCover) {
-            DesktopSettings.setFullBleedDetailArtwork(it)
-        }
-        DesktopSettingsToggleRow("Album & Playlist Background Gradient", "Tint album and playlist page headers with colors sampled from cover art.", detailPageGradient) {
-            DesktopSettings.setDetailPageGradient(it)
-        }
-        DesktopSettingsToggleRow("Animated Cover Art", "Show motion cover loops when available.", animatedCanvas) {
-            DesktopSettings.setAnimatedCanvas(it)
-        }
-        DesktopSettingsToggleRow("Disable Artist Video", "Keep static high-res portraits instead of looping artist headers.", disableArtistVideo) {
-            DesktopSettings.setDisableArtistVideo(it)
-        }
-        DesktopSettingsToggleRow("Artist Signatures", "Show artist visual signatures in detail sheets when available.", signatureApiEnabled) {
-            DesktopSettings.setSignatureApiEnabled(it)
-        }
-        DesktopSettingsToggleRow("Reduce Animations", "Simplify motion transitions and aura movement.", reduceAnimation) {
-            DesktopSettings.setReduceAnimation(it)
-        }
-        DesktopSettingsToggleRow("Reduce Dynamic Blur", "Disable soft blur on inactive synced lyrics.", reduceDynamicBlur) {
-            DesktopSettings.setReduceDynamicBlur(it)
-        }
-        DesktopSettingsToggleRow("Disable Blend Effects", "Turn off ambient aura blending over canvases.", disableBlendEffects) {
-            DesktopSettings.setDisableBlendEffects(it)
-        }
-        DesktopSettingsToggleRow("Hide Lyrics Preview", "Hide compact inline lyrics preview under controls.", hideLyricsPreview) {
-            DesktopSettings.setHideLyricsPreview(it)
-        }
-        DesktopSettingsToggleRow("Hide Player Handle", "Hide subtle top grab pill inside Now Playing.", hidePlayerHandle) {
-            DesktopSettings.setHidePlayerHandle(it)
-        }
-        DesktopSettingsToggleRow("Hide Volume Bar in Preview", "Minimal player layout hiding bottom sound bar.", hideVolumeBar) {
-            DesktopSettings.setHideVolumeBar(it)
+private fun argbToHsv(argb: Long): FloatArray {
+    val c = Color(argb.toInt())
+    val hsv = FloatArray(3)
+    java.awt.Color.RGBtoHSB(
+        (c.red * 255f).toInt().coerceIn(0, 255),
+        (c.green * 255f).toInt().coerceIn(0, 255),
+        (c.blue * 255f).toInt().coerceIn(0, 255),
+        hsv,
+    )
+    hsv[0] = (hsv[0] * 360f).coerceIn(0f, 360f)
+    return hsv
+}
+
+private fun hsvToArgb(hueDeg: Float, sat: Float, value: Float): Long {
+    val rgb = java.awt.Color.HSBtoRGB(
+        ((hueDeg % 360f) + 360f) % 360f / 360f,
+        sat.coerceIn(0f, 1f),
+        value.coerceIn(0f, 1f),
+    )
+    return (0xFF000000L or (rgb.toLong() and 0x00FFFFFFL))
+}
+
+@Composable
+private fun DesktopColorWheel(
+    hue: Float,
+    saturation: Float,
+    brightness: Float,
+    size: androidx.compose.ui.unit.Dp,
+    onPick: (hueDeg: Float, sat: Float) -> Unit,
+) {
+    val hueColors = remember {
+        listOf(
+            Color(0xFFFF0000),
+            Color(0xFFFFFF00),
+            Color(0xFF00FF00),
+            Color(0xFF00FFFF),
+            Color(0xFF0000FF),
+            Color(0xFFFF00FF),
+            Color(0xFFFF0000),
+        )
+    }
+    fun handlePos(pos: Offset, canvasWidth: Float, canvasHeight: Float) {
+        val cx = canvasWidth / 2f
+        val cy = canvasHeight / 2f
+        val radius = minOf(cx, cy).coerceAtLeast(1f)
+        val dx = pos.x - cx
+        val dy = pos.y - cy
+        val dist = hypot(dx, dy).coerceAtMost(radius)
+        val angle = (atan2(dy, dx) * 180.0 / PI).toFloat()
+        val normHue = (angle + 360f) % 360f
+        onPick(normHue, (dist / radius).coerceIn(0f, 1f))
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .pointerInput(Unit) {
+                detectTapGestures { pos -> handlePos(pos, this.size.width.toFloat(), this.size.height.toFloat()) }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    handlePos(change.position, this.size.width.toFloat(), this.size.height.toFloat())
+                }
+            },
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = minOf(this.size.width, this.size.height) / 2f
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
+            drawCircle(brush = Brush.sweepGradient(hueColors, center = center), radius = r, center = center)
+            drawCircle(
+                brush = Brush.radialGradient(listOf(Color.White, Color.Transparent), center = center, radius = r),
+                radius = r,
+                center = center,
+            )
+            if (brightness < 0.99f) {
+                drawCircle(color = Color.Black.copy(alpha = (1f - brightness).coerceIn(0f, 0.9f)), radius = r, center = center)
+            }
+            drawCircle(color = Color.White.copy(alpha = 0.25f), radius = r, center = center, style = Stroke(1.5f))
+            // Selection thumb
+            val rad = hue * PI.toFloat() / 180f
+            val tx = center.x + cos(rad) * saturation * r
+            val ty = center.y + sin(rad) * saturation * r
+            val thumbCenter = Offset(tx, ty)
+            drawCircle(color = Color(hsvToArgb(hue, saturation, brightness).toInt()), radius = 10f, center = thumbCenter)
+            drawCircle(color = Color.White, radius = 10f, center = thumbCenter, style = Stroke(3f))
+            drawCircle(color = Color.Black.copy(alpha = 0.45f), radius = 12f, center = thumbCenter, style = Stroke(1.5f))
         }
     }
 }
 
 @Composable
-private fun PerformanceSettingsSection(controller: DesktopAppController) {
+private fun CustomHexColorRow(
+    label: String,
+    argb: Long,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onChange: (Long) -> Unit,
+) {
+    val hexFormatted = remember(argb) { String.format("#%06X", (argb and 0xFFFFFFL).toInt()) }
+    var text by remember(hexFormatted) { mutableStateOf(hexFormatted) }
+    val dark = isSettingsDark()
+    val border = if (selected) MaterialTheme.colorScheme.primary else if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)
+    val bg = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else if (dark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.03f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
+            .border(if (selected) 1.dp else 0.7.dp, border, RoundedCornerShape(10.dp))
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(Color(argb.toInt()))
+                .border(0.8.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+        )
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        BasicTextField(
+            value = text,
+            onValueChange = { raw ->
+                val cleaned = raw.uppercase(Locale.US).filter { it == '#' || it in '0'..'9' || it in 'A'..'F' }.take(7)
+                text = cleaned
+                val digits = cleaned.removePrefix("#")
+                if (digits.length == 6) {
+                    digits.toLongOrNull(16)?.let { onChange(0xFF000000L or it) }
+                }
+            },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium),
+            modifier = Modifier
+                .width(84.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(if (dark) Color.Black.copy(alpha = 0.35f) else Color.White)
+                .border(0.7.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+        )
+    }
+}
+
+// ---------- Performance ----------
+
+@Composable
+private fun PerformanceSettingsSection() {
     val reduceAnim by DesktopSettings.reduceAnimation.collectAsState()
     val reduceBlur by DesktopSettings.reduceDynamicBlur.collectAsState()
     val disableBlend by DesktopSettings.disableBlendEffects.collectAsState()
     val miniOnTop by DesktopSettings.miniPlayerAlwaysOnTop.collectAsState()
     val taskbarControls by DesktopSettings.taskbarControlsEnabled.collectAsState()
+    val nerdStats by DesktopSettings.showNerdStats.collectAsState()
 
-    DesktopSettingsGroupCard("Motion, Effects & Desktop Windowing") {
-        DesktopSettingsToggleRow("Reduce Animations", "Simplify ambient aura movement and transitions.", reduceAnim) {
-            DesktopSettings.setReduceAnimation(it)
-        }
-        DesktopSettingsToggleRow("Reduce Dynamic Blur", "Disable soft blur on inactive synced lyrics for crisp flat text.", reduceBlur) {
-            DesktopSettings.setReduceDynamicBlur(it)
-        }
-        DesktopSettingsToggleRow("Disable Blend Effects", "Turn off expensive backdrop color blending.", disableBlend) {
-            DesktopSettings.setDisableBlendEffects(it)
-        }
-        DesktopSettingsToggleRow("Floating Mini Player Always on Top", "Keep Mini Player above browser and work windows.", miniOnTop) {
-            DesktopSettings.setMiniPlayerAlwaysOnTop(it)
-        }
-        DesktopSettingsToggleRow("Windows Taskbar Thumbnail Mini Controls", "Show Like ♥, Previous, Play/Pause, Next when hovering taskbar preview.", taskbarControls) {
-            DesktopSettings.setTaskbarControlsEnabled(it)
-            controller.showToast("Taskbar toolbar setting updated.")
-        }
-    }
-}
-
-@Composable
-private fun LocalMusicSettingsSection(controller: DesktopAppController) {
-    val folders by DesktopSettings.localMusicFolders.collectAsState()
-    var newFolder by remember { mutableStateOf("") }
-
-    DesktopSettingsGroupCard("Local Music & Media Directories") {
-        Text(
-            text = "Add desktop music folders or open ~/.vetrowave where your session & configuration reside.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SettingsCard("RENDERING") {
+        SettingsToggleRow(
+            title = "Reduce animations",
+            subtitle = "Simplify ambient aura movement and transitions",
+            icon = Icons.Rounded.Speed,
+            checked = reduceAnim,
+            onCheckedChange = { DesktopSettings.setReduceAnimation(it) },
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = newFolder,
-                onValueChange = { newFolder = it },
-                singleLine = true,
-                label = { Text("Music Folder Path (e.g. C:\\Users\\...\\Music)") },
-                modifier = Modifier.weight(1f),
-            )
-            Button(onClick = {
-                if (newFolder.isNotBlank()) {
-                    DesktopSettings.addLocalMusicFolder(newFolder)
-                    newFolder = ""
-                }
-            }) { Text("Add") }
-        }
-        folders.forEach { folder ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(glassContainerColor(0.24f)).padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(folder, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                IconButton(onClick = { DesktopSettings.removeLocalMusicFolder(folder) }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Remove", modifier = Modifier.size(16.dp))
-                }
-            }
-        }
-        OutlinedButton(onClick = { openLocalFolder(DesktopSettings.homeDir.absolutePath, controller) }) {
-            Text("Open App Data Folder (${DesktopSettings.homeDir.absolutePath})")
-        }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Reduce dynamic blur",
+            subtitle = "Disable soft blur on inactive synced lyrics",
+            icon = Icons.Rounded.BlurOn,
+            checked = reduceBlur,
+            onCheckedChange = { DesktopSettings.setReduceDynamicBlur(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Disable blend effects",
+            subtitle = "Turn off expensive backdrop colour blending",
+            icon = Icons.Rounded.Layers,
+            checked = disableBlend,
+            onCheckedChange = { DesktopSettings.setDisableBlendEffects(it) },
+        )
+    }
+
+    SettingsCard("DESKTOP") {
+        SettingsToggleRow(
+            title = "Floating Mini Player always on top",
+            subtitle = "Keep Mini Player above other windows",
+            icon = Icons.Rounded.Window,
+            checked = miniOnTop,
+            onCheckedChange = { DesktopSettings.setMiniPlayerAlwaysOnTop(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Windows taskbar thumbnail controls",
+            subtitle = "Show Like, Previous, Play/Pause and Next on hover",
+            icon = Icons.Rounded.PlayCircleOutline,
+            checked = taskbarControls,
+            onCheckedChange = { DesktopSettings.setTaskbarControlsEnabled(it) },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Show Stats for Nerds",
+            subtitle = "Show codec, sample rate, videoId and diagnostics",
+            icon = Icons.Rounded.Tune,
+            checked = nerdStats,
+            onCheckedChange = { DesktopSettings.setShowNerdStats(it) },
+        )
     }
 }
 
+// ---------- General (Language + Content + Network) ----------
+
 @Composable
-private fun NetworkSettingsSection(controller: DesktopAppController) {
-    val directWifi by DesktopSettings.directStreamWifiOnly.collectAsState()
+private fun GeneralAppSettingsSection(controller: DesktopAppController) {
+    val appLanguage by DesktopSettings.appLanguage.collectAsState()
+    val translationLang by DesktopSettings.translationLanguage.collectAsState()
+    val explicitFilter by DesktopSettings.explicitContentFilter.collectAsState()
+    val showBestPart by DesktopSettings.showBestPart.collectAsState()
+    val showHistory by DesktopSettings.showQueueHistory.collectAsState()
+    val spotifyCanvas by DesktopSettings.spotifyCanvasEnabled.collectAsState()
     val metered by DesktopSettings.meteredConnection.collectAsState()
     val proxyEnabled by DesktopSettings.proxyEnabled.collectAsState()
     val proxyHost by DesktopSettings.proxyHost.collectAsState()
     val proxyPort by DesktopSettings.proxyPort.collectAsState()
-
     var hostField by remember(proxyHost) { mutableStateOf(proxyHost) }
     var portField by remember(proxyPort) { mutableStateOf(proxyPort.toString()) }
+    val uiLang = DesktopL10n.activeLang()
 
-    DesktopSettingsGroupCard("Streaming Network & Proxy") {
-        DesktopSettingsToggleRow("Direct Stream on Wi-Fi", "Use full-rate connections without bandwidth throttling.", directWifi) {
-            DesktopSettings.setDirectStreamWifiOnly(it)
-        }
-        DesktopSettingsToggleRow("Metered Connection Guard", "Step down artwork and stream size when on hotspot/metered networks.", metered) {
-            DesktopSettings.setMeteredConnection(it)
-        }
-        DesktopSettingsToggleRow("Use Custom HTTP Proxy", "Route desktop API requests through an explicit HTTP host & port.", proxyEnabled) {
-            DesktopSettings.setProxy(it, hostField, portField.toIntOrNull() ?: 8080)
-        }
-        if (proxyEnabled) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = hostField, onValueChange = { hostField = it }, label = { Text("Proxy Host") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = portField, onValueChange = { portField = it }, label = { Text("Port") }, singleLine = true, modifier = Modifier.width(120.dp))
-            }
-            Button(onClick = {
-                DesktopSettings.setProxy(true, hostField, portField.toIntOrNull() ?: 8080)
-                controller.showToast("Saved proxy configuration.")
-            }) { Text("Save Proxy") }
-        }
+    SettingsCard("LANGUAGE") {
+        SettingsCardRow(
+            title = DesktopL10n.t(uiLang, "lang_interface"),
+            icon = Icons.Rounded.Language,
+            trailing = {
+                val langOptions = listOf("System Default", "English", "Hindi", "Spanish", "Portuguese", "French", "Russian", "German", "Japanese", "Korean")
+                VetroDropdown(
+                    selected = langOptions.firstOrNull { it == appLanguage } ?: langOptions.first(),
+                    options = langOptions,
+                    labelFor = { it },
+                    onSelect = { DesktopSettings.setAppLanguage(it) },
+                )
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = DesktopL10n.t(uiLang, "lang_lyrics_default"),
+            icon = Icons.Rounded.Translate,
+            trailing = {
+                val trOptions = listOf(
+                    "" to DesktopL10n.t(uiLang, "lang_original_only"),
+                    "en" to "English",
+                    "hi" to "Hindi",
+                    "es" to "Spanish",
+                    "pt" to "Portuguese",
+                    "fr" to "French",
+                    "ja" to "Japanese",
+                    "ko" to "Korean",
+                )
+                VetroDropdown(
+                    selected = trOptions.firstOrNull { it.first == translationLang } ?: trOptions.first(),
+                    options = trOptions,
+                    labelFor = { it.second },
+                    onSelect = { DesktopSettings.setTranslationLanguage(it.first) },
+                )
+            },
+        )
     }
 
-    val wifiRunning by DesktopWifiAndConnect.running.collectAsState()
-    val wifiUrl by DesktopWifiAndConnect.url.collectAsState()
-    val stagedFiles by DesktopWifiAndConnect.stagedFiles.collectAsState()
-    val peers by DesktopWifiAndConnect.nearbyPeers.collectAsState()
-    val discovering by DesktopWifiAndConnect.discovering.collectAsState()
-    val transferring by DesktopWifiAndConnect.transferring.collectAsState()
-    val receivedFiles by DesktopWifiAndConnect.receivedFiles.collectAsState()
+    SettingsCard("CONTENT") {
+        SettingsToggleRow("Filter explicit tracks", "Hide explicit tracks where marked", icon = Icons.Rounded.VisibilityOff, checked = explicitFilter) { DesktopSettings.setExplicitContentFilter(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Highlight track best part badges", "Mark chorus and replay highlights", icon = Icons.Rounded.AutoAwesome, checked = showBestPart) { DesktopSettings.setShowBestPart(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Keep queue & playback history", "Show History tab alongside Playing Next", icon = Icons.Rounded.History, checked = showHistory) { DesktopSettings.setShowQueueHistory(it) }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow("Animated Canvas artwork loops", "Load looping Spotify Canvas when connected", icon = Icons.Rounded.Image, checked = spotifyCanvas) { DesktopSettings.setSpotifyCanvasEnabled(it) }
+    }
 
-    DesktopSettingsGroupCard("Offline Wi-Fi File Transfer & VetroWave Connect LAN") {
-        Text(
-            text = if (wifiRunning && wifiUrl != null) {
-                "Active on $wifiUrl · Same Wi-Fi/Hotspot offline transfer & remote playback control"
-            } else {
-                "Transfer music offline with VetroWave Android and allow local network remote control."
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SettingsCard("NETWORK") {
+        SettingsToggleRow(
+            title = "Metered connection guard",
+            subtitle = "Step down artwork and stream size on hotspots",
+            icon = Icons.Rounded.NetworkCheck,
+            checked = metered,
+            onCheckedChange = { DesktopSettings.setMeteredConnection(it) },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                if (wifiRunning) DesktopWifiAndConnect.stop() else DesktopWifiAndConnect.start(controller)
-            }) {
-                Text(if (wifiRunning) "Stop LAN Host" else "Start LAN Host")
-            }
-            OutlinedButton(
-                onClick = { DesktopWifiAndConnect.discoverPeers() },
-                enabled = !discovering,
-            ) {
-                Text(if (discovering) "Searching..." else "Search Nearby Phones")
-            }
-            OutlinedButton(onClick = {
-                val chooser = JFileChooser().apply { isMultiSelectionEnabled = true }
-                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                    DesktopWifiAndConnect.stageFiles(chooser.selectedFiles.toList())
-                }
-            }) {
-                Text("Select Tracks to Send (${stagedFiles.size})")
-            }
-            OutlinedButton(onClick = { openLocalFolder(DesktopWifiAndConnect.receivedDir.absolutePath, controller) }) {
-                Text("Show Received (${receivedFiles.size})")
-            }
-        }
-        peers.forEach { peer ->
-            Surface(
-                color = glassContainerColor(0.24f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(peer.deviceName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Text("${peer.files.size} tracks staged · ${peer.baseUrl}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (stagedFiles.isNotEmpty()) {
-                            Button(
-                                onClick = {
-                                    DesktopWifiAndConnect.pushStagedToPeer(peer) { sent, total ->
-                                        controller.showToast("Sent $sent/$total tracks to ${peer.deviceName}")
-                                    }
-                                },
-                                enabled = !transferring,
-                            ) { Text("Send Staged") }
+        SettingsRowDivider(startInset = 49)
+        SettingsToggleRow(
+            title = "Use custom HTTP proxy",
+            subtitle = "Route desktop API requests through host & port",
+            icon = Icons.Rounded.Wifi,
+            checked = proxyEnabled,
+            onCheckedChange = { DesktopSettings.setProxy(it, hostField, portField.toIntOrNull() ?: 8080) },
+        )
+        AnimatedVisibility(visible = proxyEnabled) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsRowDivider()
+                SettingsCardRow(
+                    title = "Proxy address",
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsInlineTextField(hostField, { hostField = it }, "Host", Modifier.width(150.dp))
+                            SettingsInlineTextField(portField, { portField = it.filter(Char::isDigit).take(5) }, "Port", Modifier.width(74.dp))
+                            SettingsPillButton("Save") {
+                                DesktopSettings.setProxy(true, hostField, portField.toIntOrNull() ?: 8080)
+                                controller.showToast("Saved HTTP proxy settings.")
+                            }
                         }
-                        if (peer.files.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = {
-                                    DesktopWifiAndConnect.pullAllFromPeer(peer) { saved, total ->
-                                        controller.showToast("Saved $saved/$total tracks to Music/VetroWave")
-                                    }
-                                },
-                                enabled = !transferring,
-                            ) { Text("Receive All (${peer.files.size})") }
-                        }
-                    }
-                }
-            }
-        }
-        if (receivedFiles.isNotEmpty()) {
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-            Text("Received Folder (Music/VetroWave · Newest First)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            receivedFiles.take(6).forEachIndexed { idx, f ->
-                Text("${idx + 1}. ${f.file.name} · ${(f.sizeBytes / 1024L).coerceAtLeast(1L)} KB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                    },
+                )
             }
         }
     }
 }
+
+// ---------- Downloads & Storage ----------
+
+@Composable
+private fun DownloadsAndStorageSection(controller: DesktopAppController) {
+    val quality by DesktopSettings.audioQuality.collectAsState()
+    val folders by DesktopSettings.localMusicFolders.collectAsState()
+    var newFolder by remember { mutableStateOf("") }
+
+    SettingsCard("DOWNLOADS") {
+        SettingsCardRow(
+            title = "Download quality",
+            subtitle = "Used for offline audio caching and saved tracks",
+            icon = Icons.Rounded.Download,
+            trailing = {
+                val options = listOf(
+                    AudioQuality.LOW to "Low (~64 kbps)",
+                    AudioQuality.MEDIUM to "Medium (~171 kbps)",
+                    AudioQuality.HIGH to "High (Best)",
+                )
+                VetroDropdown(
+                    selected = options.firstOrNull { it.first == quality } ?: options.last(),
+                    options = options,
+                    labelFor = { it.second },
+                    onSelect = { DesktopSettings.setAudioQuality(it.first) },
+                )
+            },
+        )
+        val downloadsDir = java.io.File(System.getProperty("user.home"), "Music${java.io.File.separator}VetroWave")
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Storage location",
+            subtitle = downloadsDir.absolutePath,
+            icon = Icons.Rounded.Storage,
+            trailing = {
+                SettingsPillButton("Open folder") {
+                    downloadsDir.mkdirs()
+                    openLocalFolder(downloadsDir.absolutePath, controller)
+                }
+            },
+        )
+    }
+
+    SettingsCard("LOCAL MUSIC") {
+        SettingsCardRow(
+            title = "Add music folder",
+            icon = Icons.Rounded.Folder,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsInlineTextField(
+                        value = newFolder,
+                        onValueChange = { newFolder = it },
+                        placeholder = "${System.getProperty("user.home")}\\Music",
+                        modifier = Modifier.width(200.dp),
+                    )
+                    SettingsPillButton("Browse…") {
+                        javax.swing.SwingUtilities.invokeLater {
+                            runCatching {
+                                javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName())
+                            }
+                            val startDir = java.io.File(System.getProperty("user.home"), "Music").takeIf { it.isDirectory }
+                                ?: java.io.File(System.getProperty("user.home"))
+                            val chooser = javax.swing.JFileChooser(startDir).apply {
+                                dialogTitle = "Select Music Folder"
+                                fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                                isAcceptAllFileFilterUsed = false
+                            }
+                            if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) {
+                                val selected = chooser.selectedFile
+                                if (selected != null && selected.isDirectory) {
+                                    DesktopSettings.addLocalMusicFolder(selected.absolutePath)
+                                    controller.showToast("Added folder: ${selected.name}")
+                                }
+                            }
+                        }
+                    }
+                    SettingsPillButton("Add", enabled = newFolder.isNotBlank()) {
+                        DesktopSettings.addLocalMusicFolder(newFolder)
+                        newFolder = ""
+                    }
+                }
+            },
+        )
+        folders.forEach { folder ->
+            SettingsRowDivider(startInset = 49)
+            SettingsCardRow(
+                title = folder,
+                icon = Icons.Rounded.FolderOpen,
+                trailing = {
+                    IconButton(onClick = { DesktopSettings.removeLocalMusicFolder(folder) }, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "Remove", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+            )
+        }
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "App data folder",
+            subtitle = DesktopSettings.homeDir.absolutePath,
+            icon = Icons.Rounded.FolderOpen,
+            trailing = {
+                SettingsPillButton("Open") { openLocalFolder(DesktopSettings.homeDir.absolutePath, controller) }
+            },
+        )
+    }
+}
+
+// ---------- Backup & Restore ----------
 
 @Composable
 private fun BackupRestoreSection(controller: DesktopAppController) {
-    DesktopSettingsGroupCard("Settings Backup, Restore & Cleanup") {
-        Text(
-            text = "Copy your complete VetroWave Desktop profile & custom theme JSON to clipboard or restore from clipboard.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SettingsCard("BACKUP & RESTORE") {
+        SettingsCardRow(
+            title = "Export settings",
+            subtitle = "Copy full VetroWave settings JSON to clipboard",
+            icon = Icons.Rounded.Backup,
+            trailing = {
+                SettingsPillButton("Export") {
+                    val json = DesktopSettings.exportConfigJson()
+                    runCatching {
+                        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(json), null)
+                    }
+                    controller.showToast("Exported VetroWave settings JSON to clipboard.")
+                }
+            },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = {
-                val exported = DesktopSettings.exportConfigJson()
-                runCatching {
-                    Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(exported), null)
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Restore from clipboard",
+            subtitle = "Import a previously exported settings JSON",
+            icon = Icons.Rounded.Restore,
+            trailing = {
+                SettingsPillButton("Restore") {
+                    val clip = runCatching {
+                        Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String
+                    }.getOrNull().orEmpty()
+                    val ok = DesktopSettings.importConfigJson(clip)
+                    controller.showToast(if (ok) "Restored settings from clipboard JSON." else "Clipboard did not contain valid VetroWave JSON.")
                 }
-                controller.showToast("Copied full settings JSON to clipboard.")
-            }) { Text("Export Settings JSON") }
-
-            OutlinedButton(onClick = {
-                val raw = runCatching {
-                    Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String
-                }.getOrNull().orEmpty()
-                if (raw.isNotBlank() && DesktopSettings.importConfigJson(raw)) {
-                    controller.showToast("Imported settings JSON cleanly.")
-                } else {
-                    controller.showToast("Clipboard does not contain valid VetroWave settings JSON.")
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Clear search history",
+            subtitle = "Remove saved recent searches",
+            icon = Icons.Rounded.History,
+            trailing = {
+                SettingsPillButton("Clear") {
+                    DesktopSettings.clearSavedPlaybackSession()
+                    controller.showToast("Cleared saved search & session.")
                 }
-            }) { Text("Restore From Clipboard JSON") }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = {
-                controller.clearSearchHistory()
-                controller.showToast("Cleared search history.")
-            }) { Text("Clear Search History") }
-            OutlinedButton(onClick = {
-                DesktopSettings.clearSavedPlaybackSession()
-                controller.showToast("Cleared saved last session.")
-            }) { Text("Clear Saved Last Track") }
-        }
+            },
+        )
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "Clear saved last track",
+            subtitle = "Forget last played song on next launch",
+            icon = Icons.Rounded.Delete,
+            trailing = {
+                SettingsPillButton("Clear") {
+                    DesktopSettings.clearSavedPlaybackSession()
+                    controller.showToast("Cleared saved last playback track.")
+                }
+            },
+        )
     }
 }
 
-@Composable
-private fun MiscellaneousSettingsSection(controller: DesktopAppController) {
-    val syncedLyrics by DesktopSettings.syncedLyrics.collectAsState()
-    val lyricsBlur by DesktopSettings.lyricsBlur.collectAsState()
-    val hideLyricsPreview by DesktopSettings.hideLyricsPreview.collectAsState()
-    val hideVolumeBar by DesktopSettings.hideVolumeBar.collectAsState()
-    val hideHandle by DesktopSettings.hidePlayerHandle.collectAsState()
-    val showTotal by DesktopSettings.showTotalDuration.collectAsState()
-    val nerdStats by DesktopSettings.showNerdStats.collectAsState()
-
-    DesktopSettingsGroupCard("Player Polish & Miscellaneous") {
-        DesktopSettingsToggleRow("Word-by-Word Synced Lyrics", "Enable syllable highlight timing and smooth auto-scroll.", syncedLyrics) {
-            DesktopSettings.setSyncedLyrics(it)
-        }
-        DesktopSettingsToggleRow("Blur Inactive Lyric Lines", "Apple Music depth focus blur on surrounding verses.", lyricsBlur) {
-            DesktopSettings.setLyricsBlur(it)
-        }
-        DesktopSettingsToggleRow("Hide Mini Lyrics Preview Bar", "Hide compact 1-line lyrics preview on standard Now Playing view.", hideLyricsPreview) {
-            DesktopSettings.setHideLyricsPreview(it)
-        }
-        DesktopSettingsToggleRow("Show Total Duration Instead of Remaining", "Switch timeline right label from -remaining to total length.", showTotal) {
-            DesktopSettings.setShowTotalDuration(it)
-        }
-        DesktopSettingsToggleRow("Hide Volume Bar in Full Player", "Minimal look inside fullscreen Now Playing.", hideVolumeBar) {
-            DesktopSettings.setHideVolumeBar(it)
-        }
-        DesktopSettingsToggleRow("Hide Top Player Handle", "Hide subtle grab pill inside full-screen player.", hideHandle) {
-            DesktopSettings.setHidePlayerHandle(it)
-        }
-        DesktopSettingsToggleRow("Show Stats for Nerds", "Show codec, sample rate, videoId, and stream diagnostics in player.", nerdStats) {
-            DesktopSettings.setShowNerdStats(it)
-        }
-    }
-}
+// ---------- Updates ----------
 
 @Composable
 private fun UpdatesAboutSection(controller: DesktopAppController) {
-    val currentVersion = controller.currentAppVersion
     val scope = rememberCoroutineScope()
+    val currentVersion = "2.1.0"
     var checking by remember { mutableStateOf(false) }
-    var checkedOnce by remember { mutableStateOf(false) }
-    var checkError by remember { mutableStateOf<String?>(null) }
-    val latestRelease by controller.availableUpdate.collectAsState()
+    var latestInfo by remember { mutableStateOf<String?>(null) }
 
     fun checkGitHubUpdates() {
-        if (checking) return
         checking = true
-        checkError = null
         scope.launch {
-            val result = controller.fetchLatestDesktopRelease()
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val req = Request.Builder()
+                        .url("https://api.github.com/repos/priyanshuujoshi/VetroWave-Desktop/releases/latest")
+                        .header("Accept", "application/vnd.github+json")
+                        .build()
+                    Http.client.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                        val obj = Json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject
+                        val tag = obj["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val assets = obj["assets"]?.jsonArray?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }.orEmpty()
+                        tag to assets
+                    }
+                }
+            }
+            res.onSuccess { (tag, assets) ->
+                latestInfo = if (tag.isNotBlank()) "Latest: $tag (${assets.size} files)" else "Up to date"
+            }.onFailure {
+                latestInfo = "Could not reach GitHub releases (${it.message ?: "offline"})."
+            }
             checking = false
-            checkedOnce = true
-            result.onSuccess { rel ->
-                controller.availableUpdate.value = rel
-                if (rel != null && controller.compareSemverVersion(rel.version, currentVersion) > 0) {
-                    controller.updatePopupVisible.value = true
-                } else {
-                    controller.showToast("VetroWave Desktop ($currentVersion) is up to date.")
-                }
-            }.onFailure { err ->
-                checkError = err.message ?: "Unable to check GitHub updates"
-            }
         }
     }
 
-    val uiLang = DesktopL10n.activeLang()
-    DesktopSettingsGroupCard(DesktopL10n.t(uiLang, "updates_title")) {
-        Text("VetroWave Desktop $currentVersion", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-        Text(
-            text = "Audio runs through ffmpeg to Java Sound 48 kHz / 16-bit stereo PCM. Licensed under GNU GPL-3.0.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        val rel = latestRelease
-        if (rel != null) {
-            val isNewer = controller.compareSemverVersion(rel.version, currentVersion) > 0
-            Text(
-                text = if (isNewer) DesktopL10n.f(uiLang, "updates_available", rel.version) else DesktopL10n.f(uiLang, "updates_uptodate", rel.version),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (isNewer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else if (checkedOnce && checkError == null) {
-            Text(
-                text = DesktopL10n.f(uiLang, "updates_uptodate", currentVersion),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (checkError != null) {
-            Text(
-                text = "Check failed: $checkError",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { checkGitHubUpdates() }, enabled = !checking) {
-                if (checking) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+    SettingsCard("VERSION") {
+        SettingsCardRow(
+            title = "VetroWave Desktop $currentVersion",
+            subtitle = latestInfo ?: "Desktop edition · GPL-3.0",
+            icon = Icons.Rounded.SystemUpdate,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (checking) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    }
+                    SettingsPillButton("Check", primary = true, enabled = !checking) { checkGitHubUpdates() }
                 }
-                Spacer(Modifier.width(6.dp))
-                Text(if (checking) DesktopL10n.t(uiLang, "updates_checking") else DesktopL10n.t(uiLang, "updates_check_btn"))
-            }
-            if (rel != null && controller.compareSemverVersion(rel.version, currentVersion) > 0) {
-                OutlinedButton(onClick = { controller.updatePopupVisible.value = true }) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(DesktopL10n.t(uiLang, "updates_open_popup"))
-                }
-            } else {
-                OutlinedButton(onClick = { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") }) {
-                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(DesktopL10n.t(uiLang, "updates_open_github"))
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text(DesktopL10n.f(uiLang, "whats_new_in", currentVersion), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-        Text(
-            text = "• Vio (Beta) Desktop Voice Assistant: Upgraded hands-free wake detection with ring-buffer pre-roll, music-vocal lyric guard, guided 5-phrase calibration, Natural Cloud / 187+ Piper Windows / OpenAI / Gemini / Windows voices, and full multilingual song title announcements (Hindi, Urdu, Spanish, Portuguese, French, Arabic & English)\n" +
-                "• Full App Localization: Switching Interface Language now dynamically updates Sidebar navigation, Settings categories, Updates, and Vio onboarding & overlay prompts across English, Hindi, Spanish, Portuguese, French, Russian & German\n" +
-                "• Clean Concise Song Announcements & Smart Playback: Plays songs, artists, liked songs, playlists & sleep timers with concise \"Playing [Song Name]\" confirmations and 5s no-command auto-close",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            },
         )
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text(
-            text = "Credits: Built on GNU GPL-3.0 open-source audio, Kotlin Multiplatform, and Compose Desktop foundations.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "What's new",
+            subtitle = "View recent release highlights",
+            icon = Icons.Rounded.AutoAwesome,
+            trailing = {
+                SettingsPillButton("Open") { controller.updatePopupVisible.value = true }
+            },
         )
-        Text(
-            text = "Disclaimer: VetroWave has no association with Google, YouTube, Apple, or any streaming service trademarks referenced for user interoperability.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SettingsRowDivider(startInset = 49)
+        SettingsCardRow(
+            title = "GitHub releases",
+            subtitle = "Download installers manually",
+            icon = Icons.Rounded.OpenInBrowser,
+            trailing = {
+                SettingsPillButton("Open") { openBrowserUrl("https://github.com/priyanshuujoshi/VetroWave-Desktop/releases") }
+            },
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LanguageSettingsSection(controller: DesktopAppController) {
-    val appLanguage by DesktopSettings.appLanguage.collectAsState()
-    val translationLang by DesktopSettings.translationLanguage.collectAsState()
-
-    val uiLang = DesktopL10n.activeLang()
-    DesktopSettingsGroupCard(DesktopL10n.t(uiLang, "lang_section_title")) {
-        Text(DesktopL10n.t(uiLang, "lang_interface"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("System Default", "English", "Hindi", "Spanish", "Portuguese", "French", "Russian", "German", "Japanese", "Korean").forEach { lang ->
-                DesktopSelectablePill(lang, selected = appLanguage == lang) {
-                    DesktopSettings.setAppLanguage(lang)
-                }
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        Text(DesktopL10n.t(uiLang, "lang_lyrics_default"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                "" to DesktopL10n.t(uiLang, "lang_original_only"),
-                "en" to "English",
-                "hi" to "Hindi",
-                "es" to "Spanish",
-                "pt" to "Portuguese",
-                "fr" to "French",
-                "ja" to "Japanese",
-                "ko" to "Korean",
-            ).forEach { (code, label) ->
-                DesktopSelectablePill(label, selected = translationLang == code) {
-                    DesktopSettings.setTranslationLanguage(code)
-                }
-            }
-        }
-    }
-}
+// ---------- Custom RGB Sliders (keeps exact VetroSlider) ----------
 
 @Composable
 private fun CustomRgbSlidersRow(
@@ -2410,76 +2988,31 @@ private fun CustomRgbSlidersRow(
     var b by remember(argb) { mutableFloatStateOf(c.blue) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(modifier = Modifier.size(20.dp).clip(CircleShape).background(Color(r, g, b, 1f)).border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape))
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Slider(value = r, onValueChange = { r = it }, onValueChangeFinished = { onColorChange(Color(r, g, b, 1f).toArgb().toLong() and 0xFFFFFFFFL) }, modifier = Modifier.weight(1f))
-            Slider(value = g, onValueChange = { g = it }, onValueChangeFinished = { onColorChange(Color(r, g, b, 1f).toArgb().toLong() and 0xFFFFFFFFL) }, modifier = Modifier.weight(1f))
-            Slider(value = b, onValueChange = { b = it }, onValueChangeFinished = { onColorChange(Color(r, g, b, 1f).toArgb().toLong() and 0xFFFFFFFFL) }, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun DesktopSettingsGroupCard(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    val style = LocalDesktopGlassStyle.current
-    val fill = when (style) {
-        GlassStyle.CLEAR -> if (dark) Color(0x12FFFFFF) else Color(0x5CEEF1F6)
-        GlassStyle.FROSTED -> if (dark) Color(0x22FFFFFF) else Color(0xAAEEF1F6)
-        GlassStyle.SOLID -> if (dark) Color(0x14FFFFFF) else Color(0xFFEEF1F6)
-    }
-    val edge = if (dark) Color(0x1FFFFFFF) else Color(0x241D2636)
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = title.uppercase(Locale.getDefault()),
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-        )
-        Surface(
-            color = fill,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(0.5.dp, edge),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun DesktopSelectablePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else glassContainerColor(),
-        contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(0.85.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
-    ) {
-        Text(
-            text = label,
+            "$title (#${String.format("%06X", argb.toInt() and 0xFFFFFF)})",
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("R", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF453A), modifier = Modifier.width(12.dp))
+            VetroSlider(value = r, onValueChange = { r = it; onColorChange(Color(r, g, b, 1f).toArgb().toLong() and 0xFFFFFFFFL) }, modifier = Modifier.weight(1f))
+            Text("G", style = MaterialTheme.typography.labelSmall, color = Color(0xFF32D74B), modifier = Modifier.width(12.dp))
+            VetroSlider(value = g, onValueChange = { g = it; onColorChange(Color(r, g, b, 1f).toArgb().toLong() and 0xFFFFFFFFL) }, modifier = Modifier.weight(1f))
+            Text("B", style = MaterialTheme.typography.labelSmall, color = Color(0xFF0A84FF), modifier = Modifier.width(12.dp))
+            VetroSlider(value = b, onValueChange = { b = it; onColorChange(Color(r, g, b, 1f).toArgb().toLong() and 0xFFFFFFFFL) }, modifier = Modifier.weight(1f))
+        }
     }
 }
 
+// ---------- Exact Existing Toggle Switch (unchanged) ----------
+
 @Composable
-private fun VetroIosSwitch(
+internal fun VetroIosSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val dark = isSettingsDark()
     val accent = MaterialTheme.colorScheme.primary
     val brightAccent = (accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f) > 0.78f
     val interaction = remember { MutableInteractionSource() }
@@ -2537,21 +3070,6 @@ private fun VetroIosSwitch(
     }
 }
 
-@Composable
-private fun DesktopSettingsToggleRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        VetroIosSwitch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
 private fun openBrowserUrl(url: String) {
     runCatching {
         if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(URI(url))
@@ -2560,7 +3078,7 @@ private fun openBrowserUrl(url: String) {
 
 private fun openLocalFolder(path: String, controller: DesktopAppController) {
     runCatching {
-        val dir = java.io.File(path).apply { mkdirs() }
+        val dir = File(path).apply { mkdirs() }
         if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(dir)
     }.onFailure {
         controller.showToast("Folder path: $path")

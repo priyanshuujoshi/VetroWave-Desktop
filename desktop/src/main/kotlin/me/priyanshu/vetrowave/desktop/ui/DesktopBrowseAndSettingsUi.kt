@@ -3,17 +3,25 @@ package me.priyanshu.vetrowave.desktop.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -31,6 +39,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,6 +52,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,6 +93,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Groups
@@ -90,6 +101,11 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
@@ -97,6 +113,8 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -185,6 +203,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -265,29 +289,29 @@ fun glassContainerColor(alphaOverride: Float? = null): Color {
     val style = LocalDesktopGlassStyle.current
     val bg = MaterialTheme.colorScheme.background
     val dark = (bg.red + bg.green + bg.blue) / 3f < 0.5f
-    // Pure neutral obsidian/frost glass base with true Clear optical refraction + readable contrast over bright covers.
-    val neutralDark = lerp(Color(0xFF101115), bg, 0.18f)
-    val neutralLight = lerp(Color(0xFFF9FAFC), bg, 0.16f)
+    // BitChord --glassMaterialBackground (#262628 @ 0.58f) so colorful art bleeds through cleanly.
+    val neutralDark = lerp(Color(0xFF262628), bg, 0.14f)
+    val neutralLight = lerp(Color(0xFFF6F7FA), bg, 0.14f)
     val base = if (dark) neutralDark else neutralLight
     val alpha = when (style) {
-        GlassStyle.CLEAR -> (alphaOverride?.times(0.45f) ?: if (dark) 0.28f else 0.44f).coerceIn(0.22f, 0.48f)
-        GlassStyle.FROSTED -> alphaOverride ?: if (dark) 0.64f else 0.76f
-        GlassStyle.SOLID -> if (dark) 0.96f else 0.98f
+        GlassStyle.CLEAR -> (alphaOverride?.times(0.55f) ?: if (dark) 0.34f else 0.52f).coerceIn(0.24f, 0.52f)
+        GlassStyle.FROSTED -> alphaOverride ?: if (dark) 0.58f else 0.72f
+        GlassStyle.SOLID -> if (dark) 0.95f else 0.97f
     }
     return base.copy(alpha = alpha)
 }
 
-/** In-window popup glass tint over live blurred workspaceHaze: clean uniform frost with crisp legibility. */
+/** In-window popup glass tint with translucent frosted charcoal matching Apple/dark frosted glass menus. */
 @Composable
 fun inWindowPopupGlassTint(): Color {
     val style = LocalDesktopGlassStyle.current
     val bg = MaterialTheme.colorScheme.background
     val dark = (bg.red + bg.green + bg.blue) / 3f < 0.5f
-    val base = if (dark) lerp(Color(0xFF1A1B20), bg, 0.16f) else lerp(Color(0xFFF7F8FA), bg, 0.14f)
+    val base = if (dark) lerp(Color(0xFF28282C), bg, 0.08f) else lerp(Color(0xFFF6F7FA), bg, 0.10f)
     val alpha = when (style) {
-        GlassStyle.CLEAR -> if (dark) 0.84f else 0.88f
-        GlassStyle.FROSTED -> if (dark) 0.90f else 0.93f
-        GlassStyle.SOLID -> if (dark) 0.97f else 0.99f
+        GlassStyle.CLEAR -> if (dark) 0.36f else 0.56f
+        GlassStyle.FROSTED -> if (dark) 0.44f else 0.68f
+        GlassStyle.SOLID -> if (dark) 0.94f else 0.97f
     }
     return base.copy(alpha = alpha)
 }
@@ -320,27 +344,27 @@ fun liquidPopupContainerColor(): Color {
     val style = LocalDesktopGlassStyle.current
     val bg = MaterialTheme.colorScheme.background
     val dark = (bg.red + bg.green + bg.blue) / 3f < 0.5f
-    val base = if (dark) lerp(Color(0xFF1B1C21), bg, 0.16f) else lerp(Color(0xFFF8F9FB), bg, 0.14f)
+    val base = if (dark) lerp(Color(0xFF24252A), bg, 0.12f) else lerp(Color(0xFFF8F9FB), bg, 0.12f)
     val alpha = when (style) {
-        GlassStyle.CLEAR -> if (dark) 0.92f else 0.95f
-        GlassStyle.FROSTED -> if (dark) 0.95f else 0.97f
-        GlassStyle.SOLID -> if (dark) 0.98f else 0.99f
+        GlassStyle.CLEAR -> if (dark) 0.72f else 0.84f
+        GlassStyle.FROSTED -> if (dark) 0.78f else 0.88f
+        GlassStyle.SOLID -> if (dark) 0.96f else 0.98f
     }
     return base.copy(alpha = alpha)
 }
 
-/** Crisp thin glass rim matching the phone app's floating popup menus. */
+/** Crisp thin glass rim matching translucent optical glass menus. */
 @Composable
 fun liquidPopupBorder(): BorderStroke {
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
     val edge = if (dark) Color.White else Color.Black
     return BorderStroke(
-        width = 0.75.dp,
+        width = 0.85.dp,
         brush = Brush.verticalGradient(
             listOf(
-                edge.copy(alpha = if (dark) 0.20f else 0.10f),
-                edge.copy(alpha = if (dark) 0.06f else 0.04f),
-                edge.copy(alpha = if (dark) 0.12f else 0.07f),
+                edge.copy(alpha = if (dark) 0.25f else 0.14f),
+                edge.copy(alpha = if (dark) 0.10f else 0.05f),
+                edge.copy(alpha = if (dark) 0.18f else 0.09f),
             ),
         ),
     )
@@ -394,7 +418,7 @@ private fun AppleSidebarCollapseIcon(
     }
 }
 
-/** Sleek vertical pill scrollbar slider synced with scrollable menu popups. */
+/** Tiny corner scroll guide that fades in ONLY while scrolling inside menu popups. */
 @Composable
 private fun MenuPopupScrollbar(
     scrollState: ScrollState,
@@ -403,14 +427,20 @@ private fun MenuPopupScrollbar(
 ) {
     if (scrollState.maxValue <= 0) return
     val scope = rememberCoroutineScope()
-    val thumbColor = (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 0.24f else 0.20f)
+    val alpha by animateFloatAsState(
+        targetValue = if (scrollState.isScrollInProgress) 1f else 0f,
+        animationSpec = tween(durationMillis = if (scrollState.isScrollInProgress) 90 else 320),
+        label = "menuScrollGuideAlpha",
+    )
+    if (alpha <= 0.01f && !scrollState.isScrollInProgress) return
+    val thumbColor = (if (dark) Color.White else Color.Black).copy(alpha = (if (dark) 0.34f else 0.28f) * alpha)
     var heightPx by remember { mutableStateOf(0f) }
 
     Box(
         modifier = modifier
-            .width(10.dp)
+            .width(5.dp)
             .fillMaxHeight()
-            .padding(top = 20.dp, bottom = 20.dp, start = 2.dp, end = 5.dp)
+            .padding(top = 14.dp, bottom = 14.dp, start = 1.dp, end = 1.5.dp)
             .onSizeChanged { heightPx = it.height.toFloat() }
             .pointerInput(scrollState, scrollState.maxValue, heightPx) {
                 detectVerticalDragGestures { _, dragAmount ->
@@ -427,7 +457,7 @@ private fun MenuPopupScrollbar(
             val h = size.height
             val w = size.width
             val total = (h + scrollState.maxValue.toFloat()).coerceAtLeast(1f)
-            val thumbH = (h * (h / total)).coerceIn(24.dp.toPx(), h)
+            val thumbH = (h * (h / total)).coerceIn(14.dp.toPx(), h * 0.45f)
             val frac = scrollState.value.toFloat() / scrollState.maxValue.toFloat().coerceAtLeast(1f)
             val thumbY = frac * (h - thumbH)
             drawRoundRect(
@@ -480,6 +510,49 @@ val AppleLyricsQuoteIcon: ImageVector by lazy {
         }
         // Left & right quote marks inside bubble
         path(fill = SolidColor(Color.Black)) {
+            moveTo(8.0f, 8.8f)
+            horizontalLineTo(10.6f)
+            verticalLineTo(11.3f)
+            curveTo(10.6f, 12.7f, 9.7f, 13.5f, 8.4f, 13.8f)
+            lineTo(7.9f, 12.6f)
+            curveTo(8.7f, 12.4f, 9.2f, 12.0f, 9.3f, 11.4f)
+            horizontalLineTo(8.0f)
+            close()
+            moveTo(13.2f, 8.8f)
+            horizontalLineTo(15.8f)
+            verticalLineTo(11.3f)
+            curveTo(15.8f, 12.7f, 14.9f, 13.5f, 13.6f, 13.8f)
+            lineTo(13.1f, 12.6f)
+            curveTo(13.9f, 12.4f, 14.4f, 12.0f, 14.5f, 11.4f)
+            horizontalLineTo(13.2f)
+            close()
+        }
+    }.build()
+}
+
+/** Active filled speech bubble with carved quote cutouts glowing crisp white when Lyrics drawer is open. */
+val AppleLyricsActiveQuoteIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "AppleLyricsActiveQuote",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+            moveTo(6f, 3.5f)
+            lineTo(18f, 3.5f)
+            curveTo(19.93f, 3.5f, 21.5f, 5.07f, 21.5f, 7f)
+            lineTo(21.5f, 15.2f)
+            curveTo(21.5f, 17.13f, 19.93f, 18.7f, 18f, 18.7f)
+            lineTo(10.6f, 18.7f)
+            lineTo(6.4f, 21.6f)
+            lineTo(6.4f, 18.7f)
+            lineTo(6f, 18.7f)
+            curveTo(4.07f, 18.7f, 2.5f, 17.13f, 2.5f, 15.2f)
+            lineTo(2.5f, 7f)
+            curveTo(2.5f, 5.07f, 4.07f, 3.5f, 6f, 3.5f)
+            close()
             moveTo(8.0f, 8.8f)
             horizontalLineTo(10.6f)
             verticalLineTo(11.3f)
@@ -933,8 +1006,15 @@ fun DesktopSidebar(
     val repeatMode by controller.repeatMode.collectAsState()
     val autoplayOn by controller.autoplayEnabled.collectAsState()
 
-    var libraryExpanded by remember { mutableStateOf(true) }
-    var playlistsExpanded by remember { mutableStateOf(true) }
+    var libraryExpanded by remember { mutableStateOf(false) }
+    var playlistsExpanded by remember { mutableStateOf(false) }
+    var libraryMoreMenuOpen by remember { mutableStateOf(false) }
+    var editLibrarySidebarOpen by remember { mutableStateOf(false) }
+    var showLibRecent by remember { mutableStateOf(true) }
+    var showLibArtists by remember { mutableStateOf(true) }
+    var showLibAlbums by remember { mutableStateOf(true) }
+    var showLibSongs by remember { mutableStateOf(true) }
+    var showLibAllPlaylists by remember { mutableStateOf(true) }
     var sidebarCollapsed by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
     var dismissDropdown by remember { mutableStateOf(false) }
@@ -1111,8 +1191,14 @@ fun DesktopSidebar(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
+                if (me.priyanshu.vetrowave.desktop.state.DesktopStatsStore.isReplaySeasonActive()) {
+                    Spacer(Modifier.width(4.dp))
+                    VetroReplayHeaderPill(
+                        onClick = { controller.replayStoryMode.value = 1 },
+                    )
+                }
+                Spacer(Modifier.weight(1f))
                 Box {
                     IconButton(
                         onClick = {
@@ -1132,371 +1218,218 @@ fun DesktopSidebar(
                 }
             }
 
-            // Embedded Sidebar Search Bar + Floating Glass Autocomplete Dropdown
+            // Clean Search navigation row (opens dedicated Search page with centered search bar)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
             ) {
-                Surface(
-                    color = searchFill,
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, searchBorderColor),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp),
+                SidebarNavItem(
+                    icon = Icons.Rounded.Search,
+                    label = "Search",
+                    selected = activeRoute == DesktopRoute.SEARCH && !hasSubPage,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = "Search",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = {
-                                    dismissDropdown = false
-                                    controller.onSearchQueryChange(it)
-                                },
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(
-                                    onSearch = {
-                                        dismissDropdown = true
-                                        controller.submitSearch()
-                                    },
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(searchFocusRequester)
-                                    .onFocusChanged { state ->
-                                        searchFocused = state.isFocused
-                                        if (state.isFocused) dismissDropdown = false
-                                    },
-                            )
-                        }
-                        if (searchQuery.isNotEmpty()) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "Clear search",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .size(15.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        controller.onSearchQueryChange("")
-                                        dismissDropdown = false
-                                    },
-                            )
-                        }
-                        Icon(
-                            Icons.Rounded.Search,
-                            contentDescription = "Submit search",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clickable {
-                                    dismissDropdown = true
-                                    if (searchQuery.isNotBlank()) {
-                                        controller.submitSearch()
-                                    } else {
-                                        controller.triggerSearchFocus()
-                                    }
-                                },
-                        )
-                    }
+                    controller.searchDropdownOpen.value = false
+                    controller.navigate(DesktopRoute.SEARCH)
+                    controller.triggerSearchFocus()
                 }
+            }
 
-                val hasDropdownContent = (searchQuery.isNotBlank() && (searchSuggestions.isNotEmpty() || searchTypeahead.isNotEmpty())) ||
-                    (searchQuery.isBlank() && searchHistory.isNotEmpty())
-                if (searchFocused && !dismissDropdown && hasDropdownContent) {
-                    val dropProvider = remember {
-                        object : PopupPositionProvider {
-                            override fun calculatePosition(
-                                anchorBounds: IntRect,
-                                windowSize: IntSize,
-                                layoutDirection: LayoutDirection,
-                                popupContentSize: IntSize,
-                            ): IntOffset {
-                                val x = anchorBounds.left.coerceIn(8, (windowSize.width - popupContentSize.width - 8).coerceAtLeast(8))
-                                val y = (anchorBounds.bottom + 6).coerceIn(8, (windowSize.height - popupContentSize.height - 8).coerceAtLeast(8))
-                                return IntOffset(x, y)
-                            }
-                        }
-                    }
-                    Popup(
-                        popupPositionProvider = dropProvider,
-                        onDismissRequest = { dismissDropdown = true },
-                        properties = PopupProperties(focusable = false),
-                    ) {
-                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                            Surface(
-                                color = liquidPopupContainerColor(),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                shape = RoundedCornerShape(22.dp),
-                                border = liquidPopupBorder(),
-                                modifier = Modifier
-                                    .width(276.dp)
-                                    .heightIn(max = 420.dp),
-                            ) {
-                            Column(
-                                modifier = Modifier
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(vertical = 8.dp),
-                            ) {
-                                if (searchQuery.isBlank()) {
+            // Scrollable navigation body with true progressive bottom blur
+            val uiLang = DesktopL10n.activeLang()
+            val sidebarNavHaze = rememberDesktopHazeState()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .desktopBottomEdgeFade(fadeHeight = 52.dp)
+                        .desktopHazeSource(sidebarNavHaze)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    SidebarNavItem(
+                        icon = Icons.Rounded.Home,
+                        label = DesktopL10n.t(uiLang, "nav_home"),
+                        selected = activeRoute == DesktopRoute.HOME && !hasSubPage,
+                    ) { controller.navigate(DesktopRoute.HOME) }
+
+                    SidebarNavItem(
+                        icon = Icons.Rounded.GridView,
+                        label = DesktopL10n.t(uiLang, "nav_explore"),
+                        selected = activeRoute == DesktopRoute.EXPLORE && !hasSubPage,
+                    ) { controller.navigate(DesktopRoute.EXPLORE) }
+
+                    SidebarNavItem(
+                        icon = Icons.Rounded.Radio,
+                        label = DesktopL10n.t(uiLang, "nav_radio"),
+                        selected = activeRoute == DesktopRoute.RADIO && !hasSubPage,
+                    ) { controller.navigate(DesktopRoute.RADIO) }
+
+                    // Library expandable row (equal spacing with Home / New / Radio)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        SidebarSectionHeader(
+                            icon = Icons.Rounded.LibraryMusic,
+                            title = DesktopL10n.t(uiLang, "nav_library"),
+                            selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && !libraryExpanded,
+                            expanded = libraryExpanded,
+                            onToggle = { libraryExpanded = !libraryExpanded },
+                            onHeaderClick = { controller.navigate(DesktopRoute.LIBRARY) },
+                            trailingIcon = Icons.Rounded.MoreHoriz,
+                            onTrailingClick = { libraryMoreMenuOpen = true },
+                        )
+                        DropdownMenu(
+                            expanded = libraryMoreMenuOpen,
+                            onDismissRequest = {
+                                libraryMoreMenuOpen = false
+                                editLibrarySidebarOpen = false
+                            },
+                            modifier = Modifier
+                                .width(226.dp)
+                                .background(Color.Transparent)
+                                .desktopVetroGlass(
+                                    shape = RoundedCornerShape(16.dp),
+                                    tintColor = inWindowPopupGlassTint(),
+                                    border = liquidPopupBorder(),
+                                    blurRadius = 24.dp,
+                                ),
+                            containerColor = Color.Transparent,
+                            shape = RoundedCornerShape(16.dp),
+                            shadowElevation = 16.dp,
+                        ) {
+                            if (!editLibrarySidebarOpen) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Rounded.LibraryMusic, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    text = { Text("Open Library") },
+                                    onClick = {
+                                        libraryMoreMenuOpen = false
+                                        controller.navigate(DesktopRoute.LIBRARY)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    text = { Text("Edit Library Sidebar") },
+                                    onClick = {
+                                        editLibrarySidebarOpen = true
+                                    },
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Edit Library", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                     Text(
-                                        text = "Recent Searches",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                        "Done",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable {
+                                            editLibrarySidebarOpen = false
+                                            libraryMoreMenuOpen = false
+                                        },
                                     )
-                                    searchHistory.take(6).forEach { entry ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    dismissDropdown = true
-                                                    controller.handleSearchHistoryClick(entry)
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            AsyncImage(
-                                                model = entry.artworkUrl.artworkAt(100),
-                                                contentDescription = entry.title,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .size(32.dp)
-                                                    .clip(RoundedCornerShape(if (entry.entityType == com.music.bitchord.data.model.EntityType.ARTIST) 16.dp else 7.dp))
-                                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                }
+                                listOf(
+                                    Triple("Recently Added", showLibRecent) { v: Boolean -> showLibRecent = v },
+                                    Triple("Artists", showLibArtists) { v: Boolean -> showLibArtists = v },
+                                    Triple("Albums", showLibAlbums) { v: Boolean -> showLibAlbums = v },
+                                    Triple("Songs", showLibSongs) { v: Boolean -> showLibSongs = v },
+                                    Triple("All Playlists", showLibAllPlaylists) { v: Boolean -> showLibAllPlaylists = v },
+                                ).forEach { (label, checked, onChange) ->
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                                                contentDescription = null,
+                                                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                                modifier = Modifier.size(16.dp),
                                             )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(entry.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                if (entry.subtitle.isNotBlank()) {
-                                                    Text(entry.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    searchSuggestions.take(4).forEach { suggestion ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    dismissDropdown = true
-                                                    controller.submitSearch(suggestion)
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = suggestion,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    if (searchSuggestions.isNotEmpty() && searchTypeahead.isNotEmpty()) {
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                        )
-                                    }
-                                    searchTypeahead.take(5).forEach { hit ->
-                                        when (hit) {
-                                            is SearchResult.TopTrack -> {
-                                                SidebarTypeaheadRow(
-                                                    artUrl = hit.song.thumbnailUrl,
-                                                    title = hit.song.title,
-                                                    subtitle = "Song · ${hit.song.artist}",
-                                                    circle = false,
-                                                ) {
-                                                    dismissDropdown = true
-                                                    controller.recordSearchTrack(hit.song)
-                                                    controller.playSong(hit.song)
-                                                }
-                                            }
-                                            is SearchResult.Track -> {
-                                                SidebarTypeaheadRow(
-                                                    artUrl = hit.song.thumbnailUrl,
-                                                    title = hit.song.title,
-                                                    subtitle = "Song · ${hit.song.artist}",
-                                                    circle = false,
-                                                ) {
-                                                    dismissDropdown = true
-                                                    controller.recordSearchTrack(hit.song)
-                                                    controller.playSong(hit.song)
-                                                }
-                                            }
-                                            is SearchResult.Browse -> {
-                                                val kind = when (hit.item.type) {
-                                                    BrowseType.ARTIST -> "Artist"
-                                                    BrowseType.ALBUM -> "Album"
-                                                    BrowseType.PLAYLIST -> "Playlist"
-                                                    BrowseType.OTHER -> "Collection"
-                                                }
-                                                val sub = listOfNotNull(kind, hit.item.subtitle.takeIf { it.isNotBlank() }).joinToString(" · ")
-                                                SidebarTypeaheadRow(
-                                                    artUrl = hit.item.thumbnailUrl,
-                                                    title = hit.item.title,
-                                                    subtitle = sub,
-                                                    circle = hit.item.type == BrowseType.ARTIST,
-                                                ) {
-                                                    dismissDropdown = true
-                                                    controller.recordSearchEntity(hit.item)
-                                                    controller.openBrowseDetail(hit.item.browseId, hit.item.title, hit.item.subtitle, hit.item.thumbnailUrl, hit.item.type)
-                                                }
-                                            }
-                                        }
-                                    }
+                                        },
+                                        text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
+                                        onClick = { onChange(!checked) },
+                                    )
                                 }
                             }
                         }
-                        }
                     }
-                }
-            }
 
-            // Scrollable navigation body: Exact order Home -> Explore -> Radio -> Library -> Playlists
-            val uiLang = DesktopL10n.activeLang()
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                SidebarNavItem(
-                    icon = Icons.Rounded.Home,
-                    label = DesktopL10n.t(uiLang, "nav_home"),
-                    selected = activeRoute == DesktopRoute.HOME && !hasSubPage,
-                ) { controller.navigate(DesktopRoute.HOME) }
-
-                SidebarNavItem(
-                    icon = Icons.Rounded.Explore,
-                    label = DesktopL10n.t(uiLang, "nav_explore"),
-                    selected = activeRoute == DesktopRoute.EXPLORE && !hasSubPage,
-                ) { controller.navigate(DesktopRoute.EXPLORE) }
-
-                SidebarNavItem(
-                    icon = Icons.Rounded.Radio,
-                    label = DesktopL10n.t(uiLang, "nav_radio"),
-                    selected = activeRoute == DesktopRoute.RADIO && !hasSubPage,
-                ) { controller.navigate(DesktopRoute.RADIO) }
-
-                SidebarNavItem(
-                    icon = Icons.Rounded.WifiTethering,
-                    label = DesktopL10n.t(uiLang, "nav_transfer"),
-                    selected = activeRoute == DesktopRoute.TRANSFER && !hasSubPage,
-                ) { controller.navigate(DesktopRoute.TRANSFER) }
-
-                Spacer(Modifier.height(10.dp))
-
-                // Library Section Header
-                SidebarSectionHeader(
-                    title = DesktopL10n.t(uiLang, "nav_library"),
-                    expanded = libraryExpanded,
-                    onToggle = { libraryExpanded = !libraryExpanded },
-                    onHeaderClick = { controller.navigate(DesktopRoute.LIBRARY) },
-                    trailingIcon = Icons.Rounded.MoreHoriz,
-                    onTrailingClick = { controller.navigate(DesktopRoute.LIBRARY) },
-                )
-
-                if (libraryExpanded) {
-                    SidebarNavItem(
-                        icon = Icons.Rounded.Schedule,
-                        label = DesktopL10n.t(uiLang, "nav_recent"),
-                        selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage &&
-                            (activeLibrarySection == DesktopLibrarySection.RECENT || activeLibrarySection == DesktopLibrarySection.ALL),
-                    ) { controller.navigateLibrary(DesktopLibrarySection.RECENT) }
-                    SidebarNavItem(
-                        icon = Icons.Rounded.FavoriteBorder,
-                        label = DesktopL10n.t(uiLang, "nav_liked"),
-                        selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.LIKED,
-                    ) { controller.navigateLibrary(DesktopLibrarySection.LIKED) }
-                    SidebarNavItem(
-                        icon = Icons.Rounded.Person,
-                        label = DesktopL10n.t(uiLang, "nav_artists"),
-                        selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.ARTISTS,
-                    ) { controller.navigateLibrary(DesktopLibrarySection.ARTISTS) }
-                    SidebarNavItem(
-                        icon = Icons.Rounded.Album,
-                        label = DesktopL10n.t(uiLang, "nav_albums"),
-                        selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.ALBUMS,
-                    ) { controller.navigateLibrary(DesktopLibrarySection.ALBUMS) }
-                    SidebarNavItem(
-                        icon = Icons.Rounded.MusicNote,
-                        label = DesktopL10n.t(uiLang, "nav_songs"),
-                        selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.SONGS,
-                    ) { controller.navigateLibrary(DesktopLibrarySection.SONGS) }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                // Playlists Section Header
-                SidebarSectionHeader(
-                    title = DesktopL10n.t(uiLang, "nav_playlists"),
-                    expanded = playlistsExpanded,
-                    onToggle = { playlistsExpanded = !playlistsExpanded },
-                    onHeaderClick = { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) },
-                    trailingIcon = Icons.Rounded.Add,
-                    onTrailingClick = { controller.createPlaylistDialogOpen.value = true },
-                )
-
-                if (playlistsExpanded) {
-                    SidebarNavItem(
-                        icon = Icons.Rounded.GridView,
-                        label = DesktopL10n.t(uiLang, "nav_all_playlists"),
-                        selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.PLAYLISTS,
-                    ) { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) }
-                    sidebarPlaylists.take(24).forEach { playlist ->
-                        SidebarNavItem(
-                            icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                            label = playlist.title,
-                            selected = false,
-                        ) {
-                            controller.openShelfItem(playlist, shelfTitle = "Playlists")
-                        }
-                    }
-                }
-            }
-                // Clean rounded sidebar collapse toggle placed directly above the profile avatar row (no text label)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = { sidebarCollapsed = true },
-                        modifier = Modifier.size(34.dp),
+                    AnimatedVisibility(
+                        visible = libraryExpanded,
+                        enter = expandVertically(tween(180)) + fadeIn(tween(140)),
+                        exit = shrinkVertically(tween(160)) + fadeOut(tween(110)),
                     ) {
-                        AppleSidebarCollapseIcon(
-                            collapsed = false,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(19.dp),
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (showLibRecent) {
+                                SidebarNavItem(
+                                    icon = Icons.Rounded.Schedule,
+                                    label = DesktopL10n.t(uiLang, "nav_recent"),
+                                    selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage &&
+                                        activeLibrarySection == DesktopLibrarySection.RECENT,
+                                    indented = true,
+                                ) { controller.navigateLibrary(DesktopLibrarySection.RECENT) }
+                            }
+                            if (showLibArtists) {
+                                SidebarNavItem(
+                                    icon = Icons.Rounded.Mic,
+                                    label = DesktopL10n.t(uiLang, "nav_artists"),
+                                    selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.ARTISTS,
+                                    indented = true,
+                                ) { controller.navigateLibrary(DesktopLibrarySection.ARTISTS) }
+                            }
+                            if (showLibAlbums) {
+                                SidebarNavItem(
+                                    icon = Icons.Rounded.Album,
+                                    label = DesktopL10n.t(uiLang, "nav_albums"),
+                                    selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.ALBUMS,
+                                    indented = true,
+                                ) { controller.navigateLibrary(DesktopLibrarySection.ALBUMS) }
+                            }
+                            if (showLibSongs) {
+                                SidebarNavItem(
+                                    icon = Icons.Rounded.MusicNote,
+                                    label = DesktopL10n.t(uiLang, "nav_songs"),
+                                    selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.SONGS,
+                                    indented = true,
+                                ) { controller.navigateLibrary(DesktopLibrarySection.SONGS) }
+                            }
+                            if (showLibAllPlaylists) {
+                                SidebarNavItem(
+                                    icon = Icons.Rounded.GridView,
+                                    label = DesktopL10n.t(uiLang, "nav_all_playlists"),
+                                    selected = activeRoute == DesktopRoute.LIBRARY && !hasSubPage && activeLibrarySection == DesktopLibrarySection.PLAYLISTS,
+                                    indented = true,
+                                ) { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) }
+                            }
+                        }
                     }
+
+                    // Restored Wi-Fi Transfer row at the bottom (equal spacing)
+                    SidebarNavItem(
+                        icon = Icons.Rounded.WifiTethering,
+                        label = DesktopL10n.t(uiLang, "nav_transfer"),
+                        selected = activeRoute == DesktopRoute.TRANSFER && !hasSubPage,
+                    ) { controller.navigate(DesktopRoute.TRANSFER) }
+                    Spacer(Modifier.height(48.dp))
                 }
+                val sidebarBlurColor = if (dark) Color(0xFF141518) else MaterialTheme.colorScheme.surface
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                ) {
+                    DesktopBottomProgressiveBlur(
+                        hazeState = sidebarNavHaze,
+                        pageColor = sidebarBlurColor,
+                        height = 46.dp,
+                    )
+                }
+            }
             }
 
             // Bottom pinned: Username / Switch Account Popup (Settings gear sits at top-right of this popup)
@@ -1553,53 +1486,69 @@ fun DesktopSidebar(
                         }
                     } else {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (accountHovered || showProfileMenu) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
-                            .clickable(interactionSource = accountInteraction, indication = null) {
-                                val next = !showProfileMenu
-                                controller.dismissChromeMenus()
-                                controller.profileMenuOpen.value = next
-                            }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (signedIn) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                                ),
-                            contentAlignment = Alignment.Center,
+                                .weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (accountHovered || showProfileMenu) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+                                .clickable(interactionSource = accountInteraction, indication = null) {
+                                    val next = !showProfileMenu
+                                    controller.dismissChromeMenus()
+                                    controller.profileMenuOpen.value = next
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            val avatarUrl = account?.thumbnailUrl
-                            if (signedIn && !avatarUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = avatarUrl.artworkAt(80),
-                                    contentDescription = displayLabel,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                Text(
-                                    text = initials,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (signedIn) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val avatarUrl = account?.thumbnailUrl
+                                if (signedIn && !avatarUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = avatarUrl.artworkAt(80),
+                                        contentDescription = displayLabel,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
+                            Text(
+                                text = displayLabel,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
-                        Text(
-                            text = displayLabel,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        IconButton(
+                            onClick = { sidebarCollapsed = true },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            AppleSidebarCollapseIcon(
+                                collapsed = false,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                     }
                 }
@@ -1986,42 +1935,78 @@ private fun SidebarProfileActionRow(
 
 @Composable
 private fun SidebarSectionHeader(
+    icon: ImageVector,
     title: String,
+    selected: Boolean,
     expanded: Boolean,
     onToggle: () -> Unit,
     onHeaderClick: () -> Unit,
     trailingIcon: ImageVector,
     onTrailingClick: () -> Unit,
 ) {
-    Row(
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val fillAlpha = when {
+        selected -> if (dark) 0.14f else 0.10f
+        hovered -> if (dark) 0.07f else 0.05f
+        else -> 0f
+    }
+    val pillBase = if (dark) Color.White else Color.Black
+    val bg by animateColorAsState(
+        targetValue = if (fillAlpha > 0f) pillBase.copy(alpha = fillAlpha) else Color.Transparent,
+        animationSpec = tween(150),
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(180, easing = FastOutSlowInEasing),
+    )
+    val fg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f)
+    Surface(
+        color = bg,
+        contentColor = fg,
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 10.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onHeaderClick),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onHeaderClick),
-        )
-        IconButton(onClick = onTrailingClick, modifier = Modifier.size(24.dp)) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Icon(
-                trailingIcon,
-                contentDescription = title,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp),
+                icon,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else fg,
+                modifier = Modifier.size(18.dp),
             )
-        }
-        IconButton(onClick = onToggle, modifier = Modifier.size(24.dp)) {
-            Icon(
-                if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp),
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = onTrailingClick, modifier = Modifier.size(26.dp)) {
+                Icon(
+                    trailingIcon,
+                    contentDescription = title,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            IconButton(onClick = onToggle, modifier = Modifier.size(26.dp)) {
+                Icon(
+                    Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp).rotate(chevronRotation),
+                )
+            }
         }
     }
 }
@@ -2114,6 +2099,8 @@ private fun SidebarNavItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    indented: Boolean = false,
+    artUrl: String? = null,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -2129,24 +2116,38 @@ private fun SidebarNavItem(
         targetValue = if (fillAlpha > 0f) pillBase.copy(alpha = fillAlpha) else Color.Transparent,
         animationSpec = tween(150),
     )
-    val fg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
-    val iconTint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        color = bg,
-        contentColor = fg,
-        shape = RoundedCornerShape(9.dp),
-        border = null,
+    val fg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f)
+    val iconTint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.padding(
+                start = if (indented) 28.dp else 10.dp,
+                end = 10.dp,
+                top = if (artUrl != null) 5.dp else 7.dp,
+                bottom = if (artUrl != null) 5.dp else 7.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
+            if (!artUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = artUrl.artworkAt(64),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            } else {
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
@@ -2391,7 +2392,23 @@ fun DesktopDetailView(
                                 }
                             }
 
-                            // Bottom-centered Bold Artist Name + [i] [52dp White Play] [★]
+                            // Bottom-centered Bold Artist Name (or Artist Signature) + [i] [52dp White Play] [★]
+                            val sigEnabled by DesktopSettings.signatureApiEnabled.collectAsState()
+                            val sigBaseUrl by DesktopSettings.signatureApiUrl.collectAsState()
+                            var artistSig by remember(page.title, sigEnabled, sigBaseUrl) {
+                                mutableStateOf<me.priyanshu.vetrowave.desktop.state.DesktopArtistSignature?>(null)
+                            }
+                            LaunchedEffect(page.title, sigEnabled, sigBaseUrl, dark) {
+                                artistSig = if (sigEnabled) {
+                                    me.priyanshu.vetrowave.desktop.state.DesktopArtistSignatureRepository.signatureFor(
+                                        artistName = page.title,
+                                        baseUrl = sigBaseUrl,
+                                        darkInk = !dark,
+                                    )
+                                } else {
+                                    null
+                                }
+                            }
                             Column(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -2399,21 +2416,33 @@ fun DesktopDetailView(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Text(
-                                    text = page.title,
-                                    style = MaterialTheme.typography.displayLarge.copy(
-                                        fontSize = 40.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        shadow = Shadow(
-                                            color = Color.Black.copy(alpha = if (dark) 0.55f else 0.18f),
-                                            offset = Offset(0f, 2f),
-                                            blurRadius = 14f,
+                                val loadedBmp = artistSig?.bitmap
+                                if (loadedBmp != null) {
+                                    androidx.compose.foundation.Image(
+                                        bitmap = loadedBmp,
+                                        contentDescription = page.title,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .heightIn(min = 42.dp, max = 84.dp)
+                                            .widthIn(min = 120.dp, max = 340.dp),
+                                    )
+                                } else {
+                                    Text(
+                                        text = page.title,
+                                        style = MaterialTheme.typography.displayLarge.copy(
+                                            fontSize = 40.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            shadow = Shadow(
+                                                color = Color.Black.copy(alpha = if (dark) 0.55f else 0.18f),
+                                                offset = Offset(0f, 2f),
+                                                blurRadius = 14f,
+                                            ),
                                         ),
-                                    ),
-                                    color = if (dark) Color.White else MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                        color = if (dark) Color.White else MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -2711,15 +2740,49 @@ fun DesktopDetailView(
                                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                                     verticalAlignment = Alignment.Bottom,
                                 ) {
-                                    AsyncImage(
-                                        model = page.thumbnailUrl.artworkAt(480),
-                                        contentDescription = page.title,
-                                        contentScale = ContentScale.Crop,
+                                    val artistHint = tracks.firstOrNull()?.artist?.takeIf { it.isNotBlank() }
+                                        ?: page.subtitle.split("•", "·")
+                                            .map { it.trim() }
+                                            .firstOrNull { seg ->
+                                                seg.isNotBlank() &&
+                                                    !seg.equals("Album", true) &&
+                                                    !seg.equals("Single", true) &&
+                                                    !seg.equals("EP", true) &&
+                                                    !seg.all { it.isDigit() }
+                                            }.orEmpty()
+                                    val animatedArtEnabled by DesktopSettings.animatedCanvas.collectAsState()
+                                    var albumMotionUrl by remember(page.browseId, animatedArtEnabled) { mutableStateOf<String?>(null) }
+                                    LaunchedEffect(page.browseId, page.type, animatedArtEnabled) {
+                                        if (animatedArtEnabled && page.type == BrowseType.ALBUM && page.title.isNotBlank()) {
+                                            albumMotionUrl = me.priyanshu.vetrowave.desktop.state.DesktopCanvasCache.fetchAlbum(
+                                                album = page.title,
+                                                artist = artistHint,
+                                            )
+                                        } else {
+                                            albumMotionUrl = null
+                                        }
+                                    }
+                                    Box(
                                         modifier = Modifier
                                             .size(210.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant),
-                                    )
+                                    ) {
+                                        AsyncImage(
+                                            model = page.thumbnailUrl.artworkAt(480),
+                                            contentDescription = page.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                        val motionUrl = albumMotionUrl
+                                        if (!motionUrl.isNullOrBlank()) {
+                                            me.priyanshu.vetrowave.desktop.state.DesktopAnimatedCanvasView(
+                                                videoUrl = motionUrl,
+                                                isPlaying = true,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -3342,7 +3405,7 @@ fun DesktopBottomDockedBar(
                             .clip(RoundedCornerShape(7.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .combinedClickable(
-                                onClick = { controller.toggleMiniPlayer() },
+                                onClick = onOpenBasicWindowedPreview,
                                 onDoubleClick = onOpenFullScreenPlayer,
                             ),
                     )
@@ -3363,6 +3426,11 @@ fun DesktopBottomDockedBar(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                val aid = song.albumId
+                                if (!aid.isNullOrBlank()) controller.openAlbum(aid)
+                                else onOpenBasicWindowedPreview()
+                            },
                         )
                         if (song.artist.isNotBlank()) {
                             Text(
@@ -3371,6 +3439,9 @@ fun DesktopBottomDockedBar(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable {
+                                    controller.openArtist(song.artistId, song.artist)
+                                },
                             )
                         }
                     }
@@ -3389,63 +3460,39 @@ fun DesktopBottomDockedBar(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(onClick = { controller.toggleShuffle() }, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            Icons.Rounded.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = if (shuffle) MaterialTheme.colorScheme.primary else fgMuted,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    IconButton(onClick = { controller.previousTrack() }, enabled = activeSong != null, modifier = Modifier.size(30.dp)) {
-                        Icon(
-                            painter = sharedPlayerPreviousPainter(),
-                            contentDescription = "Previous",
-                            tint = fgMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface)
-                            .clickable(enabled = activeSong != null) { controller.togglePlayPause() },
-                    ) {
-                        if (isLoading && activeSong != null) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                painter = if (isPlaying) sharedPlayerPausePainter() else sharedPlayerPlayPainter(),
-                                contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    IconButton(onClick = { controller.nextTrack() }, enabled = activeSong != null, modifier = Modifier.size(30.dp)) {
-                        Icon(
-                            painter = sharedPlayerNextPainter(),
-                            contentDescription = "Next",
-                            tint = fgMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    IconButton(onClick = { controller.cycleRepeat() }, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                            contentDescription = "Repeat",
-                            tint = if (repeat > 0) MaterialTheme.colorScheme.primary else fgMuted,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    VetroShuffleButton(
+                        active = shuffle,
+                        activeTint = MaterialTheme.colorScheme.primary,
+                        inactiveTint = fgMuted,
+                        onClick = { controller.toggleShuffle() },
+                    )
+                    VetroSkipButton(
+                        isNext = false,
+                        enabled = activeSong != null,
+                        tint = fgMuted,
+                        onClick = { controller.previousTrack() },
+                    )
+                    VetroPlayPauseButton(
+                        isPlaying = isPlaying,
+                        isLoading = isLoading,
+                        enabled = activeSong != null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        onClick = { controller.togglePlayPause() },
+                    )
+                    VetroSkipButton(
+                        isNext = true,
+                        enabled = activeSong != null,
+                        tint = fgMuted,
+                        onClick = { controller.nextTrack() },
+                    )
+                    VetroRepeatButton(
+                        repeatMode = repeat,
+                        activeTint = MaterialTheme.colorScheme.primary,
+                        inactiveTint = fgMuted,
+                        onClick = { controller.cycleRepeat() },
+                    )
                 }
 
                 Row(
@@ -3510,32 +3557,27 @@ fun DesktopBottomDockedBar(
                 horizontalArrangement = Arrangement.End,
             ) {
                 val lyricsActive = rightDrawer == MainRightDrawer.LYRICS && activeSong != null
-                IconButton(
-                    onClick = { if (activeSong != null) controller.toggleMainRightDrawer(MainRightDrawer.LYRICS) },
+                VetroLyricsButton(
+                    active = lyricsActive,
                     enabled = activeSong != null,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        AppleLyricsQuoteIcon,
-                        contentDescription = "Lyrics",
-                        tint = if (lyricsActive) MaterialTheme.colorScheme.primary else fgMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                    inactiveTint = fgMuted,
+                    onClick = { controller.toggleMainRightDrawer(MainRightDrawer.LYRICS) },
+                )
 
                 val queueActive = rightDrawer == MainRightDrawer.QUEUE && activeSong != null
-                IconButton(
-                    onClick = {
-                        if (activeSong != null) controller.toggleMainRightDrawer(MainRightDrawer.QUEUE)
-                        else controller.toggleAutoplay()
-                    },
-                    modifier = Modifier.size(32.dp),
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .springInteractive()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            if (activeSong != null) controller.toggleMainRightDrawer(MainRightDrawer.QUEUE)
+                            else controller.toggleAutoplay()
+                        },
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = "Queue",
-                        tint = if (queueActive) MaterialTheme.colorScheme.primary else fgMuted,
-                        modifier = Modifier.size(18.dp),
+                    VetroQueueIcon(
+                        tint = if (queueActive) Color.White else fgMuted,
                     )
                 }
 
@@ -3699,19 +3741,21 @@ private fun DesktopPlayerControllerBar(
     val containerModifier = if (floatingPill) {
         val pillShape = RoundedCornerShape(32.dp)
         modifier
-            .widthIn(min = 600.dp, max = 880.dp)
-            .fillMaxWidth(0.92f)
+            .widthIn(min = 560.dp, max = 760.dp)
+            .fillMaxWidth(0.88f)
             .shadow(16.dp, pillShape, clip = false)
             .desktopVetroGlass(
                 shape = pillShape,
                 tintColor = glassContainerColor(),
                 border = desktopGlassPanelRim(),
+                blurRadius = 16.dp,
             )
     } else {
         modifier
             .fillMaxWidth()
             .desktopVetroGlass(
                 tintColor = glassContainerColor(),
+                blurRadius = 16.dp,
             )
     }
 
@@ -3719,12 +3763,12 @@ private fun DesktopPlayerControllerBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (floatingPill) 60.dp else 54.dp)
-                .padding(horizontal = if (floatingPill) 16.dp else 16.dp),
+                .height(if (floatingPill) 58.dp else 54.dp)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Left: Transport controls (Shuffle, Prev, Play/Pause, Next, Repeat)
+            // Left: VetroWave animated Transport controls (Shuffle, Prev, Play/Pause, Next, Repeat)
             val controlsAlpha = if (activeSong != null) 1f else 0.45f
             val fgMuted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
             Row(
@@ -3732,74 +3776,37 @@ private fun DesktopPlayerControllerBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                IconButton(
+                VetroShuffleButton(
+                    active = shuffle,
+                    activeTint = MaterialTheme.colorScheme.primary,
+                    inactiveTint = fgMuted,
                     onClick = { controller.toggleShuffle() },
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (shuffle) MaterialTheme.colorScheme.primary else fgMuted,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-                IconButton(
+                )
+                VetroSkipButton(
+                    isNext = false,
+                    enabled = activeSong != null,
+                    tint = fgMuted,
                     onClick = { controller.previousTrack() },
+                )
+                VetroPlayPauseButton(
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
                     enabled = activeSong != null,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        painter = sharedPlayerPreviousPainter(),
-                        contentDescription = "Previous",
-                        tint = fgMuted,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = activeSong != null) { controller.togglePlayPause() },
-                ) {
-                    if (isLoading && activeSong != null) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(
-                            painter = if (isPlaying) sharedPlayerPausePainter() else sharedPlayerPlayPainter(),
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                IconButton(
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = { controller.togglePlayPause() },
+                )
+                VetroSkipButton(
+                    isNext = true,
+                    enabled = activeSong != null,
+                    tint = fgMuted,
                     onClick = { controller.nextTrack() },
-                    enabled = activeSong != null,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        painter = sharedPlayerNextPainter(),
-                        contentDescription = "Next",
-                        tint = fgMuted,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-                IconButton(
+                )
+                VetroRepeatButton(
+                    repeatMode = repeat,
+                    activeTint = MaterialTheme.colorScheme.primary,
+                    inactiveTint = fgMuted,
                     onClick = { controller.cycleRepeat() },
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    Icon(
-                        if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        contentDescription = "Repeat",
-                        tint = if (repeat > 0) MaterialTheme.colorScheme.primary else fgMuted,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
+                )
             }
 
             // Center: Full-width seamless track strip extending to use all available pill/bar width
@@ -3824,17 +3831,18 @@ private fun DesktopPlayerControllerBar(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Single-tap artwork toggles Floating Mini Player; double-tap opens Basic Full-Screen Preview
+                        // Single-tap artwork opens Now Playing Window; double-tap opens True Full-Screen
                         AsyncImage(
                             model = song.thumbnailUrl.artworkAt(160),
-                            contentDescription = "Mini Player (tap) / Full-Screen Preview (double-tap)",
+                            contentDescription = "Now Playing (tap) / Full-Screen (double-tap)",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(34.dp)
+                                .springInteractive()
                                 .clip(RoundedCornerShape(7.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .combinedClickable(
-                                    onClick = { controller.toggleMiniPlayer() },
+                                    onClick = onOpenBasicWindowedPreview,
                                     onDoubleClick = onOpenFullScreenPlayer,
                                 ),
                         )
@@ -3851,7 +3859,7 @@ private fun DesktopPlayerControllerBar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                // Clicking track info opens Basic Now Playing Preview; double-clicking opens Basic Full-Screen Preview
+                                // Song title opens Album (fallback Now Playing); Artist opens Artist page; empty area opens Now Playing
                                 val infoInteraction = remember { MutableInteractionSource() }
                                 Column(
                                     horizontalAlignment = Alignment.Start,
@@ -3866,64 +3874,67 @@ private fun DesktopPlayerControllerBar(
                                             onDoubleClick = onOpenFullScreenPlayer,
                                         ),
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Start,
-                                    ) {
-                                        Text(
-                                            text = song.title,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Icon(
-                                            Icons.Rounded.MoreHoriz,
-                                            contentDescription = "Track options",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier
-                                                .size(16.dp)
-                                                .clip(CircleShape)
-                                                .menuAnchor()
-                                                .clickable { controller.openSongMenu(song) },
-                                        )
-                                    }
-                                    val artistAlbum = listOfNotNull(
-                                        song.artist.takeIf { it.isNotBlank() },
-                                        song.albumName?.takeIf { it.isNotBlank() },
-                                    ).joinToString(" — ")
                                     Text(
-                                        text = "$artistAlbum · ${formatTimeMs(displayedPosMs)} / ${formatTimeMs(durationMs)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = song.title,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.clickable {
+                                            val aid = song.albumId
+                                            if (!aid.isNullOrBlank()) controller.openAlbum(aid)
+                                            else onOpenBasicWindowedPreview()
+                                        },
                                     )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (song.artist.isNotBlank()) {
+                                            Text(
+                                                text = song.artist,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier
+                                                    .weight(1f, fill = false)
+                                                    .clickable { controller.openArtist(song.artistId, song.artist) },
+                                            )
+                                        }
+                                        val timeSuffix = "${if (song.artist.isNotBlank()) " · " else ""}${formatTimeMs(displayedPosMs)} / ${formatTimeMs(durationMs)}"
+                                        Text(
+                                            text = timeSuffix,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
                                 }
 
-                                IconButton(
+                                // Preserved original VetroWave Heart + 3-dot more menu
+                                VetroHeartButton(
+                                    liked = isLiked,
+                                    enabled = true,
+                                    activeTint = MaterialTheme.colorScheme.primary,
+                                    inactiveTint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     onClick = { controller.toggleLike(song) },
-                                    modifier = Modifier.size(28.dp),
+                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .springInteractive()
+                                        .clip(CircleShape)
+                                        .menuAnchor()
+                                        .clickable { controller.openSongMenu(song) },
                                 ) {
                                     Icon(
-                                        if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = "Like",
-                                        tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = onOpenFullScreenPlayer,
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.OpenInFull,
-                                        contentDescription = "Open Full-Screen Preview",
+                                        Icons.Rounded.MoreHoriz,
+                                        contentDescription = "Track options",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(15.dp),
+                                        modifier = Modifier.size(17.dp),
                                     )
                                 }
                             }
@@ -3975,28 +3986,12 @@ private fun DesktopPlayerControllerBar(
                 }
             }
 
-            // Right: Equal-sized controls sticking cleanly near right edge; high-contrast optical icons
+            // Right: Decluttered VetroWave utility controls (Lyrics, Queue, PiP, Volume, Vio)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 val fgMutedRight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
-                val videoActive = !preferMusicOnly && activeSong != null
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(enabled = activeSong != null) { controller.togglePreferAudioVideo() },
-                ) {
-                    Icon(
-                        if (preferMusicOnly) Icons.Rounded.MusicNote else Icons.Rounded.Videocam,
-                        contentDescription = if (preferMusicOnly) "Audio Mode" else "Video Mode",
-                        tint = if (videoActive) MaterialTheme.colorScheme.primary else fgMutedRight,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                // ---- Right-side utility buttons: Video/Audio, Volume (inline slide open/close), Lyrics, Queue, Mini Player, Phone Connect ----
                 var volumeExpanded by remember { mutableStateOf(false) }
                 var volumeDragging by remember { mutableStateOf(false) }
                 val volumeInteraction = remember { MutableInteractionSource() }
@@ -4010,36 +4005,19 @@ private fun DesktopPlayerControllerBar(
                 }
 
                 val lyricsDrawerActive = rightDrawer == MainRightDrawer.LYRICS && activeSong != null
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (lyricsDrawerActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            else Color.Transparent,
-                        )
-                        .clickable(enabled = activeSong != null) {
-                            controller.toggleMainRightDrawer(MainRightDrawer.LYRICS)
-                        },
-                ) {
-                    Icon(
-                        AppleLyricsQuoteIcon,
-                        contentDescription = "Side Lyrics",
-                        tint = if (lyricsDrawerActive) MaterialTheme.colorScheme.primary else fgMutedRight,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                VetroLyricsButton(
+                    active = lyricsDrawerActive,
+                    enabled = activeSong != null,
+                    inactiveTint = fgMutedRight,
+                    onClick = { controller.toggleMainRightDrawer(MainRightDrawer.LYRICS) },
+                )
                 val queueDrawerActive = rightDrawer == MainRightDrawer.QUEUE && activeSong != null
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(32.dp)
+                        .springInteractive()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (queueDrawerActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            else Color.Transparent,
-                        )
                         .clickable {
                             if (activeSong != null) {
                                 controller.toggleMainRightDrawer(MainRightDrawer.QUEUE)
@@ -4048,11 +4026,8 @@ private fun DesktopPlayerControllerBar(
                             }
                         },
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = "Playing Next & Queue",
-                        tint = if (queueDrawerActive) MaterialTheme.colorScheme.primary else fgMutedRight,
-                        modifier = Modifier.size(18.dp),
+                    VetroQueueIcon(
+                        tint = if (queueDrawerActive) Color.White else fgMutedRight,
                     )
                 }
                 val miniOpen by controller.miniPlayerOpen.collectAsState()
@@ -4060,46 +4035,20 @@ private fun DesktopPlayerControllerBar(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(32.dp)
+                        .springInteractive(enabled = activeSong != null)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (miniOpen) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
                         .clickable(enabled = activeSong != null) { controller.toggleMiniPlayer() },
                 ) {
                     Icon(
                         Icons.Rounded.PictureInPictureAlt,
-                        contentDescription = "Mini Player (PiP)",
+                        contentDescription = "Picture in Picture",
                         tint = if (miniOpen) MaterialTheme.colorScheme.primary else fgMutedRight,
                         modifier = Modifier.size(17.dp),
                     )
                 }
 
-                // Phone Connect (TeamBitChord DevicesButton): directly switch playback between Phone & PC
-                val connectPhones by DesktopLanConnect.phones.collectAsState()
-                val playingOnPhoneId by DesktopLanConnect.playingOnPhoneId.collectAsState()
-                val showDevicesPopover by controller.devicesMenuOpen.collectAsState()
-                val phoneConnectedAny = connectPhones.any { it.connected } || playingOnPhoneId != null
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            val next = !showDevicesPopover
-                            controller.dismissChromeMenus()
-                            controller.devicesMenuOpen.value = next
-                        },
-                ) {
-                    Icon(
-                        Icons.Rounded.Smartphone,
-                        contentDescription = "Phone & PC Connect",
-                        tint = when {
-                            showDevicesPopover || playingOnPhoneId != null || phoneConnectedAny -> MaterialTheme.colorScheme.primary
-                            else -> fgMutedRight
-                        },
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-
-                // Exact slim capsule volume bar (no M3 thumb circle, no grey wrapper pill) in BOTH Top Bar & Floating Pill
+                // Exact slim capsule volume bar
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -4108,20 +4057,15 @@ private fun DesktopPlayerControllerBar(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(32.dp)
+                            .springInteractive()
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(interactionSource = volumeInteraction, indication = null) {
                                 volumeExpanded = !volumeExpanded
                             },
                     ) {
-                        Icon(
-                            when {
-                                volume <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
-                                volume < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
-                                else -> Icons.AutoMirrored.Rounded.VolumeUp
-                            },
-                            contentDescription = "Volume",
+                        VetroVolumeIcon(
+                            level = volume,
                             tint = if (volumeExpanded) MaterialTheme.colorScheme.primary else fgMutedRight,
-                            modifier = Modifier.size(18.dp),
                         )
                     }
                     AnimatedVisibility(
@@ -4172,6 +4116,45 @@ private fun DesktopPlayerControllerBar(
                     }
                 }
 
+                val connectPhones by DesktopLanConnect.phones.collectAsState()
+                val playingOnPhoneId by DesktopLanConnect.playingOnPhoneId.collectAsState()
+                val showDevicesPopover by controller.devicesMenuOpen.collectAsState()
+                val partyState by me.priyanshu.vetrowave.desktop.state.DesktopListenTogether.state.collectAsState()
+                val phoneConnectedAny = connectPhones.any { it.connected } || playingOnPhoneId != null || partyState.inParty
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .springInteractive()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            val next = !showDevicesPopover
+                            controller.dismissChromeMenus()
+                            controller.devicesMenuOpen.value = next
+                        },
+                ) {
+                    Icon(
+                        Icons.Rounded.Smartphone,
+                        contentDescription = "Connected Devices & Party",
+                        tint = if (showDevicesPopover || phoneConnectedAny) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            fgMutedRight
+                        },
+                        modifier = Modifier.size(18.dp),
+                    )
+                    if (phoneConnectedAny && !showDevicesPopover) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 4.dp, end = 4.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                }
+
                 val vioState by controller.vioController.state.collectAsState()
                 val vioReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
                 if (vioState.betaEnabled) {
@@ -4209,11 +4192,6 @@ fun DesktopMainSideDrawer(
     val playHistory by controller.playHistory.collectAsState()
     val autoplay by controller.autoplayEnabled.collectAsState()
 
-    val artPalette = rememberArtworkPalette(
-        imageUrl = activeSong.thumbnailUrl.artworkAt(CARD_ART_PX),
-        dark = true,
-        artPx = CARD_ART_PX,
-    )
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
     val isLyricsMode = drawer == MainRightDrawer.LYRICS
 
@@ -4222,36 +4200,30 @@ fun DesktopMainSideDrawer(
             modifier = Modifier
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)),
+                .background(Color.White.copy(alpha = 0.09f)),
         )
 
-        val panelBgBrush = if (isLyricsMode) {
-            Brush.verticalGradient(
-                listOf(
-                    artPalette.accent.copy(alpha = if (dark) 0.34f else 0.72f),
-                    Color(0xFF13151D).copy(alpha = if (dark) 0.76f else 0.90f),
-                    artPalette.wash.copy(alpha = if (dark) 0.42f else 0.78f),
-                ),
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(glassContainerColor(0.36f), glassContainerColor(0.42f)),
-            )
-        }
+        val panelTint = Color(0xFF262628).copy(alpha = if (dark) 0.58f else 0.72f)
         val panelContentColor = if (isLyricsMode) Color.White else MaterialTheme.colorScheme.onSurface
 
         CompositionLocalProvider(LocalContentColor provides panelContentColor) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(panelBgBrush),
+                    .desktopVetroGlass(
+                        tintColor = panelTint,
+                        blurRadius = 18.dp,
+                    ),
+            ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
             ) {
                 if (isLyricsMode) {
                     var providerMenuOpen by remember { mutableStateOf(false) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 6.dp),
+                            .padding(start = 16.dp, end = 10.dp, top = 34.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -4269,8 +4241,9 @@ fun DesktopMainSideDrawer(
                                     color = Color.White.copy(alpha = 0.14f),
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier
+                                        .springInteractive()
                                         .clip(RoundedCornerShape(6.dp))
-                                        .clickable { providerMenuOpen = true },
+                                        .clickable { providerMenuOpen = !providerMenuOpen },
                                 ) {
                                     Text(
                                         text = lyricsSource?.label ?: "Source",
@@ -4279,28 +4252,12 @@ fun DesktopMainSideDrawer(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                     )
                                 }
-                                DropdownMenu(
-                                    expanded = providerMenuOpen,
-                                    onDismissRequest = { providerMenuOpen = false },
-                                ) {
-                                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                                        LyricsSource.offered.forEach { src ->
-                                            DropdownMenuItem(
-                                                text = { Text(src.label, style = MaterialTheme.typography.bodyMedium) },
-                                                onClick = {
-                                                    providerMenuOpen = false
-                                                    controller.selectLyricsProvider(src)
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = onOpenFullScreenLyrics,
-                                modifier = Modifier.size(30.dp),
+                                modifier = Modifier.size(30.dp).springInteractive(),
                             ) {
                                 Icon(
                                     Icons.Rounded.OpenInFull,
@@ -4311,7 +4268,7 @@ fun DesktopMainSideDrawer(
                             }
                             IconButton(
                                 onClick = { controller.mainRightDrawer.value = MainRightDrawer.NONE },
-                                modifier = Modifier.size(30.dp),
+                                modifier = Modifier.size(30.dp).springInteractive(),
                             ) {
                                 Icon(
                                     Icons.Rounded.Close,
@@ -4347,16 +4304,98 @@ fun DesktopMainSideDrawer(
                                 )
                             }
                             else -> {
-                                SyncedLyricsPanel(
-                                    lines = lines,
-                                    trackKey = activeSong.videoId,
-                                    position = controller.audioEngine.playbackPosition,
-                                    looking = false,
-                                    isPlaying = isPlaying,
-                                    onSeekToLine = controller::seekTo,
-                                    centerFocus = true,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                val firstTimedMs = remember(lines) { lines.firstOrNull { it.timeMs > 0L }?.timeMs ?: 0L }
+                                val introWaiting = firstTimedMs > 1_200L && controller.audioEngine.playbackPosition.positionMs < firstTimedMs
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    if (introWaiting) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 18.dp, top = 8.dp, bottom = 2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            repeat(3) { dotIdx ->
+                                                val pulse = rememberInfiniteTransition(label = "introDots")
+                                                val a by pulse.animateFloat(
+                                                    initialValue = 0.35f,
+                                                    targetValue = 0.95f,
+                                                    animationSpec = infiniteRepeatable(
+                                                        animation = tween(720, delayMillis = dotIdx * 160),
+                                                        repeatMode = RepeatMode.Reverse,
+                                                    ),
+                                                    label = "dot$dotIdx",
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(7.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color.White.copy(alpha = a)),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    SyncedLyricsPanel(
+                                        lines = lines,
+                                        trackKey = activeSong.videoId,
+                                        position = controller.audioEngine.playbackPosition,
+                                        looking = false,
+                                        isPlaying = isPlaying,
+                                        onSeekToLine = controller::seekTo,
+                                        centerFocus = true,
+                                        alignedTopOffset = 14.dp,
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+
+                        if (providerMenuOpen) {
+                            val menuShape = RoundedCornerShape(16.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) { providerMenuOpen = false },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(start = 46.dp, top = 2.dp)
+                                    .width(172.dp)
+                                    .shadow(18.dp, menuShape, clip = false)
+                                    .desktopVetroGlass(
+                                        shape = menuShape,
+                                        tintColor = inWindowPopupGlassTint(),
+                                        border = liquidPopupBorder(),
+                                        blurRadius = 24.dp,
+                                    ),
+                            ) {
+                                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                    LyricsSource.offered.forEach { src ->
+                                        val selectedSrc = src == lyricsSource
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    providerMenuOpen = false
+                                                    controller.selectLyricsProvider(src)
+                                                }
+                                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                src.label,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = Color.White,
+                                            )
+                                            if (selectedSrc) {
+                                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -4376,7 +4415,7 @@ fun DesktopMainSideDrawer(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 6.dp),
+                            .padding(start = 14.dp, end = 10.dp, top = 34.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -4535,6 +4574,7 @@ fun DesktopMainSideDrawer(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -4563,13 +4603,123 @@ fun DesktopAppleSearchContent(
     }
 
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val pageSearchFocus = remember { FocusRequester() }
+    val focusTrigger by controller.searchFocusTrigger.collectAsState()
+    val searchSuggestions by controller.searchSuggestions.collectAsState()
+    val searchTypeahead by controller.searchTypeahead.collectAsState()
+    var searchFocused by remember { mutableStateOf(false) }
+    var dismissDropdown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit, focusTrigger) {
+        runCatching { pageSearchFocus.requestFocus() }
+    }
+    LaunchedEffect(searchFocused, dismissDropdown, query, searchSuggestions, searchTypeahead, history) {
+        val hasContent = (query.isNotBlank() && (searchSuggestions.isNotEmpty() || searchTypeahead.isNotEmpty())) ||
+            (query.isBlank() && history.isNotEmpty())
+        if (!hasContent || dismissDropdown) {
+            controller.searchDropdownOpen.value = false
+        } else if (searchFocused) {
+            controller.searchDropdownOpen.value = true
+        } else {
+            delay(220L)
+            if (!searchFocused) {
+                controller.searchDropdownOpen.value = false
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // Centered search bar right inside the Search page
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                color = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.055f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(0.8.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)),
+                modifier = Modifier
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .onGloballyPositioned { coords ->
+                        controller.searchDropdownAnchor.value = coords.boundsInWindow()
+                    },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp),
+                    )
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "Search songs, artists, albums, playlists...",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = {
+                                dismissDropdown = false
+                                controller.onSearchQueryChange(it)
+                            },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = {
+                                    dismissDropdown = true
+                                    controller.searchDropdownOpen.value = false
+                                    controller.submitSearch()
+                                },
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(pageSearchFocus)
+                                .onFocusChanged { state ->
+                                    searchFocused = state.isFocused
+                                    if (state.isFocused) dismissDropdown = false
+                                },
+                        )
+                    }
+                    if (query.isNotEmpty()) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Clear search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(17.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    dismissDropdown = false
+                                    controller.onSearchQueryChange("")
+                                },
+                        )
+                    }
+                }
+            }
+        }
+
         // Apple Music Search Header: Showing results for "..." on left | YouTube Music / Your Library segmented switch on right
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 10.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -5077,25 +5227,17 @@ private fun SearchTopResultCard(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = RoundedCornerShape(12.dp)
+    val rowBg by animateColorAsState(
+        targetValue = if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.085f else 0.055f) else Color.Transparent,
+        animationSpec = tween(130),
+        label = "searchCardHover",
+    )
     Box(
         modifier = modifier
-            .height(78.dp)
+            .height(72.dp)
             .clip(cardShape)
-            .desktopVetroGlass(
-                shape = cardShape,
-                tintColor = MaterialTheme.colorScheme.onSurface.copy(
-                    alpha = when {
-                        hovered -> if (dark) 0.13f else 0.09f
-                        else -> if (dark) 0.075f else 0.05f
-                    },
-                ),
-                border = BorderStroke(
-                    0.6.dp,
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.08f),
-                ),
-                blurRadius = 22.dp,
-            )
+            .background(rowBg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Row(
@@ -5295,6 +5437,294 @@ fun DesktopLibrarySectionView(
         val importedPlaylists by DesktopIntegrationsStore.importedPlaylists.collectAsState()
         val spotifyPlaylistsState by controller.spotifyPlaylistsState.collectAsState()
         val spotifyPlaylists = (spotifyPlaylistsState as? UiState.Success)?.data.orEmpty()
+        val darkLib = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+
+        // Main Library view matching phone app order:
+        // 1. Replay stat cards -> 2. Downloads & Local music -> 3. On Device -> 4. Playlists (Show all) -> 5. Artists -> 6. Subscriptions
+        if (section == DesktopLibrarySection.ALL) {
+            val ytCards = remember(libraryPlaylistItems, playlists, libraryState) {
+                DesktopAppController.mergeYouTubePlaylistCards(
+                    libraryPlaylists = libraryPlaylistItems,
+                    userPlaylists = playlists,
+                    libraryPage = (libraryState as? UiState.Success)?.data,
+                )
+            }
+            val statsSnap by me.priyanshu.vetrowave.desktop.state.DesktopStatsStore.snapshot.collectAsState()
+            val topSongArt = remember(statsSnap) {
+                statsSnap.songs.values.sortedWith(compareByDescending<me.priyanshu.vetrowave.desktop.state.StatEntry> { it.m }.thenByDescending { it.p }).map { it.t }.filter { it.isNotBlank() }
+            }
+            val libPage = (libraryState as? UiState.Success)?.data
+            val artistShelfItems = remember(libPage) {
+                libPage?.shelves.orEmpty().flatMap { it.items }
+                    .filter { it.browseId?.startsWith("UC") == true }
+                    .distinctBy { it.browseId }
+            }
+            val subShelfItems = remember(libPage) {
+                libPage?.shelves.orEmpty()
+                    .filter { it.title.contains("sub", ignoreCase = true) || it.title.contains("channel", ignoreCase = true) }
+                    .flatMap { it.items }
+                    .distinctBy { it.browseId ?: it.title }
+                    .ifEmpty { artistShelfItems }
+            }
+            val statsArtists = remember(statsSnap) {
+                statsSnap.artists.values.sortedWith(compareByDescending<me.priyanshu.vetrowave.desktop.state.StatEntry> { it.m }.thenByDescending { it.p }).take(6)
+            }
+            val rowDivider = if (darkLib) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+
+            LazyColumn(
+                contentPadding = PaddingValues(top = 6.dp, bottom = 92.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                // 1. Replay Stat Cards
+                item(key = "lib_stats_cards") {
+                    DesktopLibraryStatsAndActions(controller = controller, signedIn = signedIn, showQuickTiles = false)
+                }
+
+                // 2. Downloads & Local music
+                item(key = "lib_local_rows") {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                        listOf(
+                            Triple(Icons.Rounded.Download, "Downloads", "DOWNLOADS"),
+                            Triple(Icons.Rounded.Folder, "Local music", "LOCAL_MUSIC"),
+                        ).forEachIndexed { idx, (icon, label, key) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        controller.localLibraryPage.value = key
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            if (idx == 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 40.dp),
+                                    thickness = 0.6.dp,
+                                    color = rowDivider,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 3. On Device (smart playlists)
+                item(key = "lib_on_device_hdr") {
+                    Text(
+                        text = "On Device",
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+                item(key = "lib_on_device_grid") {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        listOf(
+                            Triple("Most Played This Month", "MOST_PLAYED", topSongArt.getOrNull(0)),
+                            Triple("Forgotten Favorites", "FORGOTTEN", topSongArt.getOrNull(1) ?: topSongArt.getOrNull(0)),
+                            Triple("Heavy Rotation", "HEAVY_ROTATION", topSongArt.getOrNull(2) ?: topSongArt.getOrNull(0)),
+                        ).forEach { (title, pageKey, art) ->
+                            DesktopSquarePlaylistTile(
+                                title = title,
+                                subtitle = "Smart playlists",
+                                artworkUrl = art,
+                                onClick = { controller.localLibraryPage.value = pageKey },
+                            )
+                        }
+                    }
+                }
+
+                // 4. Playlists (Show all -> All Playlists)
+                item(key = "lib_playlists_hdr") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Playlists",
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Show all",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { controller.navigateLibrary(DesktopLibrarySection.PLAYLISTS) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                item(key = "lib_playlists_grid") {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        LibraryQuickTile(
+                            icon = Icons.Rounded.Add,
+                            title = "New playlist",
+                            subtitle = if (signedIn) "Saved to YouTube Music" else "Saved on this computer",
+                            dark = darkLib,
+                            onClick = { controller.createPlaylistDialogOpen.value = true },
+                        )
+                        LibraryQuickTile(
+                            icon = Icons.Rounded.LibraryMusic,
+                            title = "Import Spotify",
+                            subtitle = "From a playlist link",
+                            dark = darkLib,
+                            useSpotifyLogo = true,
+                            onClick = { controller.importPlaylistDialogOpen.value = true },
+                        )
+                        importedPlaylists.take(4).forEach { pl ->
+                            DesktopSquarePlaylistTile(
+                                title = pl.title,
+                                subtitle = "${pl.sourceLabel} · ${pl.songs.size} tracks",
+                                artworkUrl = pl.thumbnailUrl,
+                                onClick = { controller.openImportedPlaylist(pl) },
+                            )
+                        }
+                        spotifyPlaylists.take(4).forEach { pl ->
+                            DesktopSquarePlaylistTile(
+                                title = pl.name,
+                                subtitle = pl.owner?.let { "Spotify · $it" } ?: "Spotify Playlist",
+                                artworkUrl = pl.imageUrl,
+                                onClick = { controller.openSpotifyPlaylist(pl) },
+                            )
+                        }
+                        ytCards.take(8).forEach { item ->
+                            DesktopSquarePlaylistTile(
+                                title = item.title,
+                                subtitle = item.subtitle.ifBlank { "Playlist" },
+                                artworkUrl = item.thumbnailUrl,
+                                onClick = { controller.openShelfItem(item, shelfTitle = "Playlists") },
+                            )
+                        }
+                    }
+                }
+
+                // 5. Artists
+                if (artistShelfItems.isNotEmpty() || statsArtists.isNotEmpty()) {
+                    item(key = "lib_artists_hdr") {
+                        Text(
+                            text = "Artists",
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
+                    item(key = "lib_artists_grid") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            if (artistShelfItems.isNotEmpty()) {
+                                artistShelfItems.take(8).forEach { item ->
+                                    DesktopSquarePlaylistTile(
+                                        title = item.title,
+                                        subtitle = item.subtitle.ifBlank { "Artist" },
+                                        artworkUrl = item.thumbnailUrl,
+                                        onClick = { controller.openShelfItem(item) },
+                                    )
+                                }
+                            } else {
+                                statsArtists.forEach { a ->
+                                    DesktopSquarePlaylistTile(
+                                        title = a.n,
+                                        subtitle = "${a.p} plays",
+                                        artworkUrl = a.t.ifBlank { null },
+                                        onClick = { controller.openArtist(browseId = null, name = a.n) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 6. Subscriptions
+                if (subShelfItems.isNotEmpty()) {
+                    item(key = "lib_subs_hdr") {
+                        Text(
+                            text = "Subscriptions",
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
+                    item(key = "lib_subs_grid") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            subShelfItems.take(8).forEach { item ->
+                                DesktopSquarePlaylistTile(
+                                    title = item.title,
+                                    subtitle = item.subtitle.ifBlank { "Channel" },
+                                    artworkUrl = item.thumbnailUrl,
+                                    onClick = { controller.openShelfItem(item) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!signedIn) {
+                    item(key = "lib_signin_prompt") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "Sign in to your Google account to see your liked songs, playlists, and YouTube Music history.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(
+                                    onClick = { controller.signInDialogOpen.value = true },
+                                    shape = CircleShape,
+                                ) {
+                                    Text("Sign in")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
 
         if (!signedIn && !(section == DesktopLibrarySection.PLAYLISTS && (importedPlaylists.isNotEmpty() || spotifyPlaylists.isNotEmpty()))) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -5350,39 +5780,61 @@ fun DesktopLibrarySectionView(
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    item(key = "pl_quick_actions") {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            LibraryQuickTile(
+                                icon = Icons.Rounded.Add,
+                                title = "New playlist",
+                                subtitle = if (signedIn) "Saved to YouTube Music" else "Saved on this computer",
+                                dark = darkLib,
+                                onClick = { controller.createPlaylistDialogOpen.value = true },
+                            )
+                            LibraryQuickTile(
+                                icon = Icons.Rounded.LibraryMusic,
+                                title = "Import Spotify",
+                                subtitle = "From a playlist link",
+                                dark = darkLib,
+                                useSpotifyLogo = true,
+                                onClick = { controller.importPlaylistDialogOpen.value = true },
+                            )
+                        }
+                    }
                     if (importedPlaylists.isNotEmpty()) {
                         item(key = "imp_hdr") { SearchSectionHeading("Imported Playlists") }
-                        items(importedPlaylists.chunked(3)) { rowItems ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                rowItems.forEach { pl ->
-                                    SearchTopResultCard(
+                        item(key = "imp_grid") {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                importedPlaylists.forEach { pl ->
+                                    DesktopSquarePlaylistTile(
                                         title = pl.title,
                                         subtitle = "${pl.sourceLabel} · ${pl.songs.size} tracks",
                                         artworkUrl = pl.thumbnailUrl,
-                                        circle = false,
-                                        modifier = Modifier.weight(1f),
                                         onClick = { controller.openImportedPlaylist(pl) },
                                     )
                                 }
-                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
                     if (spotifyPlaylists.isNotEmpty()) {
                         item(key = "sp_hdr") { SearchSectionHeading("Spotify Playlists") }
-                        items(spotifyPlaylists.chunked(3)) { rowItems ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                rowItems.forEach { pl ->
-                                    SearchTopResultCard(
+                        item(key = "sp_grid") {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                spotifyPlaylists.forEach { pl ->
+                                    DesktopSquarePlaylistTile(
                                         title = pl.name,
                                         subtitle = pl.owner?.let { "Spotify · $it" } ?: "Spotify Playlist",
                                         artworkUrl = pl.imageUrl,
-                                        circle = false,
-                                        modifier = Modifier.weight(1f),
                                         onClick = { controller.openSpotifyPlaylist(pl) },
                                     )
                                 }
-                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -5390,19 +5842,19 @@ fun DesktopLibrarySectionView(
                         if (importedPlaylists.isNotEmpty() || spotifyPlaylists.isNotEmpty()) {
                             item(key = "yt_hdr") { SearchSectionHeading("YouTube Music Playlists") }
                         }
-                        items(ytCards.chunked(3)) { rowItems ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                rowItems.forEach { item ->
-                                    SearchTopResultCard(
+                        item(key = "yt_grid") {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                ytCards.forEach { item ->
+                                    DesktopSquarePlaylistTile(
                                         title = item.title,
                                         subtitle = item.subtitle.ifBlank { "Playlist" },
                                         artworkUrl = item.thumbnailUrl,
-                                        circle = false,
-                                        modifier = Modifier.weight(1f),
                                         onClick = { controller.openShelfItem(item, shelfTitle = "Playlists") },
                                     )
                                 }
-                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -5828,99 +6280,138 @@ fun DesktopModals(controller: DesktopAppController) {
     if (showImportPlaylist) {
         val scope = rememberCoroutineScope()
         var link by remember { mutableStateOf("") }
-        var privacy by remember { mutableStateOf(PlaylistPrivacy.PRIVATE) }
-        var selectedLang by remember { mutableStateOf("No Preference") }
+        var saveToYt by remember { mutableStateOf(signedIn) }
         var working by remember { mutableStateOf(false) }
         var statusMsg by remember { mutableStateOf<String?>(null) }
         var isErr by remember { mutableStateOf(false) }
-        val langs = listOf("No Preference", "Hindi", "English", "Tamil", "Telugu", "Punjabi", "Malayalam", "Kannada")
+        val darkDlg = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+        val dlgBg = if (darkDlg) Color(0xFF1C1C1F) else Color(0xFFF3F3F5)
+        val dlgBorder = if (darkDlg) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)
+        val fieldBg = if (darkDlg) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
+        val fieldBorder = if (darkDlg) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
+        val cancelBg = if (darkDlg) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
+        val canImport = !working && link.isNotBlank()
+        val importBg = if (canImport) MaterialTheme.colorScheme.primary else if (darkDlg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+        val importFg = if (canImport) {
+            val lum = MaterialTheme.colorScheme.primary.let { it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f }
+            if (lum > 0.58f) Color(0xFF111114) else Color.White
+        } else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
 
         Dialog(onDismissRequest = { if (!working) controller.importPlaylistDialogOpen.value = false }) {
             Surface(
-                color = liquidPopupContainerColor(),
+                color = dlgBg,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(24.dp),
-                shadowElevation = 24.dp,
-                border = liquidPopupBorder(),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(0.75.dp, dlgBorder),
+                modifier = Modifier.width(370.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp).width(460.dp),
+                    modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Import Playlist by Link", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                        IconButton(enabled = !working, onClick = { controller.importPlaylistDialogOpen.value = false }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface)
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Import Spotify playlist",
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            "Paste a Spotify playlist link or Spotify URI. Songs will be matched on YouTube Music.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text(
-                        "Paste any public Spotify, Apple Music, or YouTube playlist link to fetch & match all songs into VetroWave.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = link,
-                        onValueChange = { link = it },
-                        singleLine = true,
-                        enabled = !working,
-                        label = { Text("Playlist URL (Spotify, Apple Music, or YouTube)") },
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(fieldBg)
+                            .border(0.8.dp, fieldBorder, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (link.isEmpty()) {
+                            Text(
+                                "Spotify playlist URL",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            )
+                        }
+                        BasicTextField(
+                            value = link,
+                            onValueChange = { link = it },
+                            enabled = !working,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text("Match Language Hint", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        langs.forEach { lang ->
-                            SelectablePill(lang, selectedLang == lang) { if (!working) selectedLang = lang }
-                        }
-                    }
-                    if (signedIn) {
-                        Text("YouTube Music Privacy", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PlaylistPrivacy.entries.forEach { p ->
-                                SelectablePill(p.label, privacy == p) { if (!working) privacy = p }
-                            }
-                        }
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Save to YouTube Music account", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp))
+                        VetroIosSwitch(checked = saveToYt, onCheckedChange = { if (!working) saveToYt = it })
                     }
                     if (!statusMsg.isNullOrBlank()) {
                         Text(
                             text = statusMsg!!,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = if (isErr) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(enabled = !working, onClick = { controller.importPlaylistDialogOpen.value = false }) { Text("Cancel") }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            enabled = !working && link.isNotBlank(),
-                            onClick = {
-                                working = true
-                                isErr = false
-                                statusMsg = "Starting import..."
-                                scope.launch {
-                                    controller.importAndSavePlaylist(
-                                        rawLink = link,
-                                        privacy = privacy,
-                                        languageHint = selectedLang.takeUnless { it == "No Preference" },
-                                        onStatus = { statusMsg = it },
-                                    ).onSuccess { res ->
-                                        controller.importPlaylistDialogOpen.value = false
-                                        val note = if (res.unmatchedCount > 0) " (${res.unmatchedCount} unmatched)" else ""
-                                        controller.showToast("Imported \"${res.title}\" with ${res.songs.size} tracks$note")
-                                    }.onFailure { err ->
-                                        isErr = true
-                                        statusMsg = err.message ?: "Playlist import failed."
-                                    }
-                                    working = false
-                                }
-                            },
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clip(CircleShape)
+                                .background(cancelBg)
+                                .clickable(enabled = !working) { controller.importPlaylistDialogOpen.value = false },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            if (working) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Importing...")
-                            } else {
-                                Text("Import Playlist")
-                            }
+                            Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clip(CircleShape)
+                                .background(importBg)
+                                .clickable(enabled = canImport) {
+                                    working = true
+                                    isErr = false
+                                    statusMsg = "Starting import..."
+                                    scope.launch {
+                                        controller.importAndSavePlaylist(
+                                            rawLink = link,
+                                            privacy = PlaylistPrivacy.PRIVATE,
+                                            languageHint = null,
+                                            onStatus = { statusMsg = it },
+                                        ).onSuccess { res ->
+                                            controller.importPlaylistDialogOpen.value = false
+                                            val note = if (res.unmatchedCount > 0) " (${res.unmatchedCount} unmatched)" else ""
+                                            controller.showToast("Imported \"${res.title}\" with ${res.songs.size} tracks$note")
+                                        }.onFailure { err ->
+                                            isErr = true
+                                            statusMsg = err.message ?: "Playlist import failed."
+                                        }
+                                        working = false
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (working) "Importing..." else "Import",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = importFg,
+                            )
                         }
                     }
                 }
@@ -5931,24 +6422,128 @@ fun DesktopModals(controller: DesktopAppController) {
     if (showCreatePlaylist) {
         var title by remember { mutableStateOf("") }
         var privacy by remember { mutableStateOf(PlaylistPrivacy.PRIVATE) }
+        val darkDlg = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+        val dlgBg = if (darkDlg) Color(0xFF1C1C1F) else Color(0xFFF3F3F5)
+        val dlgBorder = if (darkDlg) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)
+        val fieldBg = if (darkDlg) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
+        val fieldBorder = if (darkDlg) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
+        val canCreate = title.isNotBlank()
+        val cancelBg = if (darkDlg) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.14f)
+        val createBg = if (canCreate) MaterialTheme.colorScheme.primary else if (darkDlg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+        val createFg = if (canCreate) {
+            val lum = MaterialTheme.colorScheme.primary.let { it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f }
+            if (lum > 0.58f) Color(0xFF111114) else Color.White
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+        }
+        val menuShape = RoundedCornerShape(22.dp)
         Dialog(onDismissRequest = { controller.createPlaylistDialogOpen.value = false }) {
-            Surface(
-                color = glassContainerColor(0.84f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(24.dp),
-                border = glassSpecularBorder(),
+            Box(
+                modifier = Modifier
+                    .width(326.dp)
+                    .desktopVetroGlass(
+                        shape = menuShape,
+                        tintColor = inWindowPopupGlassTint(),
+                        border = liquidPopupBorder(),
+                        blurRadius = 26.dp,
+                    ),
             ) {
-                Column(modifier = Modifier.padding(24.dp).width(380.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("New Playlist", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                    OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, label = { Text("Playlist Name") }, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlaylistPrivacy.entries.forEach { p ->
-                            SelectablePill(p.label, privacy == p) { privacy = p }
+                Surface(
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = menuShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "New playlist",
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                if (signedIn) "Saved to YouTube Music" else "Saved on this computer",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { controller.createPlaylistDialogOpen.value = false }) { Text("Cancel") }
-                        Button(onClick = { controller.createPlaylist(title, privacy) }) { Text("Create") }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(fieldBg)
+                                .border(0.8.dp, fieldBorder, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (title.isEmpty()) {
+                                Text(
+                                    "Playlist name",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                )
+                            }
+                            BasicTextField(
+                                value = title,
+                                onValueChange = { title = it },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (signedIn) {
+                            VetroCompactSegmentedPill(
+                                options = PlaylistPrivacy.entries,
+                                selected = privacy,
+                                labelFor = { it.label },
+                                onSelect = { privacy = it },
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(CircleShape)
+                                    .background(cancelBg)
+                                    .clickable { controller.createPlaylistDialogOpen.value = false },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "Cancel",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(CircleShape)
+                                    .background(createBg)
+                                    .clickable(enabled = canCreate) {
+                                        controller.createPlaylist(title.trim(), privacy)
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "Create",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = createFg,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -5993,6 +6588,12 @@ fun DesktopModals(controller: DesktopAppController) {
         }
     }
 
+    // Global full-screen Replay page (works from sidebar pill on ANY screen!)
+    DesktopReplayDialog(controller = controller)
+
+    // Downloads & On-Device Smart Playlists full-screen page
+    DesktopLocalLibraryPage(controller = controller)
+
     if (songMenu != null) {
         val song = songMenu!!
         val anchorRect by controller.songMenuAnchor.collectAsState()
@@ -6000,6 +6601,7 @@ fun DesktopModals(controller: DesktopAppController) {
         val preferMusicOnly by controller.preferMusicOnly.collectAsState()
         val currentPlayingSong by controller.currentSong.collectAsState()
         val isCurrentSong = currentPlayingSong?.videoId == song.videoId
+        val deskVioState by controller.vioController.state.collectAsState()
         val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
         val dividerColor = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
         var pickingSleepTimer by remember(song.videoId) { mutableStateOf(false) }
@@ -6025,54 +6627,79 @@ fun DesktopModals(controller: DesktopAppController) {
         }
         val sleepValueText = sleepCountdown ?: if (sleepAfterTrack) "After song" else null
 
-        val positionProvider = remember(anchorRect) {
-            object : PopupPositionProvider {
-                override fun calculatePosition(
-                    anchorBounds: IntRect,
-                    windowSize: IntSize,
-                    layoutDirection: LayoutDirection,
-                    popupContentSize: IntSize,
-                ): IntOffset {
-                    val margin = 12
-                    val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
-                    val maxY = (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin)
-                    if (anchorRect == null) {
-                        return IntOffset(
-                            ((windowSize.width - popupContentSize.width) / 2).coerceIn(margin, maxX),
-                            ((windowSize.height - popupContentSize.height) / 2).coerceIn(margin, maxY),
-                        )
-                    }
-                    val a = anchorRect!!
-                    val gap = 10
-                    // Place beside the ⋯ button (to its right if it fits, otherwise to its left).
-                    val xRight = a.right.roundToInt() + gap
-                    val xLeft = a.left.roundToInt() - popupContentSize.width - gap
-                    val x = when {
-                        xRight + popupContentSize.width <= windowSize.width - margin -> xRight
-                        xLeft >= margin -> xLeft
-                        else -> (a.left.roundToInt()).coerceIn(margin, maxX)
-                    }
-                    val y = (a.top.roundToInt() - 12).coerceIn(margin, maxY)
-                    return IntOffset(x, y)
-                }
-            }
+        val density = LocalDensity.current
+        val scrimInteraction = remember { MutableInteractionSource() }
+        val openScale = remember(song.videoId) { Animatable(0.86f) }
+        val openAlpha = remember(song.videoId) { Animatable(0f) }
+        LaunchedEffect(song.videoId) {
+            launch { openScale.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)) }
+            launch { openAlpha.animateTo(1f, tween(140)) }
         }
-
-        Popup(
-            popupPositionProvider = positionProvider,
-            onDismissRequest = { controller.dismissSongMenu() },
-            properties = PopupProperties(focusable = true),
+        var overlayOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(44f)
+                .onGloballyPositioned { coords ->
+                    overlayOrigin = coords.boundsInWindow().topLeft
+                },
         ) {
-            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                val menuShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
-                    .width(276.dp)
-                    .heightIn(max = 540.dp)
-                    .clip(menuShape)
-                    .background(liquidPopupContainerColor())
-                    .border(liquidPopupBorder(), menuShape),
-            ) {
+                    .fillMaxSize()
+                    .clickable(interactionSource = scrimInteraction, indication = null) {
+                        controller.dismissSongMenu()
+                    },
+            )
+            val winW = with(density) { maxWidth.toPx() }.roundToInt().coerceAtLeast(320)
+            val winH = with(density) { maxHeight.toPx() }.roundToInt().coerceAtLeast(320)
+            val menuW = with(density) { 248.dp.toPx() }.roundToInt()
+            val estMenuH = with(density) { (if (isCurrentSong) 430.dp else 330.dp).toPx() }.roundToInt().coerceAtMost(winH - 28)
+            val margin = 14
+            val localAnchor = anchorRect?.translate(-overlayOrigin.x, -overlayOrigin.y)
+            val x = if (localAnchor == null) {
+                ((winW - menuW) / 2).coerceIn(margin, (winW - menuW - margin).coerceAtLeast(margin))
+            } else {
+                val gap = 10
+                val xRight = localAnchor.right.roundToInt() + gap
+                val xLeft = localAnchor.left.roundToInt() - menuW - gap
+                when {
+                    xRight + menuW <= winW - margin -> xRight
+                    xLeft >= margin -> xLeft
+                    else -> (localAnchor.right.roundToInt() - menuW).coerceIn(margin, (winW - menuW - margin).coerceAtLeast(margin))
+                }
+            }
+            val openUpwards = localAnchor != null && localAnchor.top.roundToInt() + estMenuH + margin > winH
+            val y = if (localAnchor == null) {
+                ((winH - estMenuH) / 2).coerceIn(margin, (winH - estMenuH - margin).coerceAtLeast(margin))
+            } else if (openUpwards) {
+                // Anchor near the bottom of the clicked row so menu stays right beside the song
+                (localAnchor.bottom.roundToInt() - estMenuH + 20).coerceIn(margin, (winH - estMenuH - margin).coerceAtLeast(margin))
+            } else {
+                (localAnchor.top.roundToInt() - 12).coerceIn(margin, (winH - estMenuH - margin).coerceAtLeast(margin))
+            }
+
+            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                val menuShape = RoundedCornerShape(22.dp)
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(x, y) }
+                        .width(248.dp)
+                        .heightIn(max = 520.dp)
+                        .graphicsLayer {
+                            scaleX = openScale.value
+                            scaleY = openScale.value
+                            alpha = openAlpha.value
+                            transformOrigin = TransformOrigin(0.5f, if (openUpwards) 0.92f else 0.12f)
+                        }
+                        .shadow(24.dp, menuShape, clip = false)
+                        .desktopVetroGlass(
+                            shape = menuShape,
+                            tintColor = inWindowPopupGlassTint(),
+                            border = liquidPopupBorder(),
+                            blurRadius = 28.dp,
+                        ),
+                ) {
                 Surface(
                     color = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -6093,34 +6720,27 @@ fun DesktopModals(controller: DesktopAppController) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .verticalScroll(menuScrollState)
-                                .padding(top = 8.dp, bottom = 8.dp, end = if (menuScrollState.maxValue > 0) 8.dp else 0.dp),
+                                .padding(vertical = 8.dp),
                         ) {
-                            // Phone-style Quick 3-Button Row (clean icons & labels, no inner box borders)
+                            // Clean quick-action row (Like when signed in + Share; no Luna button)
+                            val songMenuSignedIn by controller.signedIn.collectAsState()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(64.dp)
+                                    .height(54.dp)
                                     .padding(horizontal = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 val liked = status == LikeStatus.LIKE
-                                val disliked = status == LikeStatus.DISLIKE
-                                PhoneStyleQuickAction(
-                                    icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                    label = "Like",
-                                    tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    controller.toggleLike(song)
-                                }
-                                PhoneStyleQuickAction(
-                                    icon = Icons.Rounded.ThumbDown,
-                                    label = "Dislike",
-                                    tint = if (disliked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    controller.toggleDislike(song)
-                                    controller.dismissSongMenu()
+                                if (songMenuSignedIn) {
+                                    PhoneStyleQuickAction(
+                                        icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        label = "Like",
+                                        tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        controller.toggleLike(song)
+                                    }
                                 }
                                 PhoneStyleQuickAction(
                                     icon = AppleShareIcon,
@@ -6141,95 +6761,57 @@ fun DesktopModals(controller: DesktopAppController) {
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 6.dp)
+                                    .padding(horizontal = 18.dp, vertical = 4.dp)
                                     .height(0.5.dp)
                                     .background(dividerColor),
                             )
 
-                            if (isCurrentSong) {
-                                val shuffleOn by controller.shuffleEnabled.collectAsState()
-                                val repeatMode by controller.repeatMode.collectAsState()
-                                val autoplayOn by controller.autoplayEnabled.collectAsState()
-                                val hideVolumeBar by DesktopSettings.hideVolumeBar.collectAsState()
-                                val albumArtOnly by DesktopSettings.albumArtOnlyMode.collectAsState()
-
+                            if (isCurrentSong && controller.nowPlayingOpen.collectAsState().value) {
+                                val hideVolBar by DesktopSettings.hideVolumeBar.collectAsState()
+                                val artOnly by DesktopSettings.albumArtOnlyMode.collectAsState()
                                 PhoneStyleMenuRow(
-                                    icon = if (preferMusicOnly) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
-                                    label = if (preferMusicOnly) "Convert to video" else "Convert to audio",
+                                    icon = if (hideVolBar) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                                    label = if (hideVolBar) "Show volume bar" else "Hide volume bar",
                                 ) {
                                     controller.dismissSongMenu()
-                                    controller.togglePreferAudioVideo()
+                                    DesktopSettings.setHideVolumeBar(!hideVolBar)
                                 }
                                 PhoneStyleMenuRow(
-                                    icon = if (albumArtOnly) Icons.Rounded.OpenInFull else Icons.Rounded.Album,
-                                    label = if (albumArtOnly) "Show player controls" else "Album art & title only",
-                                ) {
-                                    DesktopSettings.setAlbumArtOnlyMode(!albumArtOnly)
-                                    controller.dismissSongMenu()
-                                }
-                                PhoneStyleMenuRow(
-                                    icon = if (hideVolumeBar) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                                    label = if (hideVolumeBar) "Show volume bar" else "Hide volume bar",
-                                ) {
-                                    DesktopSettings.setHideVolumeBar(!hideVolumeBar)
-                                    controller.dismissSongMenu()
-                                }
-                                PhoneStyleMenuRow(
-                                    icon = Icons.Rounded.Shuffle,
-                                    label = "True Shuffle",
-                                    trailingValue = if (shuffleOn) "On" else "Off",
-                                ) {
-                                    controller.toggleShuffle()
-                                }
-                                PhoneStyleMenuRow(
-                                    icon = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                    label = "Loop mode",
-                                    trailingValue = when (repeatMode) {
-                                        1 -> "All"
-                                        2 -> "One"
-                                        else -> "Off"
-                                    },
-                                ) {
-                                    controller.cycleRepeat()
-                                }
-                                PhoneStyleMenuRow(
-                                    icon = Icons.Rounded.AllInclusive,
-                                    label = "Autoplay",
-                                    trailingValue = if (autoplayOn) "On" else "Off",
-                                ) {
-                                    controller.toggleAutoplay()
-                                }
-                                PhoneStyleMenuRow(
-                                    icon = Icons.Rounded.Bedtime,
-                                    label = "Sleep timer",
-                                    trailingValue = sleepValueText,
-                                ) {
-                                    pickingSleepTimer = true
-                                }
-                                PhoneStyleMenuRow(
-                                    icon = Icons.Rounded.Timer,
-                                    label = "Lyrics offset",
+                                    icon = Icons.Rounded.Album,
+                                    label = if (artOnly) "Show full controls" else "Album art & title only",
                                 ) {
                                     controller.dismissSongMenu()
-                                    controller.lyricsOffsetOpen.value = true
+                                    DesktopSettings.setAlbumArtOnlyMode(!artOnly)
                                 }
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 6.dp)
+                                        .padding(horizontal = 18.dp, vertical = 4.dp)
                                         .height(0.5.dp)
                                         .background(dividerColor),
                                 )
-                            } else {
+                            }
+                            if (isCurrentSong) {
                                 PhoneStyleMenuRow(
-                                    icon = Icons.Rounded.Bedtime,
-                                    label = "Sleep timer",
-                                    trailingValue = sleepValueText,
+                                    icon = if (preferMusicOnly) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
+                                    label = if (preferMusicOnly) "Convert to Video" else "Convert to Audio",
                                 ) {
-                                    pickingSleepTimer = true
+                                    controller.dismissSongMenu()
+                                    controller.togglePreferAudioVideo()
                                 }
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 4.dp)
+                                        .height(0.5.dp)
+                                        .background(dividerColor),
+                                )
                             }
 
+                            PhoneStyleMenuRow(Icons.Rounded.Radio, "Start radio") {
+                                controller.dismissSongMenu()
+                                controller.startRadioStation(song, "${song.title} Radio")
+                            }
                             PhoneStyleMenuRow(Icons.Rounded.PlayArrow, "Play next") {
                                 controller.playNextInQueue(song)
                                 controller.dismissSongMenu()
@@ -6242,52 +6824,87 @@ fun DesktopModals(controller: DesktopAppController) {
                                 controller.dismissSongMenu()
                                 controller.songForPlaylistPicker.value = song
                             }
-                            PhoneStyleMenuRow(Icons.Rounded.Radio, "Start radio") {
+                            PhoneStyleMenuRow(Icons.Rounded.Download, "Download") {
                                 controller.dismissSongMenu()
-                                controller.startRadioStation(song, "${song.title} Radio")
+                                DesktopDownloadsStore.addDownload(song)
+                                controller.showToast("Added \"${song.title}\" to Downloads")
                             }
-                            if (isCurrentSong) {
-                                PhoneStyleMenuRow(Icons.Rounded.OpenInFull, "Go to current song") {
-                                    controller.dismissSongMenu()
-                                    controller.nowPlayingOpen.value = true
-                                }
-                                PhoneStyleMenuRow(Icons.Rounded.PictureInPictureAlt, "Switch to mini player") {
-                                    controller.dismissSongMenu()
-                                    controller.miniPlayerOpen.value = true
-                                }
-                            }
-                            PhoneStyleMenuRow(Icons.Rounded.ContentCopy, "Copy link") {
-                                val link = "https://music.youtube.com/watch?v=${song.videoId}"
-                                runCatching {
-                                    java.awt.Toolkit.getDefaultToolkit().systemClipboard
-                                        .setContents(java.awt.datatransfer.StringSelection(link), null)
-                                }
-                                controller.showToast("Copied track link.")
-                                controller.dismissSongMenu()
-                            }
-                            PhoneStyleMenuRow(Icons.Rounded.Shuffle, "Reshuffle upcoming") {
-                                controller.reshuffleQueue()
-                                controller.dismissSongMenu()
-                            }
-                            PhoneStyleMenuRow(Icons.Rounded.Person, "Open artist") {
-                                controller.dismissSongMenu()
-                                controller.openArtist(song.artistId, song.artist)
-                            }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 4.dp)
+                                    .height(0.5.dp)
+                                    .background(dividerColor),
+                            )
                             if (!song.albumId.isNullOrBlank()) {
                                 PhoneStyleMenuRow(Icons.Rounded.Album, "Open album") {
                                     controller.dismissSongMenu()
                                     controller.openAlbum(song.albumId!!)
                                 }
                             }
+                            PhoneStyleMenuRow(Icons.Rounded.Person, "Open artist") {
+                                controller.dismissSongMenu()
+                                controller.openArtist(song.artistId, song.artist)
+                            }
+                            PhoneStyleMenuRow(Icons.Rounded.Info, "Song Info") {
+                                controller.dismissSongMenu()
+                                controller.showToast("${song.title} — ${song.artist}")
+                            }
+                            if (isCurrentSong) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 4.dp)
+                                        .height(0.5.dp)
+                                        .background(dividerColor),
+                                )
+                                PhoneStyleMenuRow(
+                                    icon = Icons.Rounded.Timer,
+                                    label = "Lyrics offset",
+                                ) {
+                                    controller.dismissSongMenu()
+                                    controller.lyricsOffsetOpen.value = true
+                                }
+                                PhoneStyleMenuRow(
+                                    icon = Icons.Rounded.Bedtime,
+                                    label = "Sleep timer",
+                                    trailingValue = sleepValueText,
+                                ) {
+                                    pickingSleepTimer = true
+                                }
+                                PhoneStyleMenuRow(
+                                    icon = Icons.Rounded.GraphicEq,
+                                    label = "Automix overview",
+                                ) {
+                                    controller.dismissSongMenu()
+                                    controller.showToast("Smart AutoMix ${if (DesktopSettings.smartFadeEnabled.value) "enabled" else "disabled"}")
+                                }
+                                PhoneStyleMenuRow(
+                                    icon = Icons.Rounded.ContentCopy,
+                                    label = "Copy log",
+                                ) {
+                                    val logText = runCatching {
+                                        "VetroWave Desktop | track=${song.title} - ${song.artist} | videoId=${song.videoId}"
+                                    }.getOrDefault("VetroWave Desktop")
+                                    runCatching {
+                                        java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                                            .setContents(java.awt.datatransfer.StringSelection(logText), null)
+                                    }
+                                    controller.showToast("Copied log to clipboard.")
+                                    controller.dismissSongMenu()
+                                }
+                            }
                         }
                     }
 
                     if (!pickingSleepTimer) {
-                        MenuPopupScrollbar(
-                            scrollState = menuScrollState,
-                            dark = dark,
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
+                        Box(modifier = Modifier.matchParentSize()) {
+                            MenuPopupScrollbar(
+                                scrollState = menuScrollState,
+                                dark = dark,
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
+                        }
                     }
                 }
                 }
@@ -6300,11 +6917,12 @@ fun DesktopModals(controller: DesktopAppController) {
         val devices = remember { DesktopAudioEngine.availableOutputDevices() }
         val active by DesktopSettings.selectedOutputDevice.collectAsState()
         Dialog(onDismissRequest = { controller.showOutputPicker.value = false }) {
+            val pickerDark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
             Surface(
-                color = glassContainerColor(0.84f),
+                color = if (pickerDark) Color(0xFF161619) else Color(0xFFF6F6F8),
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(24.dp),
-                border = glassSpecularBorder(),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(0.75.dp, if (pickerDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)),
             ) {
                 Column(modifier = Modifier.padding(22.dp).width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Windows Audio Output", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -6545,22 +7163,22 @@ private fun PhoneStyleMenuRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .heightIn(min = 38.dp)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .heightIn(min = 29.dp)
+            .padding(horizontal = 11.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.size(19.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = iconTint)
+                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = iconTint)
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -6570,7 +7188,7 @@ private fun PhoneStyleMenuRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = trailingValue,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
@@ -6608,4 +7226,198 @@ fun formatTimeMs(ms: Long): String {
     val m = (totalSec % 3600L) / 60L
     val s = totalSec % 60L
     return if (h > 0L) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+@Composable
+fun DesktopSearchDropdownOverlay(controller: DesktopAppController) {
+    val open by controller.searchDropdownOpen.collectAsState()
+    val anchor by controller.searchDropdownAnchor.collectAsState()
+    val searchQuery by controller.searchQuery.collectAsState()
+    val searchSuggestions by controller.searchSuggestions.collectAsState()
+    val searchTypeahead by controller.searchTypeahead.collectAsState()
+    val searchHistory by controller.searchHistory.collectAsState()
+
+    val hasContent = (searchQuery.isNotBlank() && (searchSuggestions.isNotEmpty() || searchTypeahead.isNotEmpty())) ||
+        (searchQuery.isBlank() && searchHistory.isNotEmpty())
+    if (!open || !hasContent) return
+
+    val density = LocalDensity.current
+    val openScale = remember { Animatable(0.94f) }
+    val openAlpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        launch { openScale.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium)) }
+        launch { openAlpha.animateTo(1f, tween(130)) }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().zIndex(38f)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    controller.searchDropdownOpen.value = false
+                },
+        )
+        val winW = with(density) { maxWidth.toPx() }.roundToInt().coerceAtLeast(320)
+        val winH = with(density) { maxHeight.toPx() }.roundToInt().coerceAtLeast(320)
+        val menuW = with(density) { 276.dp.toPx() }.roundToInt()
+        val gapPx = with(density) { 6.dp.toPx() }.roundToInt()
+        val a = anchor
+        val x = if (a != null) a.left.roundToInt().coerceIn(8, (winW - menuW - 8).coerceAtLeast(8)) else 12
+        val y = if (a != null) (a.bottom.roundToInt() + gapPx).coerceIn(8, (winH - 220).coerceAtLeast(8)) else 86
+        val shape = RoundedCornerShape(22.dp)
+
+        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x, y) }
+                    .width(276.dp)
+                    .heightIn(max = 420.dp)
+                    .graphicsLayer {
+                        scaleX = openScale.value
+                        scaleY = openScale.value
+                        alpha = openAlpha.value
+                        transformOrigin = TransformOrigin(0.15f, 0f)
+                    }
+                    .shadow(22.dp, shape, clip = false)
+                    .desktopVetroGlass(
+                        shape = shape,
+                        tintColor = inWindowPopupGlassTint(),
+                        border = liquidPopupBorder(),
+                        blurRadius = 26.dp,
+                    ),
+            ) {
+                Surface(
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = shape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp),
+                    ) {
+                        if (searchQuery.isBlank()) {
+                            Text(
+                                text = "Recent Searches",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                            )
+                            searchHistory.take(6).forEach { entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            controller.searchDropdownOpen.value = false
+                                            controller.handleSearchHistoryClick(entry)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    AsyncImage(
+                                        model = entry.artworkUrl.artworkAt(100),
+                                        contentDescription = entry.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(if (entry.entityType == com.music.bitchord.data.model.EntityType.ARTIST) 16.dp else 7.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(entry.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (entry.subtitle.isNotBlank()) {
+                                            Text(entry.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            searchSuggestions.take(4).forEach { suggestion ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            controller.searchDropdownOpen.value = false
+                                            controller.submitSearch(suggestion)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = suggestion,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (searchSuggestions.isNotEmpty() && searchTypeahead.isNotEmpty()) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                            }
+                            searchTypeahead.take(5).forEach { hit ->
+                                when (hit) {
+                                    is SearchResult.TopTrack -> {
+                                        SidebarTypeaheadRow(
+                                            artUrl = hit.song.thumbnailUrl,
+                                            title = hit.song.title,
+                                            subtitle = "Song · ${hit.song.artist}",
+                                            circle = false,
+                                        ) {
+                                            controller.searchDropdownOpen.value = false
+                                            controller.recordSearchTrack(hit.song)
+                                            controller.playSong(hit.song)
+                                        }
+                                    }
+                                    is SearchResult.Track -> {
+                                        SidebarTypeaheadRow(
+                                            artUrl = hit.song.thumbnailUrl,
+                                            title = hit.song.title,
+                                            subtitle = "Song · ${hit.song.artist}",
+                                            circle = false,
+                                        ) {
+                                            controller.searchDropdownOpen.value = false
+                                            controller.recordSearchTrack(hit.song)
+                                            controller.playSong(hit.song)
+                                        }
+                                    }
+                                    is SearchResult.Browse -> {
+                                        val kind = when (hit.item.type) {
+                                            BrowseType.ARTIST -> "Artist"
+                                            BrowseType.ALBUM -> "Album"
+                                            BrowseType.PLAYLIST -> "Playlist"
+                                            BrowseType.OTHER -> "Collection"
+                                        }
+                                        val sub = listOfNotNull(kind, hit.item.subtitle.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                        SidebarTypeaheadRow(
+                                            artUrl = hit.item.thumbnailUrl,
+                                            title = hit.item.title,
+                                            subtitle = sub,
+                                            circle = hit.item.type == BrowseType.ARTIST,
+                                        ) {
+                                            controller.searchDropdownOpen.value = false
+                                            controller.recordSearchEntity(hit.item)
+                                            controller.openBrowseDetail(hit.item.browseId, hit.item.title, hit.item.subtitle, hit.item.thumbnailUrl, hit.item.type)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

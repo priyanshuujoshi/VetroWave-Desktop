@@ -205,7 +205,12 @@ export default {
       if (url.searchParams.get("format") === "json" || (!accept.includes("text/html") && accept.includes("application/json"))) {
         return Response.json(
           { ...stats, windowSec: Math.round(WINDOW_MS / 1000), updatedAt: new Date().toISOString() },
-          { headers: { "Cache-Control": "no-store" } }
+          {
+            headers: {
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+            },
+          }
         );
       }
       return new Response(renderHtml(stats), {

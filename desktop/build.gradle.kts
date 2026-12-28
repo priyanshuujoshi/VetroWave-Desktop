@@ -32,8 +32,10 @@ dependencies {
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
     implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
 
+    implementation(fileTree("libs") { include("*.jar") })
     implementation("net.java.dev.jna:jna:5.14.0")
     implementation("net.java.dev.jna:jna-platform:5.14.0")
+    implementation("com.alphacephei:vosk:0.3.45")
     implementation("com.google.zxing:core:3.5.3")
 
     testImplementation(kotlin("test"))
@@ -47,8 +49,15 @@ compose.desktop {
             "-Djava.net.preferIPv4Stack=true",
             "-Dskiko.renderApi=OPENGL",
             "-Dapp.dir=${'$'}APPDIR",
+            "-XX:+UseG1GC",
+            "-XX:MaxGCPauseMillis=20",
+            "-XX:+UseStringDeduplication",
+            "-Xms64m",
         )
         nativeDistributions {
+            providers.gradleProperty("vetrowave.distOutDir").orNull?.takeIf { it.isNotBlank() }?.let {
+                outputBaseDir.set(file(it))
+            }
             includeAllModules = true
             targetFormats(
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
@@ -56,7 +65,7 @@ compose.desktop {
             )
             packageName = "VetroWave"
             packageVersion = rootProject.extra["bitchordVersionName"] as String
-            description = "VetroWave Desktop — YouTube Music Desktop Player"
+            description = "VetroWave Desktop - YouTube Music Desktop Player"
             vendor = "Priyanshu Joshi"
             windows {
                 menuGroup = "VetroWave"

@@ -5,6 +5,9 @@ import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,27 +34,51 @@ data class PersistedDesktopVioConfig(
     val betaEnabled: Boolean = false,
     val wakeWord: String = WakeWord.VIO.name,
     val handsFreeEnabled: Boolean = false,
+    val handsFreeResetV1Done: Boolean = false,
+    val saveDebugCommandWav: Boolean = false,
+    val selectedLanguages: Set<String> = setOf("en"),
+    /** Legacy migration-only field; parallel selected-language engines replaced primaryLanguage selection. */
+    val primaryLanguage: String = "",
+    val keepListeningMinimized: Boolean = false,
+    val micMuted: Boolean = false,
+    val yieldMicToOtherApps: Boolean = true,
     val continuousConversation: Boolean = true,
-    val buttonStyle: String = AssistantButtonStyle.MIC_WAVE.name,
+    val buttonStyle: String = AssistantButtonStyle.EXPO_ORB.name,
+    val animationPreset: String = AssistantAnimationPreset.EXPO_SIRI.name,
     val sttProvider: String = DesktopSttProvider.SMART_AUTO.name,
-    val desktopWhisperTier: String = DesktopWhisperModelTier.COMPACT_TURBO.name,
+    val desktopWhisperTier: String = DesktopWhisperModelTier.SMALL_Q5.name,
     val speechLanguage: String = AssistantLanguage.AUTO.name,
     val localWhisperBinaryPath: String = "",
     val localWhisperModelPath: String = "",
     val speakResponses: Boolean = true,
-    val ttsProvider: String = AssistantTtsProvider.FREE_NEURAL.name,
-    val freeCloudVoice: String = "",
-    val piperVoice: String = "en_US-hfc_female-medium",
-    val piperVoicesByLang: Map<String, String> = emptyMap(),
+    val wakeAckEnabled: Boolean = true,
+    val bargeInEnabled: Boolean = true,
+    val voiceGender: String = VoiceGender.FEMALE.name,
+    val voicePreset: String = VioVoicePreset.LUNA.id,
+    val ttsProvider: String = AssistantTtsProvider.LUNA.name,
     val byokTtsService: String = ByokTtsService.OPENAI.name,
     val openAiVoice: String = "",
     val geminiVoice: String = "",
-    val piperPath: String = "",
+    val windowsSapiVoice: String = "",
     val voicePace: Float = 1.0f,
     val llmFallbackEnabled: Boolean = true,
+    val autoSleepEnabled: Boolean = false,
+    val kwsBoostScore: Float = 3.10f,
+    val kwsThreshold: Float = 0.058f,
     val onboardingDone: Boolean = false,
     val calibratedRmsFloor: Float = 0f,
+    val selectedMicName: String = "",
+    val globalHotkey: String = "CTRL+ALT+V",
+    val globalHotkeyEnabled: Boolean = true,
+    val echoCancellationEnabled: Boolean = true,
+    val onlyMyVoiceEnabled: Boolean = false,
+    val useWhisperForHindi: Boolean = false,
+    val vadSilenceMs: Int = 1250,
+    val startWithWindows: Boolean = false,
+    val pauseOnOtherMicApp: Boolean = false,
+    val customShortcuts: Map<String, String> = emptyMap(),
     val learnedAliasesByWake: Map<String, List<String>> = emptyMap(),
+    val learnedSongCorrections: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -62,19 +89,22 @@ private data class DesktopVioSecrets(
     val ttsKey: String = "",
 )
 
-data class DesktopPiperStatus(
-    val installedIds: Set<String> = emptySet(),
-    val downloading: Boolean = false,
-    val progress: Float = 0f,
-    val detail: String? = null,
-)
-
 data class DesktopWhisperDownloadStatus(
     val binaryInstalled: Boolean = false,
     val installedTiers: Set<String> = emptySet(),
     val downloading: Boolean = false,
     val progress: Float = 0f,
     val detail: String? = null,
+    val supertonicInstalled: Boolean = false,
+    val kokoroInstalled: Boolean = false,
+    val ttsDownloading: Boolean = false,
+    val ttsProgress: Float = 0f,
+    val ttsDetail: String? = null,
+    val localLlmInstalled: Boolean = false,
+    val ollamaModel: String? = null,
+    val llmDownloading: Boolean = false,
+    val llmProgress: Float = 0f,
+    val llmDetail: String? = null,
 )
 
 /**
@@ -92,35 +122,84 @@ object DesktopAssistantSettings {
     val betaEnabled = MutableStateFlow(config.betaEnabled)
     val wakeWord = MutableStateFlow(WakeWord.fromName(config.wakeWord))
     val handsFreeEnabled = MutableStateFlow(config.handsFreeEnabled)
+    val saveDebugCommandWav = MutableStateFlow(config.saveDebugCommandWav)
+    @Volatile var lastTurnEngine: String = "none"
+    @Volatile var lastTurnTranscript: String = ""
+    @Volatile var lastTurnIntent: String = ""
+    @Volatile var lastTurnEndToActionMs: Long = -1L
+    val keepListeningMinimized = MutableStateFlow(config.keepListeningMinimized)
+    val micMuted = MutableStateFlow(config.micMuted)
+    val yieldMicToOtherApps = MutableStateFlow(config.yieldMicToOtherApps)
     val continuousConversation = MutableStateFlow(config.continuousConversation)
     val buttonStyle = MutableStateFlow(AssistantButtonStyle.fromName(config.buttonStyle))
+    val animationPreset = MutableStateFlow(AssistantAnimationPreset.fromName(config.animationPreset))
     val sttProvider = MutableStateFlow(DesktopSttProvider.fromName(config.sttProvider))
-    val desktopWhisperTier = MutableStateFlow(DesktopWhisperModelTier.fromName(config.desktopWhisperTier))
+    val desktopWhisperTier = MutableStateFlow(
+        DesktopWhisperModelTier.fromName(config.desktopWhisperTier).let { tier ->
+            // Prevent old saved COMPACT_TURBO (35s+ CPU stall) from blocking fast PC dual-pass STT
+            if (tier == DesktopWhisperModelTier.COMPACT_TURBO && !File(config.localWhisperModelPath).name.contains("turbo", true)) {
+                DesktopWhisperModelTier.SMALL_Q5
+            } else tier
+        },
+    )
     val speechLanguage = MutableStateFlow(AssistantLanguage.fromName(config.speechLanguage))
     val localWhisperBinaryPath = MutableStateFlow(config.localWhisperBinaryPath)
     val localWhisperModelPath = MutableStateFlow(config.localWhisperModelPath)
     val speakResponses = MutableStateFlow(config.speakResponses)
-    val ttsProvider = MutableStateFlow(AssistantTtsProvider.fromName(config.ttsProvider))
-    val freeCloudVoice = MutableStateFlow(config.freeCloudVoice)
-    val piperVoice = MutableStateFlow(config.piperVoice)
-    val piperVoicesByLang = MutableStateFlow(config.piperVoicesByLang)
+    val wakeAckEnabled = MutableStateFlow(config.wakeAckEnabled)
+    val bargeInEnabled = MutableStateFlow(config.bargeInEnabled)
+    val voiceGender = MutableStateFlow(
+        VoiceGender.entries.firstOrNull { it.name.equals(config.voiceGender, ignoreCase = true) } ?: VoiceGender.FEMALE,
+    )
+    private val initialPreset = run {
+        if (config.voicePreset.isNotBlank() && config.voicePreset != "custom_api") {
+            VioVoicePreset.fromId(config.voicePreset)
+        } else {
+            when (config.ttsProvider.uppercase()) {
+                "BYOK_VOICE", "OPENAI", "GEMINI", "ELEVENLABS", "FISH_AUDIO" -> VioVoicePreset.CUSTOM_API
+                "FREE_NEURAL", "ARIA" -> VioVoicePreset.ARIA
+                "VIRA" -> VioVoicePreset.VIRA
+                "NOVA" -> VioVoicePreset.NOVA
+                else -> VioVoicePreset.fromId(config.voicePreset)
+            }
+        }
+    }
+    val voicePreset = MutableStateFlow(initialPreset)
+    val ttsProvider = MutableStateFlow(AssistantTtsProvider.fromPreset(initialPreset))
     val byokTtsService = MutableStateFlow(ByokTtsService.fromName(config.byokTtsService))
     val openAiVoice = MutableStateFlow(config.openAiVoice)
     val geminiVoice = MutableStateFlow(config.geminiVoice)
-    val piperPath = MutableStateFlow(config.piperPath)
+    val windowsSapiVoice = MutableStateFlow(config.windowsSapiVoice)
     val voicePace = MutableStateFlow(config.voicePace)
     val llmFallbackEnabled = MutableStateFlow(config.llmFallbackEnabled)
+    val autoSleepEnabled = MutableStateFlow(config.autoSleepEnabled)
+    val handsFreeAsleep = MutableStateFlow(false)
+    val kwsBoostScore = MutableStateFlow(config.kwsBoostScore.coerceIn(1.8f, 3.8f))
+    val kwsThreshold = MutableStateFlow(config.kwsThreshold.coerceIn(0.035f, 0.25f))
     val onboardingDone = MutableStateFlow(config.onboardingDone)
-    val calibratedRmsFloor = MutableStateFlow(config.calibratedRmsFloor)
+    val calibratedRmsFloor = MutableStateFlow(config.calibratedRmsFloor.coerceIn(0f, 420f))
+    val selectedMicName = MutableStateFlow(config.selectedMicName)
+    val selectedLanguages = MutableStateFlow(config.selectedLanguages.ifEmpty { setOf("en") })
+    val primaryLanguage = MutableStateFlow(config.primaryLanguage.ifBlank { "en" })
+    val globalHotkey = MutableStateFlow(
+        config.globalHotkey.let { if (it.isBlank() || it.equals("LONG_CTRL", true)) "CTRL+ALT+V" else it },
+    )
+    val globalHotkeyEnabled = MutableStateFlow(config.globalHotkeyEnabled)
+    val echoCancellationEnabled = MutableStateFlow(config.echoCancellationEnabled)
+    val onlyMyVoiceEnabled = MutableStateFlow(config.onlyMyVoiceEnabled)
+    val useWhisperForHindi = MutableStateFlow(config.useWhisperForHindi)
+    val vadSilenceMs = MutableStateFlow(config.vadSilenceMs.coerceIn(700, 2600))
+    val startWithWindows = MutableStateFlow(config.startWithWindows)
+    val pauseOnOtherMicApp = MutableStateFlow(config.pauseOnOtherMicApp)
+    val customShortcuts = MutableStateFlow(config.customShortcuts)
     val learnedAliasesByWake = MutableStateFlow(config.learnedAliasesByWake)
+    val learnedSongCorrections = MutableStateFlow(config.learnedSongCorrections)
 
     val groqKey = MutableStateFlow(secrets.groqKey)
     val geminiKey = MutableStateFlow(secrets.geminiKey)
     val openAiKey = MutableStateFlow(secrets.openAiKey)
     val ttsKey = MutableStateFlow(secrets.ttsKey)
 
-    private val _piperStatus = MutableStateFlow(DesktopPiperStatus())
-    val piperStatus: StateFlow<DesktopPiperStatus> = _piperStatus.asStateFlow()
     private val _whisperStatus = MutableStateFlow(DesktopWhisperDownloadStatus())
     val whisperStatus: StateFlow<DesktopWhisperDownloadStatus> = _whisperStatus.asStateFlow()
 
@@ -143,12 +222,28 @@ object DesktopAssistantSettings {
         handsFreeEnabled.value = on; saveConfig { it.copy(handsFreeEnabled = on) }
     }
 
+    fun setKeepListeningMinimized(on: Boolean) {
+        keepListeningMinimized.value = on; saveConfig { it.copy(keepListeningMinimized = on) }
+    }
+
+    fun setMicMuted(muted: Boolean) {
+        micMuted.value = muted; saveConfig { it.copy(micMuted = muted) }
+    }
+
+    fun setYieldMicToOtherApps(on: Boolean) {
+        yieldMicToOtherApps.value = on; saveConfig { it.copy(yieldMicToOtherApps = on) }
+    }
+
     fun setContinuousConversation(on: Boolean) {
         continuousConversation.value = on; saveConfig { it.copy(continuousConversation = on) }
     }
 
     fun setButtonStyle(style: AssistantButtonStyle) {
         buttonStyle.value = style; saveConfig { it.copy(buttonStyle = style.name) }
+    }
+
+    fun setAnimationPreset(preset: AssistantAnimationPreset) {
+        animationPreset.value = preset; saveConfig { it.copy(animationPreset = preset.name) }
     }
 
     fun setSttProvider(provider: DesktopSttProvider) {
@@ -173,12 +268,146 @@ object DesktopAssistantSettings {
         speakResponses.value = on; saveConfig { it.copy(speakResponses = on) }
     }
 
-    fun setTtsProvider(provider: AssistantTtsProvider) {
-        ttsProvider.value = provider; saveConfig { it.copy(ttsProvider = provider.name) }
+    fun setWakeAckEnabled(on: Boolean) {
+        wakeAckEnabled.value = on; saveConfig { it.copy(wakeAckEnabled = on) }
     }
 
-    fun setFreeCloudVoice(id: String) {
-        freeCloudVoice.value = id.trim(); saveConfig { it.copy(freeCloudVoice = id.trim()) }
+    fun setBargeInEnabled(on: Boolean) {
+        bargeInEnabled.value = on; saveConfig { it.copy(bargeInEnabled = on) }
+    }
+
+    fun setVoiceGender(gender: VoiceGender) {
+        voiceGender.value = gender; saveConfig { it.copy(voiceGender = gender.name) }
+    }
+
+    fun setAutoSleepEnabled(on: Boolean) {
+        autoSleepEnabled.value = on; if (!on) handsFreeAsleep.value = false
+        saveConfig { it.copy(autoSleepEnabled = on) }
+    }
+
+    fun setHandsFreeAsleep(asleep: Boolean) {
+        handsFreeAsleep.value = asleep
+    }
+
+    fun setKwsBoostScore(score: Float) {
+        val c = score.coerceIn(1.8f, 3.8f)
+        kwsBoostScore.value = c; saveConfig { it.copy(kwsBoostScore = c) }
+    }
+
+    fun setKwsThreshold(thresh: Float) {
+        val c = thresh.coerceIn(0.035f, 0.25f)
+        kwsThreshold.value = c; saveConfig { it.copy(kwsThreshold = c) }
+    }
+
+    fun setSelectedMicName(name: String) {
+        val clean = name.trim()
+        selectedMicName.value = clean
+        saveConfig { it.copy(selectedMicName = clean) }
+    }
+
+    fun setGlobalHotkey(combo: String) {
+        val clean = combo.trim().uppercase(Locale.ROOT).ifBlank { "CTRL+ALT+V" }
+        globalHotkey.value = clean
+        saveConfig { it.copy(globalHotkey = clean) }
+    }
+
+    fun setGlobalHotkeyEnabled(on: Boolean) {
+        globalHotkeyEnabled.value = on
+        saveConfig { it.copy(globalHotkeyEnabled = on) }
+    }
+
+    fun setEchoCancellationEnabled(on: Boolean) {
+        echoCancellationEnabled.value = on
+        saveConfig { it.copy(echoCancellationEnabled = on) }
+    }
+
+    fun setOnlyMyVoiceEnabled(on: Boolean) {
+        onlyMyVoiceEnabled.value = on
+        saveConfig { it.copy(onlyMyVoiceEnabled = on) }
+    }
+
+    fun setUseWhisperForHindi(on: Boolean) {
+        useWhisperForHindi.value = on
+        saveConfig { it.copy(useWhisperForHindi = on) }
+    }
+
+    fun setVadSilenceMs(ms: Int) {
+        val c = ms.coerceIn(700, 2600)
+        vadSilenceMs.value = c
+        saveConfig { it.copy(vadSilenceMs = c) }
+    }
+
+    fun setStartWithWindows(on: Boolean) {
+        startWithWindows.value = on
+        saveConfig { it.copy(startWithWindows = on) }
+        applyWindowsStartupRegistry(on)
+    }
+
+    fun setPauseOnOtherMicApp(on: Boolean) {
+        pauseOnOtherMicApp.value = on
+        saveConfig { it.copy(pauseOnOtherMicApp = on) }
+    }
+
+    fun saveCustomShortcut(phrase: String, playlistName: String, volumePercent: Int?) {
+        val key = phrase.trim().lowercase()
+        if (key.isBlank() || playlistName.isBlank()) return
+        val valStr = if (volumePercent != null) "${playlistName.trim()}|${volumePercent.coerceIn(0, 100)}" else playlistName.trim()
+        val next = customShortcuts.value.toMutableMap().apply { put(key, valStr) }
+        customShortcuts.value = next
+        saveConfig { it.copy(customShortcuts = next) }
+    }
+
+    fun removeCustomShortcut(phrase: String) {
+        val key = phrase.trim().lowercase()
+        val next = customShortcuts.value.toMutableMap().apply { remove(key) }
+        customShortcuts.value = next
+        saveConfig { it.copy(customShortcuts = next) }
+    }
+
+    private fun applyWindowsStartupRegistry(enabled: Boolean) {
+        if (!System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) return
+        runCatching {
+            val exe = java.lang.ProcessHandle.current().info().command().orElse("")
+            if (enabled && exe.isNotBlank() && File(exe).isFile) {
+                ProcessBuilder("reg", "add", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "VetroWave", "/t", "REG_SZ", "/d", "\"$exe\"", "/f")
+                    .redirectErrorStream(true).start().waitFor()
+            } else {
+                ProcessBuilder("reg", "delete", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "VetroWave", "/f")
+                    .redirectErrorStream(true).start().waitFor()
+            }
+        }
+    }
+
+    fun recordLearnedSongCorrection(heardQuery: String, chosenLabel: String) {
+        val k = DesktopFuzzySongMatcher.normalize(heardQuery)
+        val v = chosenLabel.trim()
+        if (k.length < 2 || v.length < 2) return
+        val cur = learnedSongCorrections.value.toMutableMap()
+        cur[k] = v
+        val bounded = cur.entries.toList().takeLast(64).associate { it.key to it.value }
+        learnedSongCorrections.value = bounded
+        saveConfig { it.copy(learnedSongCorrections = bounded) }
+    }
+
+    fun findLearnedSongCorrection(heardQuery: String): String? {
+        val k = DesktopFuzzySongMatcher.normalize(heardQuery)
+        if (k.isBlank()) return null
+        val map = learnedSongCorrections.value
+        map[k]?.let { return it }
+        return map.entries.firstOrNull { (stored, _) ->
+            DesktopFuzzySongMatcher.levenshteinSimilarity(k, stored) >= 0.84f
+        }?.value
+    }
+
+    fun setVoicePreset(preset: VioVoicePreset) {
+        val mapped = AssistantTtsProvider.fromPreset(preset)
+        voicePreset.value = preset
+        ttsProvider.value = mapped
+        saveConfig { it.copy(voicePreset = preset.id, ttsProvider = mapped.name) }
+    }
+
+    fun setTtsProvider(provider: AssistantTtsProvider) {
+        setVoicePreset(AssistantTtsProvider.toPreset(provider))
     }
 
     fun setByokTtsService(svc: ByokTtsService) {
@@ -193,46 +422,13 @@ object DesktopAssistantSettings {
         geminiVoice.value = v.trim(); saveConfig { it.copy(geminiVoice = v.trim()) }
     }
 
+    fun setWindowsSapiVoice(v: String) {
+        windowsSapiVoice.value = v.trim(); saveConfig { it.copy(windowsSapiVoice = v.trim()) }
+    }
+
     fun setVoicePace(pace: Float) {
         val p = pace.coerceIn(0.8f, 1.25f)
         voicePace.value = p; saveConfig { it.copy(voicePace = p) }
-    }
-
-    fun setPiperPath(path: String) {
-        piperPath.value = path.trim(); saveConfig { it.copy(piperPath = path.trim()) }
-    }
-
-    fun setPiperVoiceForLanguage(langFamily: String, id: String, gender: VoiceGender = wakeWord.value.gender) {
-        val key = "${langFamily.lowercase()}_${gender.name.lowercase()}"
-        val updated = piperVoicesByLang.value.toMutableMap().apply { put(key, id) }
-        piperVoicesByLang.value = updated
-        if (langFamily.equals("en", ignoreCase = true)) {
-            piperVoice.value = id
-            saveConfig { it.copy(piperVoice = id, piperVoicesByLang = updated) }
-        } else {
-            saveConfig { it.copy(piperVoicesByLang = updated) }
-        }
-    }
-
-    fun clearPiperVoiceById(id: String) {
-        val updated = piperVoicesByLang.value.filterValues { !it.equals(id, ignoreCase = true) }
-        piperVoicesByLang.value = updated
-        saveConfig { it.copy(piperVoicesByLang = updated) }
-    }
-
-    fun activePiperByLanguageForGender(gender: VoiceGender): Map<String, String> {
-        val suffix = "_${gender.name.lowercase()}"
-        val out = LinkedHashMap<String, String>()
-        piperVoicesByLang.value.forEach { (k, v) ->
-            if (k.endsWith(suffix)) out[k.removeSuffix(suffix)] = v
-        }
-        return out
-    }
-
-    fun piperVoiceForLanguage(langFamily: String, gender: VoiceGender = wakeWord.value.gender): String? {
-        val key = "${langFamily.lowercase()}_${gender.name.lowercase()}"
-        return piperVoicesByLang.value[key] ?: piperVoicesByLang.value[langFamily.lowercase()]
-            ?.takeIf { DesktopPiperCatalog.isVoiceFemale(it) == (gender == VoiceGender.FEMALE) }
     }
 
     fun setLlmFallbackEnabled(on: Boolean) {
@@ -277,24 +473,63 @@ object DesktopAssistantSettings {
         ttsKey.value = value.trim(); saveSecrets { it.copy(ttsKey = value.trim()) }
     }
 
-    fun refreshPiperStatus(installed: Set<String>) {
-        _piperStatus.value = _piperStatus.value.copy(installedIds = installed)
-    }
-
-    fun setPiperDownloading(downloading: Boolean, progress: Float, detail: String?) {
-        _piperStatus.value = _piperStatus.value.copy(downloading = downloading, progress = progress, detail = detail)
-    }
-
     @Synchronized
     fun log(message: String) {
         logs.addLast("${timeFmt.format(Date())} | ${redact(message)}")
         while (logs.size > 120) logs.removeFirst()
     }
 
+    fun setSelectedLanguages(codes: Set<String>) {
+        val clean = codes.map { it.lowercase() }.filter { DesktopVoiceCommandsTable.specFor(it) != null }.toSet().ifEmpty { setOf("en") }
+        selectedLanguages.value = clean
+        saveConfig { it.copy(selectedLanguages = clean, primaryLanguage = "") }
+        useWhisperForHindi.value = "hi" in clean
+    }
+
+    fun setPrimaryLanguage(code: String) {
+        val c = code.lowercase()
+        if (DesktopVoiceCommandsTable.specFor(c) == null) return
+        val nextSet = (selectedLanguages.value + c).toSet()
+        primaryLanguage.value = c
+        selectedLanguages.value = nextSet
+        useWhisperForHindi.value = (c == "hi")
+        saveConfig { it.copy(primaryLanguage = c, selectedLanguages = nextSet, useWhisperForHindi = (c == "hi")) }
+    }
+
+    /** Logs every voice trigger (hotkey or wake), wake score, mic RMS level, and active engine. */
+    fun logTrigger(source: String, wakeScore: Float?, micRms: Double, lang: String, engine: String) {
+        val ws = wakeScore?.let { "%.3f".format(it) } ?: "n/a"
+        log("TRIGGER source=$source wakeScore=$ws micRms=${"%.1f".format(micRms)} lang=$lang engine=$engine")
+    }
+
+    fun setSaveDebugCommandWav(on: Boolean) {
+        saveDebugCommandWav.value = on
+        saveConfig { it.copy(saveDebugCommandWav = on) }
+    }
+
+    fun recordTurnSummary(engine: String, transcript: String, intent: String, endToActionMs: Long) {
+        lastTurnEngine = engine
+        lastTurnTranscript = transcript
+        lastTurnIntent = intent
+        lastTurnEndToActionMs = endToActionMs
+    }
+
+    /** Debug-only: saves the last command audio as WAV locally ONLY when `saveDebugCommandWav` is ON (off by default). */
+    fun saveDebugLastCommandWav(wavBytes: ByteArray) {
+        if (!saveDebugCommandWav.value || wavBytes.size < 44) return
+        runCatching {
+            val out = File(DesktopWhisperManager.vioDir(), "debug_last_command.wav")
+            out.parentFile?.mkdirs()
+            out.writeBytes(wavBytes)
+        }
+    }
+
     @Synchronized
     fun buildRedactedDebugLog(): String = buildString {
         appendLine("=== VetroWave Desktop Vio (Beta) Debug Log ===")
-        appendLine("beta=${betaEnabled.value}, wake=${wakeWord.value.displayName}, lang=${speechLanguage.value}, stt=${sttProvider.value}, tts=${ttsProvider.value}")
+        appendLine("beta=${betaEnabled.value}, wake=${wakeWord.value.displayName}, selectedLangs=${selectedLanguages.value.joinToString(",")}, stt=${sttProvider.value}, tts=${ttsProvider.value}")
+        appendLine("lastTurn=engine=$lastTurnEngine transcript='${redact(lastTurnTranscript)}' intent=$lastTurnIntent endToActionMs=${lastTurnEndToActionMs}ms")
+        appendLine("mic='${DesktopAudioInputService.activeDeviceName.value.ifBlank { selectedMicName.value.ifBlank { "auto" } }}' rate=${DesktopAudioInputService.activeCaptureRate.value}Hz aec=${echoCancellationEnabled.value}(${DesktopAudioInputService.echoCanceller.activeLoopbackSource()}) hotkey=${if (globalHotkeyEnabled.value) globalHotkey.value else "off"} onlyMyVoice=${onlyMyVoiceEnabled.value} hindiWhisper=${useWhisperForHindi.value}")
         appendLine("handsFree=${handsFreeEnabled.value}, groq=${if (groqKey.value.isBlank()) "unset" else "set"}, gemini=${if (geminiKey.value.isBlank()) "unset" else "set"}, openai=${if (openAiKey.value.isBlank()) "unset" else "set"}")
         appendLine("--- Events ---")
         logs.forEach { appendLine(it) }
@@ -319,11 +554,37 @@ object DesktopAssistantSettings {
         runCatching { settingsFile.writeText(json.encodeToString(config)) }
     }
 
-    private fun loadConfig(): PersistedDesktopVioConfig =
-        runCatching {
+    private fun loadConfig(): PersistedDesktopVioConfig {
+        val loaded = runCatching {
             if (settingsFile.isFile) json.decodeFromString<PersistedDesktopVioConfig>(settingsFile.readText())
             else PersistedDesktopVioConfig()
         }.getOrDefault(PersistedDesktopVioConfig())
+        var migrated = loaded
+        var dirty = false
+        // One-time migration: reset hands-free OFF once so accidental wake triggers stop immediately.
+        if (!migrated.handsFreeResetV1Done) {
+            migrated = migrated.copy(handsFreeEnabled = false, handsFreeResetV1Done = true)
+            dirty = true
+        }
+        // Safe migration: remove legacy primaryLanguage setting while preserving the language in selectedLanguages.
+        if (migrated.primaryLanguage.isNotBlank()) {
+            val merged = (migrated.selectedLanguages + migrated.primaryLanguage.lowercase())
+                .filter { DesktopVoiceCommandsTable.specFor(it) != null }
+                .toSet()
+                .ifEmpty { setOf("en") }
+            migrated = migrated.copy(selectedLanguages = merged, primaryLanguage = "")
+            dirty = true
+        }
+        // Replace deprecated "hold Ctrl" hotkey with safe Ctrl+Alt+V combo.
+        if (migrated.globalHotkey.isBlank() || migrated.globalHotkey.equals("LONG_CTRL", true)) {
+            migrated = migrated.copy(globalHotkey = "CTRL+ALT+V")
+            dirty = true
+        }
+        if (dirty) {
+            runCatching { settingsFile.writeText(json.encodeToString(migrated)) }
+        }
+        return migrated
+    }
 
     private fun deriveMachineKey(): SecretKeySpec {
         val seed = "${System.getProperty("user.name")}|${System.getProperty("user.home")}|VetroWaveVioBeta".toByteArray(StandardCharsets.UTF_8)
@@ -361,15 +622,172 @@ object DesktopAssistantSettings {
         }.getOrDefault(DesktopVioSecrets())
 }
 
+sealed interface DesktopPlayResolution {
+    data class Match(val label: String, val startPlayback: suspend () -> Unit) : DesktopPlayResolution
+    data class NeedsChoice(val candidates: List<Pair<AssistantSongChoice, suspend () -> Unit>>) : DesktopPlayResolution
+    data class Failed(val message: String) : DesktopPlayResolution
+}
+
 class DesktopAssistantBridge(
     private val controller: DesktopAppController,
 ) : AssistantPlayerBridge {
     private var preDuckVolume: Float? = null
 
+    override fun knownLibraryArtists(): List<String> = buildList {
+        controller.currentSong.value?.artist?.takeIf { it.isNotBlank() }?.let(::add)
+        controller.queue.value.forEach { if (it.artist.isNotBlank()) add(it.artist) }
+        (controller.libraryState.value as? UiState.Success)?.data?.likedSongs?.forEach {
+            if (it.artist.isNotBlank()) add(it.artist)
+        }
+    }.distinct().take(60)
+
+    override fun getBiasingStrings(maxCount: Int): List<String> = buildList {
+        controller.currentSong.value?.let { s ->
+            if (s.title.isNotBlank()) add(DesktopIntentResolver.conciseSongTitle(s.title))
+            if (s.artist.isNotBlank()) add(s.artist)
+        }
+        controller.queue.value.forEach { s ->
+            if (s.title.isNotBlank()) add(DesktopIntentResolver.conciseSongTitle(s.title))
+            if (s.artist.isNotBlank()) add(s.artist)
+        }
+        (controller.libraryState.value as? UiState.Success)?.data?.likedSongs?.forEach { s ->
+            if (s.title.isNotBlank()) add(DesktopIntentResolver.conciseSongTitle(s.title))
+            if (s.artist.isNotBlank()) add(s.artist)
+        }
+    }.map { it.trim() }.filter { it.length in 2..48 }.distinct().take(maxCount)
+
+    override suspend fun resolvePlayAlternatives(altQueries: List<String>, kind: String): DesktopPlayResolution {
+        val cleanAlts = altQueries.map {
+            it.trim().replace(Regex("^(?:by|of|from)\\s+", RegexOption.IGNORE_CASE), "").trim()
+        }.filter { it.isNotBlank() }.distinct()
+        val primary = cleanAlts.firstOrNull() ?: return DesktopPlayResolution.Failed("Say a song name")
+        val learnedTarget = cleanAlts.firstNotNullOfOrNull { DesktopAssistantSettings.findLearnedSongCorrection(it) }
+        if (kind != "song") {
+            val res = playSearch(primary, kind)
+            return res.fold(
+                onSuccess = { label -> DesktopPlayResolution.Match(label) {} },
+                onFailure = { err -> DesktopPlayResolution.Failed(err.message ?: "Couldn't find $primary") },
+            )
+        }
+        val likedSongs = (controller.libraryState.value as? UiState.Success)?.data?.likedSongs.orEmpty()
+        val fullQueries = buildList {
+            addAll(DesktopYtTopPicker.expandFullQueries(cleanAlts))
+            if (!learnedTarget.isNullOrBlank()) add(learnedTarget)
+        }.distinct().take(6)
+
+        suspend fun searchBatch(queries: List<String>): List<Pair<String, List<com.music.bitchord.data.model.Song>>> =
+            withContext(Dispatchers.IO) {
+                coroutineScope {
+                    queries.map { q ->
+                        async {
+                            val rows = YtMusicRepository.searchPage(q, SearchFilter.SONGS, anonymous = true).getOrNull()?.rows.orEmpty()
+                            val songs = rows.mapNotNull { row ->
+                                (row as? SearchResult.TopTrack)?.song ?: (row as? SearchResult.Track)?.song
+                            }.filter { it.videoId.isNotBlank() }.distinctBy { it.videoId }
+                            q to songs
+                        }
+                    }.awaitAll()
+                }
+            }
+
+        // Pass 1: Search FULL queries first (never drop leading words unless full queries find NO match!).
+        val fullResults = searchBatch(fullQueries)
+        fullResults.forEach { (q, songs) ->
+            DesktopAssistantSettings.log("YT_SEARCH query='$q' fetched=${songs.size} top5=[${DesktopYtTopPicker.formatTop5Log(songs)}]")
+        }
+        val fullMatch = DesktopYtTopPicker.pickBestAcrossParallelSearches(fullResults, likedSongs = likedSongs)
+        if (fullMatch != null) {
+            DesktopAssistantSettings.log(
+                "PICK winner_query='${fullMatch.query}' picked='${fullMatch.song.title} - ${fullMatch.song.artist}' why='${fullMatch.reason}'",
+            )
+            return DesktopPlayResolution.Match(DesktopIntentResolver.formatSongWithArtist(fullMatch.song.title, fullMatch.song.artist)) {
+                controller.playSong(fullMatch.song, expandNowPlaying = false)
+            }
+        }
+
+        // Pass 2: ONLY if full queries had NO real title match, try stuck-prefix / leading-fragment fallbacks.
+        val fallbackQueries = DesktopYtTopPicker.expandFallbackQueries(cleanAlts).take(4)
+        val fallbackResults = if (fallbackQueries.isNotEmpty()) searchBatch(fallbackQueries) else emptyList()
+        fallbackResults.forEach { (q, songs) ->
+            DesktopAssistantSettings.log("YT_SEARCH(fallback) query='$q' fetched=${songs.size} top5=[${DesktopYtTopPicker.formatTop5Log(songs)}]")
+        }
+        val fallbackMatch = DesktopYtTopPicker.pickBestAcrossParallelSearches(fallbackResults, likedSongs = likedSongs)
+        if (fallbackMatch != null) {
+            DesktopAssistantSettings.log(
+                "PICK winner_query='${fallbackMatch.query}' picked='${fallbackMatch.song.title} - ${fallbackMatch.song.artist}' why='${fallbackMatch.reason}(fallback)'",
+            )
+            return DesktopPlayResolution.Match(DesktopIntentResolver.formatSongWithArtist(fallbackMatch.song.title, fallbackMatch.song.artist)) {
+                controller.playSong(fallbackMatch.song, expandNowPlaying = false)
+            }
+        }
+
+        val allResults = fullResults + fallbackResults
+        if (allResults.all { it.second.isEmpty() }) {
+            return DesktopPlayResolution.Failed("Couldn't find $primary")
+        }
+
+        // Neither matched a real title strictly: combine choices from all searches,
+        // putting clean Latin (English) query results first!
+        val combinedChoices = LinkedHashMap<String, com.music.bitchord.data.model.Song>()
+        val orderedResults = allResults.sortedByDescending { DesktopParallelAsrSelector.isCleanLatinText(it.first) }
+        for ((q, songs) in orderedResults) {
+            val clean = songs.filter { !DesktopYtTopPicker.isUnwantedVersion(it.title, q) }.ifEmpty { songs }
+            clean.take(2).forEach { s -> combinedChoices.putIfAbsent(s.videoId, s) }
+        }
+        val topChoices = combinedChoices.values.take(3).map { s ->
+            AssistantSongChoice(
+                title = DesktopIntentResolver.conciseSongTitle(s.title),
+                artist = s.artist,
+                videoId = s.videoId,
+            ) to suspend { controller.playSong(s, expandNowPlaying = false) }
+        }
+        DesktopAssistantSettings.log("NO_TITLE_MATCH queries=${fullQueries + fallbackQueries} -> showing ${topChoices.size} combined choices (Latin-first)")
+        return DesktopPlayResolution.NeedsChoice(topChoices)
+    }
+
+    /**
+     * Used when heard text is unclear (no recognized command): sends raw text directly to YouTube
+     * Music search (which corrects spelling), logs top 5, and returns top 3 choices with artists.
+     */
+    suspend fun searchTopChoicesForUnclear(rawQuery: String): DesktopPlayResolution {
+        val clean = rawQuery.trim().trimEnd('.', '!', '?', ',', ':', ';', '।', '-', ' ')
+        if (clean.length < 2) return DesktopPlayResolution.Failed("Say a song name")
+        val anon = !controller.signedIn.value
+        val rows = withContext(Dispatchers.IO) {
+            YtMusicRepository.searchPage(clean, SearchFilter.SONGS, anonymous = anon).getOrNull()?.rows.orEmpty()
+        }
+        val ytSongs = rows.mapNotNull { row ->
+            (row as? SearchResult.TopTrack)?.song ?: (row as? SearchResult.Track)?.song
+        }.filter { it.videoId.isNotBlank() }.distinctBy { it.videoId }
+        DesktopAssistantSettings.log("YT_SEARCH(unclear) query='$clean' top5=[${DesktopYtTopPicker.formatTop5Log(ytSongs)}]")
+        if (ytSongs.isEmpty()) return DesktopPlayResolution.Failed("Couldn't find $clean")
+        val cleanPool = ytSongs.filter { !DesktopYtTopPicker.isUnwantedVersion(it.title, clean) }.ifEmpty { ytSongs }
+        val top3 = cleanPool.take(3).map { s ->
+            AssistantSongChoice(
+                title = DesktopIntentResolver.conciseSongTitle(s.title),
+                artist = s.artist,
+                videoId = s.videoId,
+            ) to suspend { controller.playSong(s, expandNowPlaying = false) }
+        }
+        DesktopAssistantSettings.log("CHOICES(unclear) query='$clean' showing=${top3.size} why='unclear_transcript_yt_spelling'")
+        return DesktopPlayResolution.NeedsChoice(top3)
+    }
+
     override suspend fun playSearch(query: String, kind: String): Result<String> {
         val cleanQuery = query.trim()
+            .replace(Regex("^(?:by|of|from)\\s+", RegexOption.IGNORE_CASE), "")
+            .trim()
         if (kind == "playlist") {
             resolvePlaylist(cleanQuery)?.let { return Result.success(it) }
+        }
+        if (kind == "song") {
+            val likedSongs = (controller.libraryState.value as? UiState.Success)?.data?.likedSongs.orEmpty()
+            val exactLiked = DesktopYtTopPicker.findExactLibraryMatch(cleanQuery, likedSongs)
+            if (exactLiked != null) {
+                DesktopAssistantSettings.log("PICK(playSearch) query='$cleanQuery' picked='${exactLiked.title} - ${exactLiked.artist}' why='exact_liked_library_match'")
+                controller.playSong(exactLiked, expandNowPlaying = false)
+                return Result.success(DesktopIntentResolver.formatSongWithArtist(exactLiked.title, exactLiked.artist))
+            }
         }
         val filter = when (kind) {
             "artist" -> SearchFilter.ARTISTS
@@ -379,8 +797,14 @@ class DesktopAssistantBridge(
         }
         val anon = !controller.signedIn.value
         val page = withContext(Dispatchers.IO) {
-            YtMusicRepository.searchPage(cleanQuery, filter, anonymous = anon).getOrNull()
-                ?: YtMusicRepository.searchPage(cleanQuery, SearchFilter.SONGS, anonymous = anon).getOrNull()
+            val primary = YtMusicRepository.searchPage(cleanQuery, filter, anonymous = anon).getOrNull()
+            if (primary != null && primary.rows.any { it is SearchResult.TopTrack || it is SearchResult.Track || (kind != "song" && it is SearchResult.Browse) }) {
+                primary
+            } else {
+                YtMusicRepository.searchPage(cleanQuery, SearchFilter.ALL, anonymous = anon).getOrNull()
+                    ?: primary
+                    ?: YtMusicRepository.searchPage(cleanQuery, SearchFilter.SONGS, anonymous = anon).getOrNull()
+            }
         } ?: return Result.failure(IllegalStateException("Couldn't find $cleanQuery"))
 
         if (kind == "artist") {
@@ -396,16 +820,31 @@ class DesktopAssistantBridge(
             }
         }
 
-        val firstTrack = page.rows.firstNotNullOfOrNull { row ->
-            when (row) {
-                is SearchResult.TopTrack -> row.song
-                is SearchResult.Track -> row.song
-                is SearchResult.Browse -> null
+        if (kind == "playlist" || kind == "album") {
+            val browses = page.rows.filterIsInstance<SearchResult.Browse>()
+                .map { it.item }
+                .ifEmpty {
+                    withContext(Dispatchers.IO) {
+                        YtMusicRepository.searchPage(cleanQuery, SearchFilter.ALL, anonymous = anon).getOrNull()?.rows.orEmpty()
+                    }.filterIsInstance<SearchResult.Browse>().map { it.item }
+                }
+                .sortedByDescending { DesktopFuzzySongMatcher.similarity(cleanQuery, it.title, it.subtitle.orEmpty()) }
+                .take(3)
+            for (browseItem in browses) {
+                val songs = withContext(Dispatchers.IO) {
+                    YtMusicRepository.browseSongs(browseItem.browseId).getOrNull()?.songs.orEmpty()
+                }
+                if (songs.isNotEmpty()) {
+                    controller.playQueue(songs, 0, expandNowPlaying = false)
+                    return Result.success(browseItem.title)
+                }
             }
         }
-        if (firstTrack != null) {
-            controller.playSong(firstTrack, expandNowPlaying = false)
-            return Result.success(DesktopIntentResolver.conciseSongTitle(firstTrack.title))
+
+        val bestTrack = pickBestDesktopTrack(page.rows, cleanQuery)
+        if (bestTrack != null) {
+            controller.playSong(bestTrack, expandNowPlaying = false)
+            return Result.success(DesktopIntentResolver.formatSongWithArtist(bestTrack.title, bestTrack.artist))
         }
 
         val firstBrowse = page.rows.filterIsInstance<SearchResult.Browse>().firstOrNull()?.item
@@ -493,6 +932,62 @@ class DesktopAssistantBridge(
         return true
     }
 
+    override suspend fun unmuteVolume(): Result<String> {
+        val cur = (controller.playerHost.volume.level.value * 100f).toInt()
+        val target = if (cur <= 5) 65 else cur
+        preDuckVolume = null
+        controller.playerHost.volume.set(target / 100f)
+        return Result.success("Volume $target%")
+    }
+
+    override suspend fun addCurrentToQueue(): Result<String> {
+        val song = controller.currentSong.value ?: return Result.failure(IllegalStateException("Nothing playing"))
+        controller.addToQueue(song)
+        return Result.success("Added ${DesktopIntentResolver.conciseSongTitle(song.title)} to queue")
+    }
+
+    override suspend fun addToQueueAlternatives(queries: List<String>): DesktopPlayResolution {
+        val q = queries.firstOrNull()?.trim().orEmpty()
+        if (q.isBlank()) return DesktopPlayResolution.Failed("Say a song name")
+        val anon = !controller.signedIn.value
+        val rows = withContext(Dispatchers.IO) {
+            YtMusicRepository.searchPage(q, SearchFilter.SONGS, anonymous = anon).getOrNull()?.rows.orEmpty()
+        }
+        val song = pickBestDesktopTrack(rows, q)
+            ?: return DesktopPlayResolution.Failed("Couldn't find $q")
+        val label = DesktopIntentResolver.formatSongWithArtist(song.title, song.artist)
+        return DesktopPlayResolution.Match(label) { controller.addToQueue(song) }
+    }
+
+    override suspend fun playNextAlternatives(queries: List<String>): DesktopPlayResolution {
+        val q = queries.firstOrNull()?.trim().orEmpty()
+        if (q.isBlank()) return DesktopPlayResolution.Failed("Say a song name")
+        val anon = !controller.signedIn.value
+        val rows = withContext(Dispatchers.IO) {
+            YtMusicRepository.searchPage(q, SearchFilter.SONGS, anonymous = anon).getOrNull()?.rows.orEmpty()
+        }
+        val song = pickBestDesktopTrack(rows, q)
+            ?: return DesktopPlayResolution.Failed("Couldn't find $q")
+        val label = DesktopIntentResolver.formatSongWithArtist(song.title, song.artist)
+        return DesktopPlayResolution.Match(label) { controller.playNextInQueue(song) }
+    }
+
+    override suspend fun toggleVideoMode(enable: Boolean?): Result<String> {
+        val song = controller.currentSong.value ?: return Result.failure(IllegalStateException("Nothing playing"))
+        val curMusicOnly = controller.preferMusicOnly.value
+        val wantVideo = enable ?: curMusicOnly
+        if ((wantVideo && curMusicOnly) || (!wantVideo && !curMusicOnly)) {
+            controller.togglePreferAudioVideo()
+        }
+        return Result.success(if (wantVideo) "Switching ${DesktopIntentResolver.conciseSongTitle(song.title)} to video" else "Switching to audio")
+    }
+
+    override suspend fun startRadio(): Result<String> {
+        val song = controller.currentSong.value ?: return Result.failure(IllegalStateException("Nothing playing"))
+        controller.startRadioStation(song, "${DesktopIntentResolver.conciseSongTitle(song.title)} Radio")
+        return Result.success("Starting radio")
+    }
+
     override suspend fun toggleLikeCurrent(): Result<String> {
         val song = controller.currentSong.value ?: return Result.failure(IllegalStateException("Nothing playing"))
         controller.toggleLike(song)
@@ -504,6 +999,25 @@ class DesktopAssistantBridge(
         val target = enable ?: !cur
         if (target != cur) controller.toggleShuffle()
         return Result.success(if (target) "Shuffle on" else "Shuffle off")
+    }
+
+    private fun pickBestDesktopTrack(rows: List<SearchResult>, query: String): com.music.bitchord.data.model.Song? {
+        val candidates = rows.mapNotNull { row ->
+            when (row) {
+                is SearchResult.TopTrack -> row.song
+                is SearchResult.Track -> row.song
+                is SearchResult.Browse -> null
+            }
+        }
+        return DesktopFuzzySongMatcher.pickBest(candidates, query) ?: candidates.firstOrNull()
+    }
+
+    override suspend fun adjustVolumeBy(deltaPercent: Int): Result<String> {
+        val curPct = (controller.playerHost.volume.level.value * 100f).toInt()
+        val targetPct = (curPct + deltaPercent).coerceIn(0, 100)
+        preDuckVolume = null
+        controller.playerHost.volume.set(targetPct / 100f)
+        return Result.success("Volume $targetPct%")
     }
 
     override suspend fun setVolumePercent(percent: Int): Result<String> {
@@ -522,6 +1036,43 @@ class DesktopAssistantBridge(
     override suspend fun setSleepTimerAfterTrack(): Result<String> {
         controller.startSleepTimerAfterTrack()
         return Result.success("Stopping after this song")
+    }
+
+    override suspend fun stopAfterSongs(count: Int): Result<String> {
+        val n = count.coerceIn(1, 50)
+        if (n == 1) {
+            controller.startSleepTimerAfterTrack()
+            return Result.success("Stopping after this song")
+        }
+        val approxMins = (n * 4).coerceIn(4, 240)
+        controller.startSleepTimer(approxMins)
+        return Result.success("Sleep timer set for ~$approxMins min ($n songs)")
+    }
+
+    override suspend fun playThisArtist(): Result<String> {
+        val artist = controller.currentSong.value?.artist?.trim().orEmpty()
+        if (artist.isBlank()) return Result.failure(IllegalStateException("Nothing playing"))
+        return playSearch(artist, kind = "artist")
+    }
+
+    @Volatile private var undoSong: com.music.bitchord.data.model.Song? = null
+    @Volatile private var undoPosMs: Long = 0L
+
+    fun captureUndoSnapshot() {
+        val cur = controller.currentSong.value ?: return
+        undoSong = cur
+        undoPosMs = controller.audioEngine.playbackPosition.positionMs
+    }
+
+    override fun canUndo(): Boolean = undoSong != null
+
+    override suspend fun undoLastAction(): Result<String> {
+        val prev = undoSong ?: return Result.failure(IllegalStateException("Nothing to undo"))
+        val pos = undoPosMs
+        undoSong = null
+        controller.playSong(prev, expandNowPlaying = false)
+        if (pos > 0L) controller.audioEngine.seekTo(pos)
+        return Result.success("Went back to ${DesktopIntentResolver.conciseSongTitle(prev.title)}")
     }
 
     override suspend fun cancelSleepTimer(): Result<String> {
@@ -554,6 +1105,45 @@ class DesktopAssistantBridge(
         if (controller.currentSong.value == null) return false
         controller.mainRightDrawer.value = MainRightDrawer.LYRICS
         return true
+    }
+
+    override suspend fun closeLyrics(): Boolean {
+        if (controller.mainRightDrawer.value == MainRightDrawer.LYRICS) {
+            controller.mainRightDrawer.value = MainRightDrawer.NONE
+        }
+        return true
+    }
+
+    override suspend fun setQueueOpen(open: Boolean): Boolean {
+        controller.mainRightDrawer.value = if (open) MainRightDrawer.QUEUE else MainRightDrawer.NONE
+        return true
+    }
+
+    override suspend fun setMiniPlayerOpen(open: Boolean): Boolean {
+        if (controller.miniPlayerOpen.value != open) {
+            controller.toggleMiniPlayer()
+        }
+        return true
+    }
+
+    override suspend fun setMiniPlayerMode(open: Boolean): Result<String> {
+        if (controller.miniPlayerOpen.value == open) {
+            return Result.success(if (open) "Already in mini player" else "Already in main window")
+        }
+        controller.toggleMiniPlayer()
+        return Result.success(if (open) "Switched to mini player" else "Back to main window")
+    }
+
+    override suspend fun setFullScreen(enable: Boolean): Result<String> {
+        if (controller.isFullscreen.value == enable) {
+            return Result.success(if (enable) "Already in full screen" else "Already exited full screen")
+        }
+        if (enable && controller.miniPlayerOpen.value) {
+            controller.toggleMiniPlayer()
+        }
+        if (enable) controller.nowPlayingOpen.value = true
+        controller.fullscreenRequest.value = enable
+        return Result.success(if (enable) "Switched to full screen" else "Exited full screen")
     }
 
     override fun isPlaying(): Boolean = controller.audioEngine.isPlaying.value

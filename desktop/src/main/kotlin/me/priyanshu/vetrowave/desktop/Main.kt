@@ -1,7 +1,11 @@
 package me.priyanshu.vetrowave.desktop
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -9,13 +13,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +38,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +79,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -88,6 +102,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.launch
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
@@ -135,6 +150,7 @@ import me.priyanshu.vetrowave.desktop.ui.DesktopMiniPlayerWindow
 import me.priyanshu.vetrowave.desktop.ui.DesktopModals
 import me.priyanshu.vetrowave.desktop.ui.DesktopProfileMenuCard
 import me.priyanshu.vetrowave.desktop.ui.DesktopRadioScreen
+import me.priyanshu.vetrowave.desktop.ui.DesktopSearchDropdownOverlay
 import me.priyanshu.vetrowave.desktop.ui.DesktopSettingsScreen
 import me.priyanshu.vetrowave.desktop.ui.DesktopSidebar
 import me.priyanshu.vetrowave.desktop.ui.DesktopTopPlayerBar
@@ -151,14 +167,90 @@ import me.priyanshu.vetrowave.desktop.ui.WindowsFullscreenHelper
 import me.priyanshu.vetrowave.desktop.ui.WindowsTaskbarControls
 import me.priyanshu.vetrowave.desktop.ui.glassContainerColor
 import me.priyanshu.vetrowave.desktop.ui.glassSpecularBorder
-import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopSiriPerimeterGlow
+import me.priyanshu.vetrowave.desktop.ui.rememberDesktopHazeState
 import me.priyanshu.vetrowave.desktop.voice.assistant.DesktopVioBottomOverlay
+
+private object DesktopSingleInstanceGuard {
+    private var lockChannel: java.nio.channels.FileChannel? = null
+    private var fileLock: java.nio.channels.FileLock? = null
+    private var serverSocket: java.net.ServerSocket? = null
+    @Volatile
+    var onActivateExisting: (() -> Unit)? = null
+
+    fun acquireOrActivateExisting(): Boolean {
+        val home = DesktopSettings.homeDir.apply { mkdirs() }
+        val lockFile = java.io.File(home, "instance.lock")
+        val portFile = java.io.File(home, "instance.port")
+        val channel = java.nio.channels.FileChannel.open(
+            lockFile.toPath(),
+            java.nio.file.StandardOpenOption.CREATE,
+            java.nio.file.StandardOpenOption.WRITE,
+        )
+        val lock = runCatching { channel.tryLock() }.getOrNull()
+        if (lock == null) {
+            runCatching { channel.close() }
+            val port = runCatching { portFile.readText().trim().toInt() }.getOrNull()
+            if (port != null && port in 1024..65535) {
+                runCatching {
+                    java.net.Socket(java.net.InetAddress.getLoopbackAddress(), port).use { sock ->
+                        sock.soTimeout = 1_000
+                        sock.getOutputStream().write("SHOW\n".toByteArray(Charsets.UTF_8))
+                        sock.getOutputStream().flush()
+                    }
+                }
+            }
+            return false
+        }
+        lockChannel = channel
+        fileLock = lock
+        runCatching {
+            val ss = java.net.ServerSocket(0, 8, java.net.InetAddress.getLoopbackAddress())
+            serverSocket = ss
+            portFile.writeText(ss.localPort.toString())
+            Thread(
+                {
+                    while (!ss.isClosed) {
+                        val client = runCatching { ss.accept() }.getOrNull() ?: break
+                        runCatching {
+                            client.use { s ->
+                                s.soTimeout = 1_000
+                                val msg = s.getInputStream().bufferedReader().readLine().orEmpty()
+                                if (msg == "SHOW") {
+                                    onActivateExisting?.invoke()
+                                }
+                            }
+                        }
+                    }
+                },
+                "VetroWave-SingleInstance",
+            ).apply { isDaemon = true }.start()
+        }
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                runCatching { DesktopTrayManager.stop() }
+                runCatching { serverSocket?.close() }
+                runCatching { fileLock?.release() }
+                runCatching { lockChannel?.close() }
+                runCatching { portFile.delete() }
+            },
+        )
+        return true
+    }
+}
+
+fun desktopWorkAreaBounds(): java.awt.Rectangle = runCatching {
+    java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+}.getOrNull()?.takeIf { it.width >= 640 && it.height >= 480 }
+    ?: java.awt.Rectangle(60, 40, 1200, 740)
 
 fun main() {
     System.setProperty("skiko.renderApi", "OPENGL")
     Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
         System.err.println("[VetroWave-Uncaught] ${thread.name}: ${ex.message}")
         ex.printStackTrace(System.err)
+    }
+    if (!DesktopSingleInstanceGuard.acquireOrActivateExisting()) {
+        kotlin.system.exitProcess(0)
     }
     WindowsTaskbarControls.setProcessAppUserModelId("me.priyanshu.vetrowave.desktop")
     AppUi.install(DesktopAppUiHost())
@@ -168,7 +260,15 @@ fun main() {
 
     application {
         val logo by DesktopSettings.desktopLogo.collectAsState()
-        val windowState = rememberWindowState(placement = WindowPlacement.Maximized, width = 1200.dp, height = 740.dp)
+        val initialWorkArea = remember { desktopWorkAreaBounds() }
+        var workMaximized by remember { mutableStateOf(true) }
+        val windowState = rememberWindowState(
+            placement = WindowPlacement.Floating,
+            position = WindowPosition(initialWorkArea.x.dp, initialWorkArea.y.dp),
+            size = DpSize(initialWorkArea.width.dp, initialWorkArea.height.dp),
+        )
+        var floatingRestorePos by remember { mutableStateOf<WindowPosition>(WindowPosition(80.dp, 50.dp)) }
+        var floatingRestoreSize by remember { mutableStateOf(DpSize(1200.dp, 740.dp)) }
         val windowIcon = remember(logo) {
             runCatching { BitmapPainter(DesktopLogoAssets.bitmapFor(logo)) }.getOrNull()
         }
@@ -190,6 +290,32 @@ fun main() {
             }
         }
 
+        fun toggleWorkMaximize() {
+            if (workMaximized) {
+                workMaximized = false
+                windowState.position = floatingRestorePos
+                windowState.size = floatingRestoreSize
+            } else {
+                floatingRestorePos = windowState.position
+                floatingRestoreSize = windowState.size
+                val wa = runCatching {
+                    composeWindowRef[0]?.graphicsConfiguration?.let { gc ->
+                        val sb = gc.bounds
+                        val ins = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
+                        java.awt.Rectangle(
+                            sb.x + ins.left,
+                            sb.y + ins.top,
+                            (sb.width - ins.left - ins.right).coerceAtLeast(640),
+                            (sb.height - ins.top - ins.bottom).coerceAtLeast(480),
+                        )
+                    }
+                }.getOrNull() ?: desktopWorkAreaBounds()
+                workMaximized = true
+                windowState.position = WindowPosition(wa.x.dp, wa.y.dp)
+                windowState.size = DpSize(wa.width.dp, wa.height.dp)
+            }
+        }
+
         fun applyFullscreen(enable: Boolean) {
             if (enable) {
                 val bounds = runCatching {
@@ -200,18 +326,29 @@ fun main() {
                     fullscreenMonitorBounds = bounds
                 }
                 fullscreenMode = true
+                controller.isFullscreen.value = true
             } else {
                 fullscreenMode = false
-                windowState.placement = WindowPlacement.Maximized
+                controller.isFullscreen.value = false
+                if (controller.nowPlayingLyricsOpen.value) {
+                    controller.mainRightDrawer.value = MainRightDrawer.LYRICS
+                }
                 composeWindowRef[0]?.let { win ->
                     javax.swing.SwingUtilities.invokeLater {
-                        win.extendedState = java.awt.Frame.MAXIMIZED_BOTH
                         win.toFront()
                         win.requestFocus()
                         win.requestFocusInWindow()
                     }
                 }
             }
+        }
+
+        val voiceFsReq by controller.fullscreenRequest.collectAsState()
+        LaunchedEffect(voiceFsReq) {
+            val req = voiceFsReq ?: return@LaunchedEffect
+            controller.fullscreenRequest.value = null
+            if (req) controller.nowPlayingOpen.value = true
+            applyFullscreen(req)
         }
 
         val traySong by controller.currentSong.collectAsState()
@@ -224,6 +361,9 @@ fun main() {
         }
 
         DisposableEffect(Unit) {
+            DesktopSingleInstanceGuard.onActivateExisting = {
+                javax.swing.SwingUtilities.invokeLater { restoreMainWindow() }
+            }
             DesktopTrayManager.start(
                 logoResource = logo.resourceName,
                 onRestore = { restoreMainWindow() },
@@ -261,6 +401,7 @@ fun main() {
             onCloseRequest = {
                 if (DesktopSettings.minimizeToTray.value && DesktopTrayManager.isSupported()) {
                     windowVisible = false
+                    controller.vioController.setWindowVisible(false)
                     DesktopTrayManager.notifyMinimizedToTray()
                 } else {
                     DesktopTrayManager.stop()
@@ -271,6 +412,7 @@ fun main() {
             state = windowState,
             title = "VetroWave",
             icon = windowIcon,
+            undecorated = true,
             onPreviewKeyEvent = { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when {
@@ -371,11 +513,17 @@ fun main() {
                 onDispose { taskbar.dispose() }
             }
             val awtWin = this.window
+            LaunchedEffect(awtWin) {
+                WindowsFullscreenHelper.setWindowCornerPreference(awtWin, 2)
+            }
+            LaunchedEffect(windowVisible) {
+                controller.vioController.setWindowVisible(windowVisible)
+            }
             DisposableEffect(awtWin) {
                 controller.vioController.setWindowFocused(awtWin.isFocused && awtWin.isVisible)
                 val focusListener = object : java.awt.event.WindowFocusListener {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {
-                        controller.vioController.setWindowFocused(awtWin.isVisible)
+                        controller.vioController.setWindowFocused(awtWin.isVisible && windowVisible)
                     }
                     override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
                         controller.vioController.setWindowFocused(false)
@@ -383,7 +531,7 @@ fun main() {
                 }
                 val stateListener = java.awt.event.WindowStateListener { e ->
                     val minimized = (e.newState and java.awt.Frame.ICONIFIED) != 0
-                    controller.vioController.setWindowFocused(!minimized && awtWin.isFocused && awtWin.isVisible)
+                    controller.vioController.setWindowFocused(!minimized && awtWin.isFocused && awtWin.isVisible && windowVisible)
                 }
                 awtWin.addWindowFocusListener(focusListener)
                 awtWin.addWindowStateListener(stateListener)
@@ -403,14 +551,43 @@ fun main() {
                 }
             }
 
-            VetroWaveDesktopRoot(
-                controller = controller,
-                isFullscreen = fullscreenMode || (windowState.placement == WindowPlacement.Fullscreen),
-                onToggleFullscreen = { enable -> applyFullscreen(enable) },
-                onSyncDarkTitleBar = { dark ->
-                    WindowsFullscreenHelper.setImmersiveDarkTitleBar(this.window, dark)
-                },
-            )
+            val isFsNow = fullscreenMode || (windowState.placement == WindowPlacement.Fullscreen)
+            val themeModeNow by DesktopSettings.themeMode.collectAsState()
+            val sysDarkNow = isSystemInDarkTheme()
+            val darkChromeNow = when (themeModeNow) {
+                DesktopThemeMode.DARK -> true
+                DesktopThemeMode.LIGHT -> false
+                DesktopThemeMode.SYSTEM -> sysDarkNow
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                VetroWaveDesktopRoot(
+                    controller = controller,
+                    isFullscreen = isFsNow,
+                    onToggleFullscreen = { enable -> applyFullscreen(enable) },
+                    onSyncDarkTitleBar = { dark ->
+                        WindowsFullscreenHelper.setImmersiveDarkTitleBar(this@Window.window, dark)
+                    },
+                )
+                if (!isFsNow) {
+                    DesktopFramelessTitleBarOverlay(
+                        darkTheme = darkChromeNow,
+                        isMaximized = workMaximized,
+                        onMinimize = { windowState.isMinimized = true },
+                        onToggleMaximize = { toggleWorkMaximize() },
+                        onClose = {
+                            if (DesktopSettings.minimizeToTray.value && DesktopTrayManager.isSupported()) {
+                                windowVisible = false
+                                controller.vioController.setWindowVisible(false)
+                                DesktopTrayManager.notifyMinimizedToTray()
+                            } else {
+                                DesktopTrayManager.stop()
+                                controller.shutdown()
+                                exitApplication()
+                            }
+                        },
+                    )
+                }
+            }
         }
 
         if (fullscreenMode) {
@@ -469,8 +646,10 @@ fun main() {
                     onToggleMinimizeToTray = {
                         if (windowVisible) {
                             windowVisible = false
+                            controller.vioController.setWindowVisible(false)
                         } else {
                             restoreMainWindow()
+                            controller.vioController.setWindowVisible(true)
                         }
                     },
                     onQuit = {
@@ -513,6 +692,7 @@ private fun VetroWaveDesktopRoot(
     val reduceDynamicBlur by DesktopSettings.reduceDynamicBlur.collectAsState()
     val glassPerformance by DesktopSettings.glassPerformance.collectAsState()
     val workspaceHaze = remember { HazeState() }
+    val nowPlayingHaze = remember { HazeState() }
 
     val currentSong by controller.currentSong.collectAsState()
     val systemDark = isSystemInDarkTheme()
@@ -569,57 +749,96 @@ private fun VetroWaveDesktopRoot(
                             DesktopSettings.setOnboardingComplete(true)
                         }
                     } else {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            VetroAnimatedBackdrop(
-                                spec = themeSpec,
-                                darkTheme = darkTheme,
-                                reduceMotion = reduceAnimation,
-                                disableBlendEffects = disableBlendEffects,
-                                paused = nowPlayingOpen,
-                                modifier = Modifier.hazeSource(state = workspaceHaze, zIndex = 0f),
-                            )
+                        val pushActive = nowPlayingOpen && !isFullscreen
+                        val depthScale by animateFloatAsState(
+                            targetValue = if (pushActive) 0.92f else 1f,
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
+                            label = "depthScale",
+                        )
+                        val depthAlpha by animateFloatAsState(
+                            targetValue = if (pushActive) 0.55f else 1f,
+                            animationSpec = tween(320),
+                            label = "depthAlpha",
+                        )
+                        val depthCorner by animateDpAsState(
+                            targetValue = if (pushActive) 22.dp else 0.dp,
+                            animationSpec = tween(300),
+                            label = "depthCorner",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(if (pushActive || depthAlpha < 0.99f) Color.Black else Color.Transparent),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = depthScale
+                                        scaleY = depthScale
+                                        alpha = depthAlpha
+                                    }
+                                    .clip(RoundedCornerShape(depthCorner)),
+                            ) {
+                                VetroAnimatedBackdrop(
+                                    spec = themeSpec,
+                                    darkTheme = darkTheme,
+                                    reduceMotion = reduceAnimation,
+                                    disableBlendEffects = disableBlendEffects,
+                                    paused = nowPlayingOpen,
+                                    modifier = Modifier.hazeSource(state = workspaceHaze, zIndex = 0f),
+                                )
 
-                            MainDesktopWorkspace(
-                                controller = controller,
-                                overlayCovering = nowPlayingOpen,
-                                onOpenBasicWindowedPreview = {
-                                    if (controller.currentSong.value != null) {
-                                        controller.openBasicPreviewDirect()
-                                    }
-                                },
-                                onEnterFullscreenPlayer = {
-                                    if (controller.currentSong.value != null) {
-                                        controller.openBasicPreviewDirect()
-                                        onToggleFullscreen(true)
-                                    }
-                                },
-                                onEnterFullscreenLyrics = {
-                                    if (controller.currentSong.value != null) {
-                                        controller.openLyricsDirect()
-                                        onToggleFullscreen(true)
-                                    }
-                                },
-                            )
+                                MainDesktopWorkspace(
+                                    controller = controller,
+                                    overlayCovering = nowPlayingOpen,
+                                    onOpenBasicWindowedPreview = {
+                                        if (controller.currentSong.value != null) {
+                                            if (controller.mainRightDrawer.value == MainRightDrawer.LYRICS) {
+                                                controller.openLyricsDirect()
+                                            } else {
+                                                controller.openBasicPreviewDirect()
+                                            }
+                                        }
+                                    },
+                                    onEnterFullscreenPlayer = {
+                                        if (controller.currentSong.value != null) {
+                                            if (controller.mainRightDrawer.value == MainRightDrawer.LYRICS) {
+                                                controller.openLyricsDirect()
+                                            } else {
+                                                controller.openBasicPreviewDirect()
+                                            }
+                                            onToggleFullscreen(true)
+                                        }
+                                    },
+                                    onEnterFullscreenLyrics = {
+                                        if (controller.currentSong.value != null) {
+                                            controller.openLyricsDirect()
+                                            onToggleFullscreen(true)
+                                        }
+                                    },
+                                )
+                            }
                         }
 
                         if (!isFullscreen) {
-                            NowPlayingOverlay(
-                                controller = controller,
-                                isFullscreen = false,
-                                onToggleFullscreen = onToggleFullscreen,
-                            )
+                            Box(modifier = Modifier.fillMaxSize().hazeSource(state = nowPlayingHaze, zIndex = 0f)) {
+                                NowPlayingOverlay(
+                                    controller = controller,
+                                    isFullscreen = false,
+                                    onToggleFullscreen = onToggleFullscreen,
+                                )
+                            }
                         }
                     }
 
-                    DesktopModals(controller = controller)
+                    DesktopSearchDropdownOverlay(controller = controller)
 
-                    val rootVioState by controller.vioController.state.collectAsState()
-                    val rootReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
-                    DesktopSiriPerimeterGlow(
-                        visible = rootVioState.betaEnabled && rootVioState.activeGlowVisible,
-                        audioLevel = rootVioState.audioLevel,
-                        reduceMotion = rootReduceMotion,
-                    )
+                    CompositionLocalProvider(
+                        LocalDesktopWorkspaceHaze provides if (nowPlayingOpen && !isFullscreen) nowPlayingHaze else workspaceHaze,
+                    ) {
+                        DesktopModals(controller = controller)
+                    }
 
                     if (toast != null) {
                         Surface(
@@ -722,24 +941,26 @@ private fun MainDesktopWorkspace(
                     )
                 }
 
-                Row(
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) {
-                        val contentBoxModifier = if (workspacePageHaze != null) {
-                            Modifier.fillMaxSize().hazeSource(state = workspacePageHaze, zIndex = 1f)
-                        } else {
-                            Modifier.fillMaxSize()
-                        }
-                        val bottomInset = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 24.dp
-                        Box(modifier = contentBoxModifier) {
-                            when (val sub = subPage) {
+                    val drawerOpenNow = rightDrawer != MainRightDrawer.NONE && currentSong != null
+                    val drawerShift by animateDpAsState(
+                        targetValue = if (drawerOpenNow) 360.dp else 0.dp,
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                        label = "drawerShift",
+                    )
+                    // Full-bleed scrolling browse area extending behind the translucent glass side panel
+                    val contentBoxModifier = if (workspacePageHaze != null) {
+                        Modifier.fillMaxSize().hazeSource(state = workspacePageHaze, zIndex = 1f)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                    val bottomInset = if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) 104.dp else 24.dp
+                    Box(modifier = contentBoxModifier) {
+                        when (val sub = subPage) {
                     is DesktopSubPage.Detail -> {
                         DesktopDetailView(
                             state = detailState,
@@ -806,29 +1027,7 @@ private fun MainDesktopWorkspace(
                         DesktopRoute.SEARCH -> DesktopAppleSearchContent(controller = controller)
 
                         DesktopRoute.LIBRARY -> {
-                            if (librarySection == DesktopLibrarySection.ALL) {
-                                LibraryScreen(
-                                    signedIn = signedIn,
-                                    state = libraryState,
-                                    listState = libraryListState,
-                                    onShelfItemClick = { item -> controller.openShelfItem(item) },
-                                    onShelfItemLongPress = { item -> controller.openShelfItem(item) },
-                                    onNewPlaylist = { controller.createPlaylistDialogOpen.value = true },
-                                    onShowAll = { shelf -> controller.subPage.value = DesktopSubPage.ExpandedShelf(shelf) },
-                                    replay = {},
-                                    onSignIn = { controller.signInDialogOpen.value = true },
-                                    onRetry = controller::loadLibrary,
-                                    refreshing = libraryRefreshing,
-                                    onRefresh = controller::loadLibrary,
-                                    pullState = libraryPull,
-                                    contentPadding = PaddingValues(top = 24.dp, bottom = bottomInset),
-                                    links = emptyList(),
-                                    deviceItems = emptyList(),
-                                    showTitle = true,
-                                )
-                            } else {
-                                DesktopLibrarySectionView(controller = controller, section = librarySection)
-                            }
+                            DesktopLibrarySectionView(controller = controller, section = librarySection)
                         }
 
                         DesktopRoute.TRANSFER -> DesktopTransferAndConnectScreen(controller = controller)
@@ -836,19 +1035,87 @@ private fun MainDesktopWorkspace(
                         DesktopRoute.SETTINGS -> DesktopSettingsScreen(controller)
                             }
                         }
-                        }
-
-                        DesktopTopProgressiveBlur(
-                            pageColor = MaterialTheme.colorScheme.background,
-                            height = 16.dp,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
                     }
 
-                    AnimatedVisibility(
-                        visible = rightDrawer != MainRightDrawer.NONE && currentSong != null,
-                        enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
-                        exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+                    DesktopTopProgressiveBlur(
+                        pageColor = MaterialTheme.colorScheme.background,
+                        height = 26.dp,
+                        modifier = Modifier.align(Alignment.TopCenter).zIndex(13f),
+                    )
+
+                    if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) {
+                        var wasCovering by remember { mutableStateOf(overlayCovering) }
+                        val pillCatchY = remember { Animatable(0f) }
+                        val pillCatchScale = remember { Animatable(1f) }
+                        LaunchedEffect(overlayCovering) {
+                            if (wasCovering && !overlayCovering) {
+                                launch {
+                                    pillCatchY.snapTo(4f)
+                                    pillCatchY.animateTo(0f, spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium))
+                                }
+                                launch {
+                                    pillCatchScale.snapTo(0.976f)
+                                    pillCatchScale.animateTo(1f, spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium))
+                                }
+                            }
+                            wasCovering = overlayCovering
+                        }
+                        CompositionLocalProvider(LocalDesktopWorkspaceHaze provides workspacePageHaze) {
+                            DesktopFloatingBottomPill(
+                                controller = controller,
+                                overlayCovering = overlayCovering,
+                                onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
+                                onOpenFullScreenPlayer = onEnterFullscreenPlayer,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .zIndex(20f)
+                                    .padding(start = 24.dp, end = 24.dp + drawerShift, top = 18.dp, bottom = 18.dp)
+                                    .graphicsLayer {
+                                        translationY = pillCatchY.value
+                                        scaleX = pillCatchScale.value
+                                        scaleY = pillCatchScale.value
+                                    },
+                            )
+                        }
+                    }
+
+                    // Center Vio overlay cleanly left of Lyrics/Queue side panel
+                    val vioState by controller.vioController.state.collectAsState()
+                    val vioReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
+                    val barAnchoredTop = barStyle == DesktopBarStyle.TOP_BAR
+                    DesktopVioBottomOverlay(
+                        state = vioState,
+                        reduceMotion = vioReduceMotion,
+                        anchoredTop = barAnchoredTop,
+                        onSelectChoice = { choice -> controller.vioController.selectDisambiguatedSong(choice) },
+                        onUndo = { controller.vioController.undoLastAction() },
+                        onDismiss = { controller.vioController.cancelActiveCapture() },
+                        modifier = Modifier
+                            .align(if (barAnchoredTop) Alignment.TopCenter else Alignment.BottomCenter)
+                            .zIndex(26f)
+                            .padding(
+                                start = 24.dp,
+                                end = 24.dp + drawerShift,
+                                top = if (barAnchoredTop) 74.dp else 0.dp,
+                                bottom = when (barStyle) {
+                                    DesktopBarStyle.TOP_BAR -> 0.dp
+                                    DesktopBarStyle.BOTTOM_DOCKED -> 92.dp
+                                    DesktopBarStyle.FLOATING_BOTTOM_PILL -> 104.dp
+                                },
+                            ),
+                    )
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = drawerOpenNow,
+                        enter = slideInHorizontally(
+                            initialOffsetX = { it },
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                        ) + fadeIn(tween(180)),
+                        exit = slideOutHorizontally(
+                            targetOffsetX = { it },
+                            animationSpec = tween(220),
+                        ) + fadeOut(tween(160)),
+                        modifier = Modifier.align(Alignment.CenterEnd).zIndex(14f),
                     ) {
                         DesktopMainSideDrawer(
                             controller = controller,
@@ -867,20 +1134,6 @@ private fun MainDesktopWorkspace(
                             onOpenFullScreenPlayer = onEnterFullscreenPlayer,
                         )
                     }
-                }
-            }
-
-            if (barStyle == DesktopBarStyle.FLOATING_BOTTOM_PILL) {
-                CompositionLocalProvider(LocalDesktopWorkspaceHaze provides workspacePageHaze) {
-                    DesktopFloatingBottomPill(
-                        controller = controller,
-                        overlayCovering = overlayCovering,
-                        onOpenBasicWindowedPreview = onOpenBasicWindowedPreview,
-                        onOpenFullScreenPlayer = onEnterFullscreenPlayer,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 24.dp, vertical = 18.dp),
-                    )
                 }
             }
         }
@@ -935,21 +1188,6 @@ private fun MainDesktopWorkspace(
             )
         }
     }
-
-    val vioState by controller.vioController.state.collectAsState()
-    val vioReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
-    DesktopVioBottomOverlay(
-        state = vioState,
-        reduceMotion = vioReduceMotion,
-        onDismiss = { controller.vioController.cancelActiveCapture() },
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .zIndex(26f)
-            .padding(
-                horizontal = 24.dp,
-                vertical = if (barStyle == DesktopBarStyle.TOP_BAR) 22.dp else 108.dp,
-            ),
-    )
     }
 }
 
@@ -991,19 +1229,36 @@ private fun NowPlayingOverlay(
     val lyricsFocusRequest by controller.nowPlayingLyricsFocusRequest.collectAsState()
     val mainFocusRequest by controller.nowPlayingMainFocusRequest.collectAsState()
 
-    var lyricsOpenNow by remember { mutableStateOf(false) }
+    var lyricsOpenNow by remember { mutableStateOf(controller.nowPlayingLyricsOpen.value || controller.mainRightDrawer.value == MainRightDrawer.LYRICS) }
     var paneNonce by remember { mutableIntStateOf(0) }
     val paneBridge = remember {
         NowPlayingPaneBridge(
-            onLyricsOpenChanged = { lyricsOpenNow = it },
+            onLyricsOpenChanged = { openNow ->
+                lyricsOpenNow = openNow
+                controller.nowPlayingLyricsOpen.value = openNow
+                if (openNow) {
+                    controller.mainRightDrawer.value = MainRightDrawer.LYRICS
+                } else if (controller.mainRightDrawer.value == MainRightDrawer.LYRICS) {
+                    controller.mainRightDrawer.value = MainRightDrawer.NONE
+                }
+            },
             onBackRequested = {
                 if (isFullscreen) onToggleFullscreen(false)
+                if (lyricsOpenNow || controller.nowPlayingLyricsOpen.value) {
+                    controller.mainRightDrawer.value = MainRightDrawer.LYRICS
+                }
                 controller.nowPlayingOpen.value = false
             },
             onToggleWindowFullscreen = {
                 onToggleFullscreen(!isFullscreen)
             },
         )
+    }
+    LaunchedEffect(open, isFullscreen) {
+        if (open && (controller.nowPlayingLyricsOpen.value || controller.mainRightDrawer.value == MainRightDrawer.LYRICS)) {
+            paneNonce++
+            paneBridge.paneSelectionRequest = paneNonce to "LYRICS"
+        }
     }
     LaunchedEffect(lyricsFocusRequest, open) {
         if (lyricsFocusRequest > 0 && open) {
@@ -1039,8 +1294,22 @@ private fun NowPlayingOverlay(
 
     AnimatedVisibility(
         visible = open,
-        enter = scaleIn(initialScale = 0.96f) + slideInVertically(initialOffsetY = { it / 8 }) + fadeIn(),
-        exit = scaleOut(targetScale = 0.96f) + slideOutVertically(targetOffsetY = { it / 8 }) + fadeOut(),
+        enter = scaleIn(
+            initialScale = 0.86f,
+            transformOrigin = TransformOrigin(0.5f, 0.92f),
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        ) + slideInVertically(
+            initialOffsetY = { it / 6 },
+            animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow),
+        ) + fadeIn(tween(200)),
+        exit = scaleOut(
+            targetScale = 0.86f,
+            transformOrigin = TransformOrigin(0.5f, 0.92f),
+            animationSpec = tween(220),
+        ) + slideOutVertically(
+            targetOffsetY = { it / 6 },
+            animationSpec = tween(220),
+        ) + fadeOut(tween(170)),
     ) {
         CompositionLocalProvider(LocalNowPlayingPaneBridge provides paneBridge) {
             BoxWithConstraints(
@@ -1137,7 +1406,12 @@ private fun NowPlayingOverlay(
                             .zIndex(10f)
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
-                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                            .padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = if (isFullscreen) 14.dp else 36.dp,
+                                bottom = 14.dp,
+                            )
                             .alpha(topControlsAlpha),
                     ) {
                         Row(
@@ -1150,6 +1424,9 @@ private fun NowPlayingOverlay(
                                 contentDescription = "Back",
                                 onClick = {
                                     if (isFullscreen) onToggleFullscreen(false)
+                                    if (lyricsOpenNow || controller.nowPlayingLyricsOpen.value) {
+                                        controller.mainRightDrawer.value = MainRightDrawer.LYRICS
+                                    }
                                     controller.nowPlayingOpen.value = false
                                 },
                             )
@@ -1353,22 +1630,157 @@ private fun DesktopFullscreenPlayerWindow(
             liquidGlass = liquidGlass,
             progressiveBlur = progressiveBlur,
         ) {
-            CompositionLocalProvider(LocalContentColor provides Color.White) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    NowPlayingOverlay(
-                        controller = controller,
-                        isFullscreen = true,
-                        onToggleFullscreen = onToggleFullscreen,
+            val fsAnim = remember { Animatable(0.91f) }
+            val fsAlpha = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                launch {
+                    fsAnim.animateTo(
+                        1f,
+                        spring(dampingRatio = 0.66f, stiffness = Spring.StiffnessMediumLow),
                     )
+                }
+                launch { fsAlpha.animateTo(1f, tween(170)) }
+            }
+            val fullscreenHaze = rememberDesktopHazeState()
+            CompositionLocalProvider(
+                LocalContentColor provides Color.White,
+                LocalDesktopWorkspaceHaze provides fullscreenHaze,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .graphicsLayer {
+                            scaleX = fsAnim.value
+                            scaleY = fsAnim.value
+                            alpha = fsAlpha.value
+                            transformOrigin = TransformOrigin.Center
+                        },
+                ) {
+                    Box(modifier = Modifier.fillMaxSize().hazeSource(state = fullscreenHaze, zIndex = 0f)) {
+                        NowPlayingOverlay(
+                            controller = controller,
+                            isFullscreen = true,
+                            onToggleFullscreen = onToggleFullscreen,
+                        )
+                    }
                     DesktopModals(controller = controller)
+                }
+            }
+        }
+    }
+}
 
-                    val rootVioState by controller.vioController.state.collectAsState()
-                    val rootReduceMotion by DesktopSettings.reduceAnimation.collectAsState()
-                    DesktopSiriPerimeterGlow(
-                        visible = rootVioState.betaEnabled && rootVioState.activeGlowVisible,
-                        audioLevel = rootVioState.audioLevel,
-                        reduceMotion = rootReduceMotion,
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun androidx.compose.ui.window.FrameWindowScope.DesktopFramelessTitleBarOverlay(
+    darkTheme: Boolean,
+    isMaximized: Boolean,
+    onMinimize: () -> Unit,
+    onToggleMaximize: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val captionInk = if (darkTheme) Color.White.copy(alpha = 0.88f) else Color(0xFF151820).copy(alpha = 0.86f)
+    val hoverBg = if (darkTheme) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .zIndex(90f),
+    ) {
+        WindowDraggableArea(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 138.dp)
+                .height(22.dp)
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                    onDoubleClick = onToggleMaximize,
+                ),
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .height(30.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DesktopWindowCaptionButton(
+                kind = 0,
+                tint = captionInk,
+                hoverBg = hoverBg,
+                isClose = false,
+                onClick = onMinimize,
+            )
+            DesktopWindowCaptionButton(
+                kind = if (isMaximized) 2 else 1,
+                tint = captionInk,
+                hoverBg = hoverBg,
+                isClose = false,
+                onClick = onToggleMaximize,
+            )
+            DesktopWindowCaptionButton(
+                kind = 3,
+                tint = captionInk,
+                hoverBg = hoverBg,
+                isClose = true,
+                onClick = onClose,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DesktopWindowCaptionButton(
+    kind: Int, // 0 = min, 1 = max, 2 = restore, 3 = close
+    tint: Color,
+    hoverBg: Color,
+    isClose: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg = when {
+        hovered && isClose -> Color(0xFFD93838).copy(alpha = 0.90f)
+        hovered -> hoverBg
+        else -> Color.Transparent
+    }
+    val fg = if (hovered && isClose) Color.White else tint
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .width(44.dp)
+            .height(30.dp)
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    ) {
+        Canvas(modifier = Modifier.size(10.dp)) {
+            val s = 1.15.dp.toPx()
+            when (kind) {
+                0 -> drawLine(
+                    fg,
+                    androidx.compose.ui.geometry.Offset(0f, size.height * 0.5f),
+                    androidx.compose.ui.geometry.Offset(size.width, size.height * 0.5f),
+                    s,
+                )
+                1 -> drawRect(
+                    fg,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = s),
+                )
+                2 -> {
+                    val off = 2.dp.toPx()
+                    drawRect(
+                        fg,
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, off),
+                        size = androidx.compose.ui.geometry.Size(size.width - off, size.height - off),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = s),
                     )
+                    drawLine(fg, androidx.compose.ui.geometry.Offset(off, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), s)
+                    drawLine(fg, androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(size.width, size.height - off), s)
+                }
+                else -> {
+                    drawLine(fg, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, size.height), s)
+                    drawLine(fg, androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), s)
                 }
             }
         }

@@ -3,7 +3,14 @@ package me.priyanshu.vetrowave.desktop.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +42,7 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import me.priyanshu.vetrowave.desktop.theme.LocalDesktopGlassStyle
 import me.priyanshu.vetrowave.desktop.theme.LocalDesktopLiquidGlass
 import me.priyanshu.vetrowave.desktop.theme.LocalDesktopProgressiveBlur
@@ -78,13 +86,13 @@ fun Modifier.desktopVetroGlass(
 
     val frosted = if (useHaze) {
         val styleBlur = when (style) {
-            GlassStyle.CLEAR -> 26.dp
-            GlassStyle.FROSTED -> effectiveBlur.coerceAtLeast(40.dp)
+            GlassStyle.CLEAR -> 16.dp
+            GlassStyle.FROSTED -> effectiveBlur.coerceIn(16.dp, 28.dp)
             GlassStyle.SOLID -> 0.dp
         }
         val hazeAlpha = when (style) {
-            GlassStyle.CLEAR -> tintColor.alpha.coerceIn(0.14f, 0.78f)
-            GlassStyle.FROSTED -> tintColor.alpha.coerceIn(0.52f, 0.88f)
+            GlassStyle.CLEAR -> tintColor.alpha.coerceIn(0.14f, 0.72f)
+            GlassStyle.FROSTED -> tintColor.alpha.coerceIn(0.36f, 0.84f)
             GlassStyle.SOLID -> 0.96f
         }
         val effectiveFill = tintColor.copy(alpha = hazeAlpha)
@@ -98,14 +106,14 @@ fun Modifier.desktopVetroGlass(
                 tints = listOf(HazeTint(effectiveFill))
                 fallbackTint = HazeTint(effectiveFill)
                 noiseFactor = when (style) {
-                    GlassStyle.CLEAR -> 0.014f
-                    GlassStyle.FROSTED -> 0.045f
+                    GlassStyle.CLEAR -> 0.012f
+                    GlassStyle.FROSTED -> 0.020f
                     GlassStyle.SOLID -> 0f
                 }
             }
     } else {
-        val solidFill = if (style == GlassStyle.SOLID) tintColor.copy(alpha = 0.96f) else tintColor
-        clipped.background(solidFill)
+        val solidAlpha = if (style == GlassStyle.SOLID) 0.96f else tintColor.alpha.coerceAtLeast(0.88f)
+        clipped.background(tintColor.copy(alpha = solidAlpha))
     }
 
     return if (border != null && shape != null) {
@@ -123,7 +131,7 @@ fun Modifier.desktopVetroGlass(
 @Composable
 fun DesktopTopProgressiveBlur(
     pageColor: Color,
-    height: Dp = 18.dp,
+    height: Dp = 46.dp,
     modifier: Modifier = Modifier,
 ) {
     val enabled = LocalDesktopProgressiveBlur.current && !LocalDesktopReduceBlur.current
@@ -135,20 +143,13 @@ fun DesktopTopProgressiveBlur(
             .fillMaxWidth()
             .height(height)
             .clipToBounds()
-            .background(
-                Brush.verticalGradient(
-                    0f to pageColor.copy(alpha = 0.22f),
-                    0.55f to pageColor.copy(alpha = 0.06f),
-                    1f to Color.Transparent,
-                ),
-            )
             .hazeEffect(state = hazeState) {
                 blurEnabled = true
                 backgroundColor = pageColor
-                tints = listOf(HazeTint(pageColor.copy(alpha = 0.12f)))
-                blurRadius = 12.dp
+                tints = listOf(HazeTint(pageColor.copy(alpha = 0.22f)))
+                blurRadius = 24.dp
                 noiseFactor = 0f
-                inputScale = HazeInputScale.Fixed(0.35f)
+                inputScale = HazeInputScale.Fixed(0.5f)
                 progressive = HazeProgressive.verticalGradient(
                     easing = EaseInOut,
                     startIntensity = 1f,
@@ -157,6 +158,82 @@ fun DesktopTopProgressiveBlur(
             },
     )
 }
+
+/**
+ * Softly fades the bottom edge of a scrolling container cleanly to transparent using `BlendMode.DstIn`
+ * so scrolled list text dissolves smoothly before reaching bottom controls (zero fuzzy white glow halo).
+ */
+fun Modifier.desktopBottomEdgeFade(fadeHeight: Dp = 44.dp): Modifier =
+    this
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            val h = size.height
+            if (h > 1f) {
+                val fadePx = fadeHeight.toPx().coerceAtMost(h * 0.45f)
+                val startFrac = ((h - fadePx) / h).coerceIn(0f, 0.99f)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Black,
+                        startFrac to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+
+/**
+ * Bottom-edge progressive blur overlay matching transparent sidebar glass cleanly (no opaque dark box,
+ * paired with [desktopBottomEdgeFade] on the scrolled column so text dissolves softly without halo).
+ */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+fun DesktopBottomProgressiveBlur(
+    hazeState: HazeState,
+    pageColor: Color,
+    height: Dp = 52.dp,
+    modifier: Modifier = Modifier,
+) {
+    val enabled = !LocalDesktopReduceBlur.current && LocalDesktopLiquidGlass.current
+    if (!enabled) return
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clipToBounds()
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.Black,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            .hazeEffect(state = hazeState) {
+                blurEnabled = true
+                backgroundColor = Color.Transparent
+                tints = emptyList()
+                blurRadius = 18.dp
+                noiseFactor = 0f
+                inputScale = HazeInputScale.Fixed(0.5f)
+                progressive = HazeProgressive.verticalGradient(
+                    easing = EaseInOut,
+                    startIntensity = 0f,
+                    endIntensity = 1f,
+                )
+            },
+    )
+}
+
+@Composable
+fun rememberDesktopHazeState(): HazeState = remember { HazeState() }
+
+fun Modifier.desktopHazeSource(state: HazeState): Modifier = this.hazeSource(state)
 
 /**
  * Crisp BitChord-inspired fast startup reveal (no blocking splash banner, zero "Restoring..." popup).
@@ -189,6 +266,39 @@ fun VetroStartupReveal(
         },
     ) {
         content()
+    }
+}
+
+/**
+ * Bouncy spring tactile scale modifier inspired by TeamBitChord desktop controls:
+ * subtly lifts on hover (`1.06f`) and compresses on press (`0.90f`) with elastic spring rebound.
+ */
+@Composable
+fun Modifier.springInteractive(
+    enabled: Boolean = true,
+    hoverScale: Float = 1.07f,
+    pressScale: Float = 0.89f,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+): Modifier {
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val target = when {
+        !enabled -> 1f
+        pressed -> pressScale
+        hovered -> hoverScale
+        else -> 1f
+    }
+    val scale by animateFloatAsState(
+        targetValue = target,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "springButtonScale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }
 

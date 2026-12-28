@@ -7,6 +7,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
@@ -20,6 +22,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -232,15 +239,16 @@ internal fun LandscapePlayerLayout(
                         mainPane(true)
                     }
                     Spacer(Modifier.height(6.dp))
-                    Box(
+                    Column(
                         modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         actions()
                     }
                 }
             } else {
                 var artTopInset by remember { mutableStateOf(0.dp) }
+                val lyricMode = pane == PlayerPane.Lyrics
                 Row(
                 modifier = Modifier
                     .widthIn(max = LANDSCAPE_PLAYER_MAX_WIDTH)
@@ -288,6 +296,10 @@ internal fun LandscapePlayerLayout(
                     }
                 }
 
+                if (lyricMode) {
+                    Spacer(Modifier.width(52.dp))
+                }
+
                 AnimatedContent(
                     targetState = pane,
                     transitionSpec = {
@@ -313,11 +325,6 @@ internal fun LandscapePlayerLayout(
                         ) {
                             mainPane(compact)
                         }
-                        // The lyric sheet and the queue both reach back across
-                        // [PLAYER_GUTTER] on their own (see
-                        // [bleedHorizontally]), so that is the padding they
-                        // get: their scroll areas then run exactly to the
-                        // column's edges.
                         PlayerPane.Lyrics -> Box(
                             Modifier
                                 .fillMaxSize()
@@ -401,7 +408,17 @@ internal fun LandscapeArtwork(
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val casts = artLoaded || canvasRendered
-    Box(modifier = modifier) {
+    val playScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.94f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
+        label = "landscapeSleevePlayScale",
+    )
+    Box(
+        modifier = modifier.graphicsLayer {
+            scaleX = playScale
+            scaleY = playScale
+        },
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -773,7 +790,8 @@ internal fun LandscapeLyricsPane(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .clipToBounds(),
         ) {
             if (hasLyrics) {
                 panel(Modifier.fillMaxSize())

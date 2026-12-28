@@ -70,6 +70,14 @@ class DesktopPcmDsp(private val sampleRate: Double = 48_000.0) {
     }
 
     private val filters = Array(BAND_CENTERS_HZ.size) { Biquad() }
+    val karaoke = DesktopKaraokeDsp(sampleRate)
+
+    @Synchronized
+    fun setKaraoke(enabled: Boolean, reduction: Float) {
+        karaoke.enabled = enabled
+        karaoke.reduction = reduction.coerceIn(0f, 1f)
+        if (!enabled) karaoke.reset()
+    }
 
     @Volatile
     private var eqActive = false
@@ -90,6 +98,7 @@ class DesktopPcmDsp(private val sampleRate: Double = 48_000.0) {
     @Synchronized
     fun resetStates() {
         filters.forEach { it.reset() }
+        karaoke.reset()
     }
 
     /**
@@ -122,6 +131,11 @@ class DesktopPcmDsp(private val sampleRate: Double = 48_000.0) {
 
             var outL = sL
             var outR = sR
+            if (karaoke.enabled) {
+                val (kl, kr) = karaoke.processSample(outL, outR)
+                outL = kl
+                outR = kr
+            }
             if (eqActive) {
                 for (f in filters) {
                     outL = f.processLeft(outL)

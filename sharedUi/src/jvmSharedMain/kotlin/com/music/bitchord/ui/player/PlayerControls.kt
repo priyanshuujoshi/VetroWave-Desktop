@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.ui.draw.alpha
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,6 +74,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Watch
@@ -87,6 +91,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -545,8 +550,9 @@ internal fun BestPartPill(
     val start by produceState<Long?>(null, song.videoId) {
         value = runCatching { PlayerPlatform.host.bestPartMs(song) }.getOrNull()
     }
-    // Remembered per track: having been heard is what puts the button away.
+    // Remembered per track: having been heard (or shown long enough) puts the button away.
     var heard by remember(song.videoId) { mutableStateOf(false) }
+    var autoHidden by remember(song.videoId) { mutableStateOf(false) }
     val at = start
     // Read through derivedStateOf, so the pill recomposes as the playhead
     // crosses the best part, not on every tick of it.
@@ -565,11 +571,19 @@ internal fun BestPartPill(
     // the next song, not this one's best part.
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
 
+    val shown = at != null && ahead && !heard && !autoHidden && !mixing
+    LaunchedEffect(song.videoId, at, shown) {
+        if (shown) {
+            kotlinx.coroutines.delay(BEST_PART_AUTO_HIDE_MS)
+            autoHidden = true
+        }
+    }
+
     val haptics = rememberHaptics()
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val autoMixHold = rememberAutoMixFrostHold()
     AnimatedVisibility(
-        visible = at != null && ahead && !heard && !mixing,
+        visible = shown,
         // A fade either way. The room it takes opens and closes around the
         // fade, so the stats over it glide instead of jumping.
         enter = expandVertically(tween(BEST_PART_FADE_MS)) +
@@ -585,16 +599,13 @@ internal fun BestPartPill(
         Box(modifier = Modifier.padding(top = 8.dp)) {
             Box(
                 modifier = Modifier
-                    .graphicsLayer {
-                        this.shape = shape
-                        clip = true
-                    }
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(
-                            0f to Color(0xFF20222A).copy(alpha = 0.72f),
-                            1f to Color(0xFF121318).copy(alpha = 0.80f),
+                            0f to Color(0xFF20222A).copy(alpha = 0.78f),
+                            1f to Color(0xFF121318).copy(alpha = 0.84f),
                         ),
+                        shape = shape,
                     )
                     .clickable(role = Role.Button) {
                         val target = at ?: return@clickable
@@ -604,12 +615,7 @@ internal fun BestPartPill(
                     }
                     .semantics { contentDescription = description },
             ) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .vibrantChrome(chrome)
-                        .background(discFill(chrome)),
-                )
+                Box(Modifier.matchParentSize().clip(shape).background(discFill(chrome)))
                 Box(Modifier.matchParentSize().glassRim(shape))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -642,6 +648,9 @@ private const val AHEAD_SLACK_MS = 400L
 private const val HEARD_WINDOW_MS = 20_000L
 
 private const val BEST_PART_FADE_MS = 280
+
+/** Auto-hide the desktop Best Part pill after it has been shown for 8 seconds. */
+private const val BEST_PART_AUTO_HIDE_MS = 8_000L
 
 /** Thinner than the menu's slab, so the glass reads as glass over the artwork. */
 private const val GLASS_SLAB_ALPHA = 0.38f
@@ -1183,16 +1192,37 @@ internal fun CircleGlyph(
         targetValue = if (active) 0.34f else CIRCLE_DISC_ALPHA,
         label = "glyphDisc",
     )
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val interactionSource = remember { MutableInteractionSource() }
+    var tapPulse by remember { mutableIntStateOf(0) }
+    val tapRot = remember { Animatable(0f) }
+    val tapScale = remember { Animatable(1f) }
+    val isRepeat = icon == Icons.Rounded.Repeat || icon == Icons.Rounded.RepeatOne
+    val isShuffle = icon == Icons.Rounded.Shuffle
+
+    LaunchedEffect(tapPulse, icon) {
+        if (tapPulse > 0 && !reduceMotion && (isRepeat || isShuffle)) {
+            tapRot.snapTo(if (isRepeat) -180f else -18f)
+            tapScale.snapTo(0.76f)
+            launch { tapRot.animateTo(0f, spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMediumLow)) }
+            launch { tapScale.animateTo(1f, spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium)) }
+        } else {
+            tapRot.snapTo(0f)
+            tapScale.snapTo(1f)
+        }
+    }
+
     val chrome = LocalPlayerChrome.current
     Box(
         modifier = modifier
             .size(34.dp)
             .clip(CircleShape)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
             ) {
                 haptics.play(haptic)
+                tapPulse++
                 onClick()
             },
         contentAlignment = Alignment.Center,
@@ -1219,7 +1249,13 @@ internal fun CircleGlyph(
                 imageVector = glyph,
                 contentDescription = contentDescription,
                 tint = Color.White,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier
+                    .size(iconSize)
+                    .graphicsLayer {
+                        rotationZ = tapRot.value
+                        scaleX = tapScale.value
+                        scaleY = tapScale.value
+                    },
             )
         }
     }

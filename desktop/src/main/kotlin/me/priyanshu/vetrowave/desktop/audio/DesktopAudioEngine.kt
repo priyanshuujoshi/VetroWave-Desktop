@@ -109,7 +109,16 @@ class DesktopAudioEngine(
     @Volatile private var masterVolume: Float = initialVolume.coerceIn(0f, 1f)
     @Volatile private var normalizeLoudness: Boolean = initialNormalize
     @Volatile private var crossfadeSeconds: Int = initialCrossfadeSeconds.coerceIn(0, 12)
+    @Volatile private var automixEnabled: Boolean = false
     @Volatile private var selectedMixerName: String? = initialOutputDevice
+
+    fun setKaraoke(enabled: Boolean, reduction: Float) {
+        dsp.setKaraoke(enabled, reduction)
+    }
+
+    fun setAutomixEnabled(enabled: Boolean) {
+        automixEnabled = enabled
+    }
 
     @Volatile private var currentUrl: String? = null
     @Volatile private var currentHeaders: Map<String, String> = emptyMap()
@@ -527,11 +536,15 @@ class DesktopAudioEngine(
         val fadeMs = fadeSeconds * 1000.0
         var env = 1.0
         if (elapsedFromStartMs in 0 until fadeSeconds * 1000L) {
-            env = min(env, (elapsedFromStartMs.toDouble() / fadeMs).coerceIn(0.0, 1.0))
+            val p = (elapsedFromStartMs.toDouble() / fadeMs).toFloat().coerceIn(0f, 1f)
+            val inGain = if (automixEnabled) DesktopAutomixEngine.equalPowerGains(p).second.toDouble() else p.toDouble()
+            env = min(env, inGain)
         }
         if (trackDurationMs > fadeSeconds * 2000L && totalPosMs > trackDurationMs - fadeSeconds * 1000L) {
             val rem = (trackDurationMs - totalPosMs).coerceAtLeast(0L)
-            env = min(env, (rem.toDouble() / fadeMs).coerceIn(0.0, 1.0))
+            val p = (1.0 - rem.toDouble() / fadeMs).toFloat().coerceIn(0f, 1f)
+            val outGain = if (automixEnabled) DesktopAutomixEngine.equalPowerGains(p).first.toDouble() else (1.0 - p.toDouble())
+            env = min(env, outGain)
         }
         return env.toFloat()
     }

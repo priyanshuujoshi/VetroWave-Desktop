@@ -82,7 +82,7 @@ data class PersistedDesktopConfig(
     val vetroThemePreset: String = VetroThemePreset.NORMAL_DARK.name,
     val glassStyle: String = GlassStyle.CLEAR.name,
     val desktopLogo: String = DesktopLogo.MINIMAL.name,
-    val appFont: String = DesktopAppFont.DM_SANS.name,
+    val appFont: String = DesktopAppFont.SF_PRO.name,
     val accentColorArgb: Long = 0L,
     val liquidGlass: Boolean = true,
     val glassPerformance: Boolean = false,
@@ -92,6 +92,7 @@ data class PersistedDesktopConfig(
     val animatedCanvas: Boolean = true,
     val disableArtistVideo: Boolean = false,
     val signatureApiEnabled: Boolean = true,
+    val signatureApiUrl: String = "https://artistsignature.velixir.run/",
     val followAlbumArt: Boolean = false,
     val customThemeIsDark: Boolean = true,
     val customPrimaryArgb: Long = 0xFFF97316L,
@@ -135,6 +136,8 @@ data class PersistedDesktopConfig(
     val meteredConnection: Boolean = false,
     val skipSilence: Boolean = false,
     val smartFadeEnabled: Boolean = false,
+    val karaokeEnabled: Boolean = false,
+    val karaokeVocalReduction: Float = 0.85f,
     val youtubePremiumAudio: Boolean = false,
     val spotifyCanvasEnabled: Boolean = true,
     val stopOnExit: Boolean = true,
@@ -181,7 +184,7 @@ object DesktopSettings {
     val vetroThemePreset = MutableStateFlow(parseEnum(persisted.vetroThemePreset, VetroThemePreset.NORMAL_DARK))
     val glassStyle = MutableStateFlow(parseEnum(persisted.glassStyle, GlassStyle.CLEAR))
     val desktopLogo = MutableStateFlow(parseEnum(persisted.desktopLogo, DesktopLogo.MINIMAL))
-    val appFont = MutableStateFlow(parseEnum(persisted.appFont, DesktopAppFont.DM_SANS))
+    val appFont = MutableStateFlow(parseEnum(persisted.appFont, DesktopAppFont.SF_PRO))
     val accentColorArgb = MutableStateFlow(persisted.accentColorArgb)
     val liquidGlass = MutableStateFlow(persisted.liquidGlass)
     val glassPerformance = MutableStateFlow(persisted.glassPerformance)
@@ -191,6 +194,7 @@ object DesktopSettings {
     val animatedCanvas = MutableStateFlow(persisted.animatedCanvas)
     val disableArtistVideo = MutableStateFlow(persisted.disableArtistVideo)
     val signatureApiEnabled = MutableStateFlow(persisted.signatureApiEnabled)
+    val signatureApiUrl = MutableStateFlow(persisted.signatureApiUrl.ifBlank { "https://artistsignature.velixir.run/" })
     val followAlbumArt = MutableStateFlow(persisted.followAlbumArt)
     val customThemeIsDark = MutableStateFlow(persisted.customThemeIsDark)
     val customPrimaryArgb = MutableStateFlow(persisted.customPrimaryArgb)
@@ -242,6 +246,8 @@ object DesktopSettings {
     val meteredConnection = MutableStateFlow(persisted.meteredConnection)
     val skipSilence = MutableStateFlow(persisted.skipSilence)
     val smartFadeEnabled = MutableStateFlow(persisted.smartFadeEnabled)
+    val karaokeEnabled = MutableStateFlow(persisted.karaokeEnabled)
+    val karaokeVocalReduction = MutableStateFlow(persisted.karaokeVocalReduction.coerceIn(0f, 1f))
     val youtubePremiumAudio = MutableStateFlow(persisted.youtubePremiumAudio)
     val spotifyCanvasEnabled = MutableStateFlow(persisted.spotifyCanvasEnabled)
     val stopOnExit = MutableStateFlow(persisted.stopOnExit)
@@ -380,6 +386,12 @@ object DesktopSettings {
     fun setSignatureApiEnabled(enabled: Boolean) = update {
         signatureApiEnabled.value = enabled
         it.copy(signatureApiEnabled = enabled)
+    }
+
+    fun setSignatureApiUrl(url: String) = update {
+        val clean = url.trim().ifBlank { "https://artistsignature.velixir.run/" }
+        signatureApiUrl.value = clean
+        it.copy(signatureApiUrl = clean)
     }
 
     fun setFollowAlbumArt(follow: Boolean) = update {
@@ -592,6 +604,17 @@ object DesktopSettings {
         it.copy(smartFadeEnabled = value)
     }
 
+    fun setKaraokeEnabled(value: Boolean) = update {
+        karaokeEnabled.value = value
+        it.copy(karaokeEnabled = value)
+    }
+
+    fun setKaraokeVocalReduction(value: Float) = update {
+        val clamped = value.coerceIn(0f, 1f)
+        karaokeVocalReduction.value = clamped
+        it.copy(karaokeVocalReduction = clamped)
+    }
+
     fun setYoutubePremiumAudio(value: Boolean) = update {
         youtubePremiumAudio.value = value
         it.copy(youtubePremiumAudio = value)
@@ -648,7 +671,7 @@ object DesktopSettings {
         vetroThemePreset.value = parseEnum(parsed.vetroThemePreset, VetroThemePreset.NORMAL_DARK)
         glassStyle.value = parseEnum(parsed.glassStyle, GlassStyle.CLEAR)
         desktopLogo.value = parseEnum(parsed.desktopLogo, DesktopLogo.MINIMAL)
-        appFont.value = parseEnum(parsed.appFont, DesktopAppFont.DM_SANS)
+        appFont.value = parseEnum(parsed.appFont, DesktopAppFont.SF_PRO)
         accentColorArgb.value = parsed.accentColorArgb
         liquidGlass.value = parsed.liquidGlass
         glassPerformance.value = parsed.glassPerformance
@@ -658,6 +681,7 @@ object DesktopSettings {
         animatedCanvas.value = parsed.animatedCanvas
         disableArtistVideo.value = parsed.disableArtistVideo
         signatureApiEnabled.value = parsed.signatureApiEnabled
+        signatureApiUrl.value = parsed.signatureApiUrl.ifBlank { "https://artistsignature.velixir.run/" }
         followAlbumArt.value = parsed.followAlbumArt
         customThemeIsDark.value = parsed.customThemeIsDark
         customPrimaryArgb.value = parsed.customPrimaryArgb
@@ -797,10 +821,23 @@ object DesktopSettings {
         override fun setMixViewOpen(open: Boolean) {}
     }
 
+    private val configBackupFile = File(homeDir, "desktop-settings.bak.json")
+
     @Synchronized
     private fun update(transform: (PersistedDesktopConfig) -> PersistedDesktopConfig) {
         persisted = transform(persisted)
-        runCatching { configFile.writeText(json.encodeToString(persisted)) }
+        runCatching {
+            val encoded = json.encodeToString(persisted)
+            val tmp = File(homeDir, "desktop-settings.json.tmp")
+            tmp.writeText(encoded)
+            if (tmp.isFile && tmp.length() > 16L) {
+                if (configFile.isFile) runCatching { configFile.copyTo(configBackupFile, overwrite = true) }
+                tmp.copyTo(configFile, overwrite = true)
+                tmp.delete()
+            } else {
+                configFile.writeText(encoded)
+            }
+        }
     }
 
     @Synchronized
@@ -816,12 +853,14 @@ object DesktopSettings {
                 .takeIf { it.queue.isNotEmpty() && it.queueIndex in it.queue.indices }
         }.getOrNull()
 
-    private fun loadFromDisk(): PersistedDesktopConfig =
-        runCatching {
-            if (configFile.isFile) json.decodeFromString<PersistedDesktopConfig>(configFile.readText())
-            else PersistedDesktopConfig()
-        }.getOrDefault(PersistedDesktopConfig())
+    private fun loadFromDisk(): PersistedDesktopConfig {
+        fun tryRead(file: File): PersistedDesktopConfig? = runCatching {
+            if (!file.isFile) return@runCatching null
+            json.decodeFromString<PersistedDesktopConfig>(file.readText())
+        }.getOrNull()
+        return tryRead(configFile) ?: tryRead(configBackupFile) ?: PersistedDesktopConfig()
+    }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String, fallback: T): T =
-        runCatching { enumValueOf<T>(raw) }.getOrDefault(fallback)
+        enumValues<T>().firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: fallback
 }

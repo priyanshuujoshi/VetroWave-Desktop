@@ -67,12 +67,12 @@ val LocalDesktopLiquidGlass = staticCompositionLocalOf { true }
 val LocalDesktopProgressiveBlur = staticCompositionLocalOf { true }
 
 val DESKTOP_VETRO_THEMES: List<VetroThemeSpec> = listOf(
-    // ---- Basics (Normal Dark, Classic Grey, Basic Light + AMOLED Dark & AMOLED White) ----
-    VetroThemeSpec(VetroThemePreset.NORMAL_DARK, "Normal Dark", true, Color(0xFFFFFFFF), Color(0xFF111111), Color(0xFF27272A), Color(0xFF18181B), Color(0xFFFFFFFF), darkBackground = Color(0xFF161618), family = VetroThemeFamily.BASICS),
-    VetroThemeSpec(VetroThemePreset.CLASSIC_GREY, "Slate Grey", true, Color(0xFFE4E4E7), Color(0xFF27272A), Color(0xFF3F3F46), Color(0xFF2E3036), Color(0xFFF1F2F4), darkBackground = Color(0xFF232428), family = VetroThemeFamily.BASICS),
-    VetroThemeSpec(VetroThemePreset.PURE_FROST, "Basic Light", false, Color(0xFF18181B), Color(0xFF111827), Color(0xFFD4D4D8), Color(0xFFE4E4E7), Color(0xFFF5F5F7), darkBackground = Color(0xFF1C1C1E), family = VetroThemeFamily.BASICS),
-    VetroThemeSpec(VetroThemePreset.AMOLED_PITCH, "AMOLED Dark", true, Color(0xFFFFFFFF), Color(0xFF111111), Color(0xFF18181B), Color(0xFF000000), Color(0xFFFFFFFF), darkBackground = Color.Black, family = VetroThemeFamily.BASICS),
-    VetroThemeSpec(VetroThemePreset.AMOLED_WHITE, "AMOLED White", false, Color(0xFF000000), Color(0xFF000000), Color(0xFFE5E7EB), Color(0xFFF4F4F5), Color(0xFFFFFFFF), darkBackground = Color.Black, family = VetroThemeFamily.BASICS),
+    // ---- Basics (Basic Dark, Slate Grey, Basic Light + AMOLED Dark & AMOLED White) ----
+    VetroThemeSpec(VetroThemePreset.NORMAL_DARK, "Basic Dark", true, Color(0xFFF5F5F5), Color(0xFF111827), Color(0xFF64748B), Color(0xFF1F2937), Color.White, darkBackground = Color(0xFF121214), family = VetroThemeFamily.BASICS),
+    VetroThemeSpec(VetroThemePreset.CLASSIC_GREY, "Slate Grey", true, Color(0xFFE5E7EB), Color(0xFFCBD5E1), Color(0xFF94A3B8), Color(0xFF334155), Color(0xFFF3F4F6), darkBackground = Color(0xFF1E1F24), family = VetroThemeFamily.BASICS),
+    VetroThemeSpec(VetroThemePreset.PURE_FROST, "Basic Light", false, Color.White, Color(0xFF111827), Color(0xFF94A3B8), Color(0xFFCBD5E1), Color.White, darkBackground = Color.Black, family = VetroThemeFamily.BASICS),
+    VetroThemeSpec(VetroThemePreset.AMOLED_PITCH, "AMOLED Dark", true, Color.White, Color(0xFF111827), Color(0xFF334155), Color(0xFF0F172A), Color.White, darkBackground = Color.Black, family = VetroThemeFamily.BASICS),
+    VetroThemeSpec(VetroThemePreset.AMOLED_WHITE, "AMOLED White", false, Color(0xFF111111), Color(0xFF0A0A0A), Color(0xFFE5E7EB), Color(0xFFF3F4F6), Color.White, darkBackground = Color.Black, family = VetroThemeFamily.BASICS),
     // ---- Aura Gradients ----
     VetroThemeSpec(VetroThemePreset.EMBER_SPECTRUM, "Ember Spectrum", true, Color(0xFFF97316), Color(0xFFD95309), Color(0xFF4F46E5), Color(0xFFDC2626), Color(0xFFFFF8F4), darkBackground = Color(0xFF1B0B08), isAura = true, family = VetroThemeFamily.AURA),
     VetroThemeSpec(VetroThemePreset.ARCTIC_HORIZON, "Arctic Horizon", true, Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF5EEAD4), Color(0xFF1D4ED8), Color(0xFFF3FAFF), darkBackground = Color(0xFF071626), isAura = true, family = VetroThemeFamily.AURA),

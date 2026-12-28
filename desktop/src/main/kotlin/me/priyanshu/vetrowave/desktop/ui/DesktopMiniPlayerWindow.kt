@@ -47,8 +47,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -58,6 +56,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -615,94 +615,109 @@ fun ApplicationScope.DesktopMiniPlayerWindow(
                                                     modifier = Modifier.size(19.dp),
                                                 )
                                             }
-                                            DropdownMenu(
-                                                expanded = showMoreMenu,
-                                                onDismissRequest = { showMoreMenu = false },
-                                            ) {
-                                                val itemStyle = MaterialTheme.typography.bodyMedium
-                                                androidx.compose.material3.ProvideTextStyle(itemStyle) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(if (isLiked) "Remove from Liked Songs" else "Like Song", style = itemStyle) },
-                                                        leadingIcon = {
-                                                            Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = null)
-                                                        },
-                                                        onClick = {
-                                                            controller.toggleLike(activeSong)
-                                                            showMoreMenu = false
-                                                        },
-                                                    )
-                                                    DropdownMenuItem(
-                                                        text = { Text(if (preferMusicOnly) "Convert to video" else "Convert to audio", style = itemStyle) },
-                                                        leadingIcon = {
-                                                            Icon(if (preferMusicOnly) Icons.Rounded.Videocam else Icons.Rounded.MusicNote, contentDescription = null)
-                                                        },
-                                                        onClick = {
-                                                            controller.togglePreferAudioVideo()
-                                                            showMoreMenu = false
-                                                        },
-                                                    )
-                                                    DropdownMenuItem(
-                                                        text = { Text("Add to Playlist", style = itemStyle) },
-                                                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
-                                                        onClick = {
-                                                            showMoreMenu = false
-                                                            onFocusMainWindow()
-                                                            controller.songForPlaylistPicker.value = activeSong
-                                                        },
-                                                    )
-                                                    DropdownMenuItem(
-                                                        text = { Text(if (volume > 0.01f) "Mute Audio" else "Unmute Audio", style = itemStyle) },
-                                                        leadingIcon = {
-                                                            Icon(
-                                                                if (volume > 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                                                contentDescription = null,
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            if (volume > 0.01f) {
-                                                                savedVolumeBeforeMute = volume
-                                                                controller.playerHost.volume.set(0f)
-                                                            } else {
-                                                                controller.playerHost.volume.set(savedVolumeBeforeMute.coerceAtLeast(0.4f))
+                                            if (showMoreMenu) {
+                                                Popup(
+                                                    alignment = Alignment.TopEnd,
+                                                    onDismissRequest = { showMoreMenu = false },
+                                                    properties = PopupProperties(focusable = true),
+                                                ) {
+                                                    val menuShape = RoundedCornerShape(18.dp)
+                                                    Surface(
+                                                        color = liquidPopupContainerColor(),
+                                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                                        shape = menuShape,
+                                                        border = liquidPopupBorder(),
+                                                        shadowElevation = 16.dp,
+                                                        modifier = Modifier.width(228.dp),
+                                                    ) {
+                                                        val itemStyle = MaterialTheme.typography.bodyMedium
+                                                        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                                            @Composable
+                                                            fun MiniMenuRow(
+                                                                icon: androidx.compose.ui.graphics.vector.ImageVector,
+                                                                label: String,
+                                                                onClick: () -> Unit,
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .clickable(onClick = onClick)
+                                                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                                ) {
+                                                                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                                    Text(label, style = itemStyle, maxLines = 1)
+                                                                }
                                                             }
-                                                            showMoreMenu = false
-                                                        },
-                                                    )
+                                                            MiniMenuRow(
+                                                                icon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                                                label = if (isLiked) "Remove from Liked Songs" else "Like Song",
+                                                            ) {
+                                                                controller.toggleLike(activeSong)
+                                                                showMoreMenu = false
+                                                            }
+                                                            MiniMenuRow(
+                                                                icon = if (preferMusicOnly) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
+                                                                label = if (preferMusicOnly) "Convert to video" else "Convert to audio",
+                                                            ) {
+                                                                controller.togglePreferAudioVideo()
+                                                                showMoreMenu = false
+                                                            }
+                                                            MiniMenuRow(
+                                                                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                                                label = "Add to Playlist",
+                                                            ) {
+                                                                showMoreMenu = false
+                                                                onFocusMainWindow()
+                                                                controller.songForPlaylistPicker.value = activeSong
+                                                            }
+                                                            MiniMenuRow(
+                                                                icon = if (volume > 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                                                                label = if (volume > 0.01f) "Mute Audio" else "Unmute Audio",
+                                                            ) {
+                                                                if (volume > 0.01f) {
+                                                                    savedVolumeBeforeMute = volume
+                                                                    controller.playerHost.volume.set(0f)
+                                                                } else {
+                                                                    controller.playerHost.volume.set(savedVolumeBeforeMute.coerceAtLeast(0.4f))
+                                                                }
+                                                                showMoreMenu = false
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
 
-                                    // Center: Previous, Play/Pause, Next (identical to full-screen preview)
+                                    // Center: Previous, Play/Pause, Next (shared VetroWave animations)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        IconButton(onClick = controller::previousTrack, modifier = Modifier.size(34.dp)) {
-                                            Icon(
-                                                painter = sharedPlayerPreviousPainter(),
-                                                contentDescription = "Previous",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(21.dp),
-                                            )
-                                        }
-                                        IconButton(onClick = controller::togglePlayPause, modifier = Modifier.size(38.dp)) {
-                                            if (isLoading) {
-                                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                            } else {
-                                                Icon(
-                                                    painter = if (isPlaying) sharedPlayerPausePainter() else sharedPlayerPlayPainter(),
-                                                    contentDescription = if (isPlaying) "Pause" else "Play",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(25.dp),
-                                                )
-                                            }
-                                        }
-                                        IconButton(onClick = controller::nextTrack, modifier = Modifier.size(34.dp)) {
-                                            Icon(
-                                                painter = sharedPlayerNextPainter(),
-                                                contentDescription = "Next",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(21.dp),
-                                            )
-                                        }
+                                        VetroSkipButton(
+                                            isNext = false,
+                                            enabled = true,
+                                            tint = Color.White,
+                                            buttonSize = 34.dp,
+                                            iconSize = 21.dp,
+                                            onClick = controller::previousTrack,
+                                        )
+                                        VetroPlayPauseButton(
+                                            isPlaying = isPlaying,
+                                            isLoading = isLoading,
+                                            enabled = true,
+                                            tint = Color.White,
+                                            buttonSize = 38.dp,
+                                            iconSize = 24.dp,
+                                            onClick = controller::togglePlayPause,
+                                        )
+                                        VetroSkipButton(
+                                            isNext = true,
+                                            enabled = true,
+                                            tint = Color.White,
+                                            buttonSize = 34.dp,
+                                            iconSize = 21.dp,
+                                            onClick = controller::nextTrack,
+                                        )
                                     }
 
                                     // Right: Lyrics Toggle, Queue Toggle

@@ -1,7 +1,7 @@
 param(
-    [string]$Version = "2.0.7",
-    [string]$OutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.7-win-x64-setup.exe",
-    [string]$MsiOutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.7-win-x64.msi",
+    [string]$Version = "2.0.8",
+    [string]$OutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.8-win-x64-setup.exe",
+    [string]$MsiOutFile = "$PSScriptRoot\..\desktop\build\VetroWave-Desktop-v2.0.8-win-x64.msi",
     [switch]$SkipMsi
 )
 
@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutFile) | Out-Nu
 & $csc /nologo /target:winexe /optimize+ /platform:x64 /out:$OutFile `
   "/win32icon:$res\vetrowave.ico" `
   "/resource:$res\vetrowave.ico,vetrowave.ico" `
-  "/resource:$res\logo_og.png,logo_og.png" `
+  "/resource:$res\logo_minimal.png,logo_minimal.png" `
   "/r:$wpf\PresentationFramework.dll" `
   "/r:$wpf\PresentationCore.dll" `
   "/r:$wpf\WindowsBase.dll" `

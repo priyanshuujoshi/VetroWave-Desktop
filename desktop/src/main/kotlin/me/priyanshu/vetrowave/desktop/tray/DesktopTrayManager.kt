@@ -80,9 +80,7 @@ object DesktopTrayManager {
                             }
 
                             override fun mouseReleased(e: MouseEvent) {
-                                if (e.isPopupTrigger) {
-                                    this@DesktopTrayManager.onRequestTrayPopup(e.xOnScreen, e.yOnScreen)
-                                }
+                                // Right-click popup already fires once in mousePressed via isRightMouseButton.
                             }
 
                             private fun handleMouse(e: MouseEvent) {

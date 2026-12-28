@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -61,6 +62,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +84,9 @@ import me.priyanshu.vetrowave.desktop.connect.ConnectControlMsg
 import me.priyanshu.vetrowave.desktop.connect.DesktopLanConnect
 import me.priyanshu.vetrowave.desktop.connect.DesktopWifiAndConnect
 import me.priyanshu.vetrowave.desktop.state.DesktopAppController
+import me.priyanshu.vetrowave.desktop.state.DesktopListenTogether
 import me.priyanshu.vetrowave.desktop.state.DesktopRoute
+import kotlinx.coroutines.launch
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -114,7 +118,14 @@ fun DesktopDevicesPopover(
 
     LaunchedEffect(Unit) {
         DesktopLanConnect.scanAndReconnect()
+        DesktopListenTogether.probeHealth()
     }
+    val partyState by DesktopListenTogether.state.collectAsState()
+    val partyHealth by DesktopListenTogether.serverHealth.collectAsState()
+    val partyScope = rememberCoroutineScope()
+    var joinCode by remember { mutableStateOf("") }
+    var partyBusy by remember { mutableStateOf(false) }
+    var partyMsg by remember { mutableStateOf<String?>(null) }
 
     val shape = RoundedCornerShape(18.dp)
     Box(
@@ -364,15 +375,35 @@ fun DesktopDevicesPopover(
             }
 
             if (offlinePaired.isNotEmpty()) {
-                Text(
-                    text = "PAIRED, NOT HERE",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 12.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "PAIRED, NOT HERE",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (offlinePaired.size > 1) {
+                        Text(
+                            text = "Forget all",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    offlinePaired.forEach { DesktopLanConnect.forgetPhone(it.id) }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
                 offlinePaired.forEach { rec ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -386,6 +417,160 @@ fun DesktopDevicesPopover(
                             Text(rec.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
                             Text("Open VetroWave on it, on this network", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f))
                         }
+                        IconButton(
+                            onClick = { DesktopLanConnect.forgetPhone(rec.id) },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = "Forget ${rec.name}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor, modifier = Modifier.padding(top = 4.dp))
+
+            // Listen Together / Party section (cross-sync with friends)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Groups,
+                        contentDescription = null,
+                        tint = if (partyState.inParty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "LISTEN TOGETHER · PARTY",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val dotColor = when {
+                        partyState.inParty -> Color(0xFF34C759)
+                        partyHealth == DesktopListenTogether.ServerHealth.ONLINE -> Color(0xFF34C759)
+                        partyHealth == DesktopListenTogether.ServerHealth.OFFLINE -> Color(0xFFFF453A)
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    }
+                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                }
+                if (partyState.inParty) {
+                    val liveCode = partyState.code.orEmpty()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Code: $liveCode",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "${partyState.members.size} listening · ${partyState.connection.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            shape = CircleShape,
+                            modifier = Modifier.clip(CircleShape).clickable {
+                                runCatching {
+                                    Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(liveCode), null)
+                                    partyMsg = "Copied code $liveCode"
+                                }
+                            },
+                        ) {
+                            Text("Copy", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                        }
+                        Surface(
+                            color = Color(0xFFFF453A).copy(alpha = 0.18f),
+                            shape = CircleShape,
+                            modifier = Modifier.clip(CircleShape).clickable {
+                                partyScope.launch { DesktopListenTogether.leaveParty() }
+                            },
+                        ) {
+                            Text("Leave", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF6961), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = joinCode,
+                            onValueChange = { joinCode = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(6) },
+                            placeholder = { Text("6-char code", style = MaterialTheme.typography.labelSmall) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            shape = CircleShape,
+                            modifier = Modifier.clip(CircleShape).clickable(enabled = !partyBusy && joinCode.length == 6) {
+                                partyBusy = true
+                                partyMsg = null
+                                partyScope.launch {
+                                    val acct = controller.account.value
+                                    val displayName = acct?.name?.takeIf { it.isNotBlank() } ?: "VetroWave Desktop"
+                                    val res = DesktopListenTogether.joinParty(joinCode, displayName, acct?.thumbnailUrl)
+                                    partyBusy = false
+                                    partyMsg = res.fold(
+                                        onSuccess = { "Joined $it" },
+                                        onFailure = { e -> e.message?.replace("503", "503 — party server unavailable") ?: "Could not join" },
+                                    )
+                                }
+                            },
+                        ) {
+                            Text("Join", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                            shape = CircleShape,
+                            modifier = Modifier.clip(CircleShape).clickable(enabled = !partyBusy) {
+                                partyBusy = true
+                                partyMsg = null
+                                partyScope.launch {
+                                    val acct = controller.account.value
+                                    val displayName = acct?.name?.takeIf { it.isNotBlank() } ?: "VetroWave Desktop"
+                                    val res = DesktopListenTogether.createParty(displayName, acct?.thumbnailUrl)
+                                    partyBusy = false
+                                    partyMsg = res.fold(
+                                        onSuccess = { "Created party $it" },
+                                        onFailure = { e -> e.message?.let { m -> if (m.contains("503")) "Party server offline (HTTP 503). Self-host URL needed." else m } ?: "Could not create party" },
+                                    )
+                                }
+                            },
+                        ) {
+                            Text(if (partyBusy) "..." else "Create", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                    }
+                    val statusLine = partyMsg ?: partyState.error ?: if (partyHealth == DesktopListenTogether.ServerHealth.OFFLINE) {
+                        "Default party server is currently offline (HTTP 503)."
+                    } else null
+                    if (!statusLine.isNullOrBlank()) {
+                        Text(
+                            text = statusLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (statusLine.contains("503") || statusLine.contains("offline") || statusLine.contains("Could not")) Color(0xFFFF6961) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -415,8 +600,8 @@ fun DesktopDevicesPopover(
 }
 
 /**
- * Dedicated `Wi-Fi & Connect` workspace screen matching VetroWave Mobile `v2.0.3`:
- * - Direct Phone <-> Desktop Playback Handoff (`TeamBitChord` Connect v1)
+ * Dedicated `Wi-Fi & Connect` workspace screen matching VetroWave Mobile:
+ * - Direct Phone <-> Desktop Playback Handoff (VetroWave Connect v1)
  * - Two-way Local Wi-Fi File Transfer (`Receive Files` | `Send Files`) with crisp QR Code + Music/VetroWave export
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -454,24 +639,27 @@ fun DesktopTransferAndConnectScreen(controller: DesktopAppController) {
 
     Box(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.TopStart,
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 860.dp)
+                .widthIn(max = 700.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 28.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 124.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f).padding(end = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
                     Text(
                         text = "Wi-Fi Transfer & Phone Connect",
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
@@ -480,18 +668,20 @@ fun DesktopTransferAndConnectScreen(controller: DesktopAppController) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            DesktopLanConnect.scanAndReconnect()
-                            DesktopWifiAndConnect.discoverPeers()
-                        },
-                        enabled = !scanning && !discovering,
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (scanning || discovering) "Scanning..." else "Scan Network")
-                    }
+                OutlinedButton(
+                    onClick = {
+                        DesktopLanConnect.scanAndReconnect()
+                        DesktopWifiAndConnect.discoverPeers()
+                    },
+                    enabled = !scanning && !discovering,
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (scanning || discovering) "Scanning..." else "Scan Network",
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
 
