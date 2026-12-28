@@ -212,6 +212,7 @@ class DesktopWakeDetector {
             var voskWakeConfirmCount = 0
             var voskConfirmPeakRms = 0.0
             var voskConfirmPeakVad = 0f
+            var voskConfirmStartMs = 0L
             val line = openMicLineWithRetry() ?: run {
                 sherpaSession?.close()
                 voskWakeSession?.close()
@@ -390,19 +391,28 @@ class DesktopWakeDetector {
                                     if (live.isNotBlank() &&
                                         WakeWordMatcher.matchesStrictStage1Wake(live, wakeWord, learnedAliases, strictMusicMode = playingMusic)
                                     ) {
-                                        val minWakeRms = if (playingMusic) 450.0 else 280.0
-                                        val minWakeVad = if (playingMusic) 0.55f else 0.45f
+                                        val minWakeRms = if (playingMusic) 520.0 else 360.0
+                                        val minWakeVad = if (playingMusic) 0.58f else 0.50f
+                                        if (voskWakeConfirmCount > 0 && now - voskConfirmStartMs > 600L) {
+                                            voskWakeConfirmCount = 0
+                                            voskConfirmPeakRms = 0.0
+                                            voskConfirmPeakVad = 0f
+                                        }
                                         val effRms = maxOf(rms, voskConfirmPeakRms)
                                         val effVad = maxOf(vadProb, voskConfirmPeakVad)
                                         if (effRms < minWakeRms || effVad < minWakeVad) {
                                             voskWakeConfirmCount = 0
                                             voskConfirmPeakRms = 0.0
                                             voskConfirmPeakVad = 0f
+                                            voskConfirmStartMs = 0L
                                             DesktopAssistantSettings.log(
                                                 "WAKE_REJECT(vosk) raw='$live' rms=${effRms.toInt()}<${minWakeRms.toInt()} vad=${"%.2f".format(effVad)}<${"%.2f".format(minWakeVad)} music=$playingMusic",
                                             )
                                             voskWakeSession.reset()
                                             continue
+                                        }
+                                        if (voskWakeConfirmCount == 0) {
+                                            voskConfirmStartMs = now
                                         }
                                         voskConfirmPeakRms = effRms
                                         voskConfirmPeakVad = effVad
@@ -416,6 +426,7 @@ class DesktopWakeDetector {
                                         voskWakeConfirmCount = 0
                                         voskConfirmPeakRms = 0.0
                                         voskConfirmPeakVad = 0f
+                                        voskConfirmStartMs = 0L
                                         DesktopAssistantSettings.log(
                                             "WAKE_ACCEPT(vosk) raw='$live' rms=${effRms.toInt()} vad=${"%.2f".format(effVad)} music=$playingMusic",
                                         )

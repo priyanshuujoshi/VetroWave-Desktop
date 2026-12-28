@@ -2933,7 +2933,7 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
             val res = withContext(Dispatchers.IO) {
                 runCatching {
                     val req = Request.Builder()
-                        .url("https://api.github.com/repos/priyanshuujoshi/VetroWave-Desktop/releases/latest")
+                        .url("https://api.github.com/repos/priyanshuujoshi/VetroWave-Desktop/releases?per_page=1")
                         .header("Accept", "application/vnd.github+json")
                         .build()
                     Http.client.newCall(req).execute().use { resp ->
@@ -2962,9 +2962,10 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
     }
 
     SettingsCard("UPDATES") {
+        val newerAvailable = available?.takeIf { isRemoteNewer(it.version, currentVersion) }
         SettingsCardRow(
             title = "Check for updates",
-            subtitle = statusText ?: if (available != null) "Update available: ${available?.version}" else "You're on v$currentVersion",
+            subtitle = statusText ?: if (newerAvailable != null) "Update available: ${newerAvailable.version}" else "You're already on the latest version (v$currentVersion)",
             icon = Icons.Rounded.SystemUpdate,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2979,7 +2980,7 @@ private fun UpdatesAboutSection(controller: DesktopAppController) {
                 }
             },
         )
-        available?.let { info ->
+        newerAvailable?.let { info ->
             SettingsRowDivider(startInset = 49)
             SettingsCardRow(
                 title = "Update available (${info.version})",
